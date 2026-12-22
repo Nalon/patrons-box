@@ -1,0 +1,11 @@
+{
+  "name": "@patrons-box/cli",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@patrons-box/core": "0.1.0",
+    "@patrons-box/server": "0.1.0"
+  }
+}

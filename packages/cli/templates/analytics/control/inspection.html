@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>__MODULE_NAME__</title>
+    <link rel="stylesheet" href="./files/control/inspection.css">
+</head>
+<body>
+    <p id="status" role="status">Loading tally…</p>
+    <table hidden>
+        <thead>
+            <tr>
+                <th scope="col">Player</th>
+                <th scope="col">Kills</th>
+                <th scope="col">Items</th>
+                <th scope="col">Spent</th>
+            </tr>
+        </thead>
+        <tbody id="players"></tbody>
+    </table>
+    <p id="summary" class="summary" hidden></p>
+    <script type="module" src="./files/control/inspection.js"></script>
+</body>
+</html>

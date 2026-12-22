@@ -1,0 +1,4143 @@
+diff --git a/node_modules/deadem/proto/compiled/proto.js b/node_modules/deadem/proto/compiled/proto.js
+index 1feab42..935cb98 100644
+--- a/node_modules/deadem/proto/compiled/proto.js
++++ b/node_modules/deadem/proto/compiled/proto.js
+@@ -247,6 +247,16 @@ export default {
+         "string4_": {
+           "type": "string",
+           "id": 48
++        },
++        "creationTime": {
++          "type": "float",
++          "id": 15,
++          "protoName": "creation_time"
++        },
++        "attributes": {
++          "type": "uint32",
++          "id": 16,
++          "protoName": "attributes"
+         }
+       }
+     },
+@@ -365,6 +375,16 @@ export default {
+         "ishltv": {
+           "type": "bool",
+           "id": 6
++        },
++        "clanMember": {
++          "type": "bool",
++          "id": 9,
++          "protoName": "clan_member"
++        },
++        "clanOfficer": {
++          "type": "bool",
++          "id": 10,
++          "protoName": "clan_officer"
+         }
+       }
+     },
+@@ -727,6 +747,17 @@ export default {
+         "landmarkname": {
+           "type": "string",
+           "id": 18
++        },
++        "quantizedFloatEncoderAliases": {
++          "rule": "repeated",
++          "type": ".QuantizedFloatEncoderAlias_t",
++          "id": 20,
++          "protoName": "quantized_float_encoder_aliases"
++        },
++        "maxCoord": {
++          "type": "float",
++          "id": 21,
++          "protoName": "max_coord"
+         }
+       }
+     },
+@@ -884,6 +915,31 @@ export default {
+           "type": "bool",
+           "id": 25,
+           "protoName": "ability_as_bullet"
++        },
++        "friendlyFire": {
++          "type": "bool",
++          "id": 26,
++          "protoName": "friendly_fire"
++        },
++        "friendlyFireDamageType": {
++          "type": "uint32",
++          "id": 27,
++          "protoName": "friendly_fire_damage_type"
++        },
++        "bulletState": {
++          "type": "uint32",
++          "id": 28,
++          "protoName": "bullet_state"
++        },
++        "weaponInfoId": {
++          "type": "uint32",
++          "id": 29,
++          "protoName": "weapon_info_id"
++        },
++        "targetPos": {
++          "type": ".CMsgVector",
++          "id": 30,
++          "protoName": "target_pos"
+         }
+       },
+       "nested": {
+@@ -968,6 +1024,11 @@ export default {
+           "type": "float",
+           "id": 12,
+           "protoName": "bullet_radius_override"
++        },
++        "weaponInfoId": {
++          "type": "uint32",
++          "id": 13,
++          "protoName": "weapon_info_id"
+         }
+       }
+     },
+@@ -1335,6 +1396,11 @@ export default {
+           "type": "fixed32",
+           "id": 5,
+           "protoName": "outline_color"
++        },
++        "outlineWidth": {
++          "type": "float",
++          "id": 6,
++          "protoName": "outline_width"
+         }
+       }
+     },
+@@ -1954,6 +2020,11 @@ export default {
+           "type": "int32",
+           "id": 29,
+           "protoName": "server_tick"
++        },
++        "attackerSubclass": {
++          "type": "uint32",
++          "id": 31,
++          "protoName": "attacker_subclass"
+         }
+       }
+     },
+@@ -2000,6 +2071,29 @@ export default {
+           "type": "float",
+           "id": 7,
+           "protoName": "cooldown_time"
++        },
++        "laneColor": {
++          "type": ".CMsgLaneColor",
++          "id": 8,
++          "protoName": "lane_color",
++          "options": {
++            "default": "k_ELaneColor_Invalid"
++          }
++        },
++        "pingAnimType": {
++          "type": "int32",
++          "id": 9,
++          "protoName": "ping_anim_type"
++        },
++        "abilityId": {
++          "type": "uint32",
++          "id": 10,
++          "protoName": "ability_id"
++        },
++        "isCorruptedItem": {
++          "type": "bool",
++          "id": 11,
++          "protoName": "is_corrupted_item"
+         }
+       }
+     },
+@@ -2240,7 +2334,8 @@ export default {
+             "EUpgraded": 1,
+             "ESold": 2,
+             "ESwappedActivatedAbility": 3,
+-            "EFailure": 4
++            "ELeveledUp": 4,
++            "EFailure": 5
+           }
+         }
+       }
+@@ -2414,6 +2509,11 @@ export default {
+               "type": "float",
+               "id": 12,
+               "protoName": "crit_damage"
++            },
++            "attackerSubclass": {
++              "type": "uint32",
++              "id": 13,
++              "protoName": "attacker_subclass"
+             }
+           }
+         },
+@@ -2667,6 +2767,14 @@ export default {
+         "lag": {
+           "type": ".CCitadelUserMsg_CameraController.Lag",
+           "id": 10
++        },
++        "targetPawn": {
++          "type": "uint32",
++          "id": 14,
++          "protoName": "target_pawn",
++          "options": {
++            "default": 16777215
++          }
+         }
+       },
+       "nested": {
+@@ -2927,6 +3035,21 @@ export default {
+           "type": "int32",
+           "id": 7,
+           "protoName": "victim_team_number"
++        },
++        "killfeedGold": {
++          "type": "int32",
++          "id": 8,
++          "protoName": "killfeed_gold"
++        },
++        "killerAbilityId": {
++          "type": "uint32",
++          "id": 9,
++          "protoName": "killer_ability_id"
++        },
++        "firstBlood": {
++          "type": "bool",
++          "id": 10,
++          "protoName": "first_blood"
+         }
+       }
+     },
+@@ -2951,6 +3074,11 @@ export default {
+           "type": ".CMsgVector",
+           "id": 4,
+           "protoName": "damage_force"
++        },
++        "radialForce": {
++          "type": "float",
++          "id": 5,
++          "protoName": "radial_force"
+         }
+       }
+     },
+@@ -3259,7 +3387,7 @@ export default {
+       "edition": "proto2",
+       "fields": {
+         "entindexTarget": {
+-          "type": "int32",
++          "type": "uint32",
+           "id": 1,
+           "protoName": "entindex_target",
+           "options": {
+@@ -3293,6 +3421,11 @@ export default {
+           "type": "bool",
+           "id": 8,
+           "protoName": "play_sound"
++        },
++        "periodicUpdate": {
++          "type": "bool",
++          "id": 9,
++          "protoName": "periodic_update"
+         }
+       }
+     },
+@@ -3567,6 +3700,16 @@ export default {
+           "type": ".CMsgVector",
+           "id": 8,
+           "protoName": "entity_position"
++        },
++        "killfeedGold": {
++          "type": "int32",
++          "id": 9,
++          "protoName": "killfeed_gold"
++        },
++        "killerAbilityId": {
++          "type": "uint32",
++          "id": 10,
++          "protoName": "killer_ability_id"
+         }
+       }
+     },
+@@ -3685,6 +3828,11 @@ export default {
+           "options": {
+             "default": 16777215
+           }
++        },
++        "killfeedGold": {
++          "type": "int32",
++          "id": 5,
++          "protoName": "killfeed_gold"
+         }
+       }
+     },
+@@ -3703,6 +3851,11 @@ export default {
+           "type": "float",
+           "id": 2,
+           "protoName": "facing_yaw"
++        },
++        "respawnReason": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "respawn_reason"
+         }
+       }
+     },
+@@ -3882,6 +4035,28 @@ export default {
+           "type": "string",
+           "id": 5,
+           "protoName": "dialog_variable_locstring"
++        },
++        "durationOverride": {
++          "type": "float",
++          "id": 6,
++          "protoName": "duration_override"
++        },
++        "snippetPanel": {
++          "type": "string",
++          "id": 7,
++          "protoName": "snippet_panel"
++        },
++        "dialogVariableIntName": {
++          "rule": "repeated",
++          "type": "string",
++          "id": 8,
++          "protoName": "dialog_variable_int_name"
++        },
++        "dialogVariableIntValue": {
++          "rule": "repeated",
++          "type": "int32",
++          "id": 9,
++          "protoName": "dialog_variable_int_value"
+         }
+       }
+     },
+@@ -3982,6 +4157,16 @@ export default {
+           "type": "uint32",
+           "id": 12,
+           "protoName": "sequence_name"
++        },
++        "positionObjectspace": {
++          "type": ".CMsgVector",
++          "id": 14,
++          "protoName": "position_objectspace"
++        },
++        "normalObjectspace": {
++          "type": ".CMsgVector",
++          "id": 15,
++          "protoName": "normal_objectspace"
+         }
+       }
+     },
+@@ -5195,6 +5380,19 @@ export default {
+         "passthrough": {
+           "type": "int32",
+           "id": 7
++        },
++        "entity": {
++          "type": "int32",
++          "id": 8,
++          "protoName": "entity",
++          "options": {
++            "default": -1
++          }
++        },
++        "caster": {
++          "type": "bool",
++          "id": 9,
++          "protoName": "caster"
+         }
+       }
+     },
+@@ -5296,6 +5494,11 @@ export default {
+           "type": "int32",
+           "id": 12,
+           "protoName": "var_serializer_sym"
++        },
++        "varEnumInfo": {
++          "type": ".ProtoFlattenedSerializerField_t.proto_enum_info_t",
++          "id": 13,
++          "protoName": "var_enum_info"
+         }
+       },
+       "nested": {
+@@ -5312,6 +5515,16 @@ export default {
+               "protoName": "polymorphic_field_serializer_version"
+             }
+           }
++        },
++        "proto_enum_info_t": {
++          "edition": "proto2",
++          "fields": {
++            "isSignedEnum": {
++              "type": "bool",
++              "id": 1,
++              "protoName": "is_signed_enum"
++            }
++          }
+         }
+       }
+     },
+@@ -5356,6 +5569,11 @@ export default {
+           "rule": "repeated",
+           "type": ".ProtoFlattenedSerializerField_t",
+           "id": 3
++        },
++        "coordSizeParams": {
++          "type": ".ProtoCoordSizeParams_t",
++          "id": 4,
++          "protoName": "coord_size_params"
+         }
+       }
+     },
+@@ -5553,7 +5771,8 @@ export default {
+         "GAME_PARTICLE_MANAGER_EVENT_UPDATE_FAN": 37,
+         "GAME_PARTICLE_MANAGER_EVENT_SET_CLUSTER_GROWTH": 38,
+         "GAME_PARTICLE_MANAGER_EVENT_REMOVE_FAN": 39,
+-        "GAME_PARTICLE_MANAGER_EVENT_CREATE_SMOKE_GRID": 40
++        "GAME_PARTICLE_MANAGER_EVENT_CREATE_SMOKE_GRID": 40,
++        "GAME_PARTICLE_MANAGER_EVENT_SET_OVERRIDE_TEXTURE": 41
+       }
+     },
+     "CUserMessageSayText2": {
+@@ -5589,6 +5808,11 @@ export default {
+         "param4": {
+           "type": "string",
+           "id": 7
++        },
++        "textallchat": {
++          "type": "bool",
++          "id": 8,
++          "protoName": "textallchat"
+         }
+       }
+     },
+@@ -5872,6 +6096,11 @@ export default {
+           "type": ".CUserMsg_ParticleManager.CreateSmokeGrid",
+           "id": 43,
+           "protoName": "create_smoke_grid"
++        },
++        "setOverrideTexture": {
++          "type": ".CUserMsg_ParticleManager.SetOverrideTexture",
++          "id": 44,
++          "protoName": "set_override_texture"
+         }
+       },
+       "nested": {
+@@ -6671,6 +6900,16 @@ export default {
+               "id": 2
+             }
+           }
++        },
++        "SetOverrideTexture": {
++          "edition": "proto2",
++          "fields": {
++            "textureName": {
++              "type": "string",
++              "id": 1,
++              "protoName": "texture_name"
++            }
++          }
+         }
+       }
+     },
+@@ -6711,6 +6950,3540 @@ export default {
+           "protoName": "mix_priority"
+         }
+       }
++    },
++    "QuantizedFloatEncoderAlias_t": {
++      "edition": "proto2",
++      "fields": {
++        "name": {
++          "type": "string",
++          "id": 1,
++          "protoName": "name"
++        },
++        "bitCount": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "bit_count"
++        },
++        "encodeFlags": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "encode_flags"
++        },
++        "minValue": {
++          "type": "float",
++          "id": 4,
++          "protoName": "min_value"
++        },
++        "maxValue": {
++          "type": "float",
++          "id": 5,
++          "protoName": "max_value"
++        },
++        "validate": {
++          "type": "bool",
++          "id": 6,
++          "protoName": "validate"
++        }
++      }
++    },
++    "ProtoCoordSizeParams_t": {
++      "edition": "proto2",
++      "fields": {
++        "coordIntegerBits": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "coord_integer_bits"
++        },
++        "coordFractionalBits": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "coord_fractional_bits"
++        },
++        "coordIntegerBitsMp": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "coord_integer_bits_mp"
++        },
++        "coordFractionalBitsMp": {
++          "type": "int32",
++          "id": 4,
++          "protoName": "coord_fractional_bits_mp"
++        },
++        "normalFractionalBits": {
++          "type": "int32",
++          "id": 5,
++          "protoName": "normal_fractional_bits"
++        },
++        "angleBits": {
++          "type": "int32",
++          "id": 6,
++          "protoName": "angle_bits"
++        }
++      }
++    },
++    "CCitadelUserMsg_SoulBagPickup": {
++      "edition": "proto2",
++      "fields": {
++        "pickupPlayer": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "pickup_player",
++          "options": {
++            "default": 16777215
++          }
++        },
++        "victimPlayer": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "victim_player",
++          "options": {
++            "default": 16777215
++          }
++        },
++        "killfeedGold": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "killfeed_gold"
++        }
++      }
++    },
++    "CCitadelUserMsg_ItemAcquired": {
++      "edition": "proto2",
++      "fields": {
++        "player": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "player",
++          "options": {
++            "default": 16777215
++          }
++        },
++        "abilityId": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "ability_id"
++        },
++        "upgradeBits": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "upgrade_bits"
++        },
++        "purchased": {
++          "type": "bool",
++          "id": 4,
++          "protoName": "purchased"
++        }
++      }
++    },
++    "CMsgCitadelCombatLogEntry": {
++      "edition": "proto2",
++      "fields": {
++        "type": {
++          "type": ".ECitadelCombatLogTypes",
++          "id": 1,
++          "protoName": "type",
++          "options": {
++            "default": "k_eCitadelCombatLog_Invalid"
++          }
++        },
++        "targetName": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "target_name"
++        },
++        "targetSourceName": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "target_source_name"
++        },
++        "attackerName": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "attacker_name"
++        },
++        "damageSourceName": {
++          "type": "uint32",
++          "id": 5,
++          "protoName": "damage_source_name"
++        },
++        "inflictorName": {
++          "type": "uint32",
++          "id": 6,
++          "protoName": "inflictor_name"
++        },
++        "isAttackerHero": {
++          "type": "bool",
++          "id": 7,
++          "protoName": "is_attacker_hero"
++        },
++        "isTargetHero": {
++          "type": "bool",
++          "id": 8,
++          "protoName": "is_target_hero"
++        },
++        "isVisibleSapphire": {
++          "type": "bool",
++          "id": 9,
++          "protoName": "is_visible_sapphire"
++        },
++        "isVisibleAmber": {
++          "type": "bool",
++          "id": 10,
++          "protoName": "is_visible_amber"
++        },
++        "value": {
++          "type": "uint32",
++          "id": 11,
++          "protoName": "value"
++        },
++        "health": {
++          "type": "int32",
++          "id": 12,
++          "protoName": "health"
++        },
++        "timestamp": {
++          "type": "float",
++          "id": 13,
++          "protoName": "timestamp"
++        },
++        "timestampRaw": {
++          "type": "float",
++          "id": 14,
++          "protoName": "timestamp_raw"
++        },
++        "attackerTeam": {
++          "type": "uint32",
++          "id": 17,
++          "protoName": "attacker_team"
++        },
++        "targetTeam": {
++          "type": "uint32",
++          "id": 18,
++          "protoName": "target_team"
++        },
++        "isAbilityToggleOn": {
++          "type": "bool",
++          "id": 19,
++          "protoName": "is_ability_toggle_on"
++        },
++        "isAbilityToggleOff": {
++          "type": "bool",
++          "id": 20,
++          "protoName": "is_ability_toggle_off"
++        },
++        "damageType": {
++          "type": "uint32",
++          "id": 21,
++          "protoName": "damage_type"
++        },
++        "networth": {
++          "type": "uint32",
++          "id": 22,
++          "protoName": "networth"
++        },
++        "currencyType": {
++          "type": "uint32",
++          "id": 24,
++          "protoName": "currency_type"
++        },
++        "currencySource": {
++          "type": "uint32",
++          "id": 45,
++          "protoName": "currency_source"
++        },
++        "locationX": {
++          "type": "float",
++          "id": 25,
++          "protoName": "location_x"
++        },
++        "locationY": {
++          "type": "float",
++          "id": 26,
++          "protoName": "location_y"
++        },
++        "abilityUpgradeBits": {
++          "type": "int32",
++          "id": 27,
++          "protoName": "ability_upgrade_bits"
++        },
++        "modifierDuration": {
++          "type": "float",
++          "id": 28,
++          "protoName": "modifier_duration"
++        },
++        "assistPlayers": {
++          "rule": "repeated",
++          "type": "int32",
++          "id": 29,
++          "protoName": "assist_players"
++        },
++        "targetObjectiveId": {
++          "type": "uint32",
++          "id": 23,
++          "protoName": "target_objective_id"
++        },
++        "targetIsSelf": {
++          "type": "bool",
++          "id": 31,
++          "protoName": "target_is_self"
++        },
++        "targetClass": {
++          "type": "int32",
++          "id": 54,
++          "protoName": "target_class"
++        },
++        "isUltimateAbility": {
++          "type": "bool",
++          "id": 32,
++          "protoName": "is_ultimate_ability"
++        },
++        "usesCharges": {
++          "type": "bool",
++          "id": 33,
++          "protoName": "uses_charges"
++        },
++        "inflictorIsStolenAbility": {
++          "type": "bool",
++          "id": 34,
++          "protoName": "inflictor_is_stolen_ability"
++        },
++        "spellGeneratedAttack": {
++          "type": "bool",
++          "id": 35,
++          "protoName": "spell_generated_attack"
++        },
++        "healFromLifesteal": {
++          "type": "bool",
++          "id": 36,
++          "protoName": "heal_from_lifesteal"
++        },
++        "regeneratedHealth": {
++          "type": "float",
++          "id": 37,
++          "protoName": "regenerated_health"
++        },
++        "willReincarnate": {
++          "type": "bool",
++          "id": 38,
++          "protoName": "will_reincarnate"
++        },
++        "modifierAbility": {
++          "type": "uint32",
++          "id": 39,
++          "protoName": "modifier_ability"
++        },
++        "modifierHidden": {
++          "type": "bool",
++          "id": 40,
++          "protoName": "modifier_hidden"
++        },
++        "modifierElapsedDuration": {
++          "type": "float",
++          "id": 41,
++          "protoName": "modifier_elapsed_duration"
++        },
++        "hiddenModifier": {
++          "type": "bool",
++          "id": 42,
++          "protoName": "hidden_modifier"
++        },
++        "silenceModifier": {
++          "type": "bool",
++          "id": 43,
++          "protoName": "silence_modifier"
++        },
++        "modifierPurged": {
++          "type": "bool",
++          "id": 44,
++          "protoName": "modifier_purged"
++        },
++        "longRangeKill": {
++          "type": "bool",
++          "id": 46,
++          "protoName": "long_range_kill"
++        },
++        "auraModifier": {
++          "type": "bool",
++          "id": 47,
++          "protoName": "aura_modifier"
++        },
++        "immobilizeModifier": {
++          "type": "bool",
++          "id": 48,
++          "protoName": "immobilize_modifier"
++        },
++        "modifierPurgeNpc": {
++          "type": "int32",
++          "id": 49,
++          "protoName": "modifier_purge_npc"
++        },
++        "modifierPurgeAbility": {
++          "type": "int32",
++          "id": 50,
++          "protoName": "modifier_purge_ability"
++        },
++        "modifierPurgedDuration": {
++          "type": "float",
++          "id": 51,
++          "protoName": "modifier_purged_duration"
++        },
++        "movementControlModifier": {
++          "type": "bool",
++          "id": 52,
++          "protoName": "movement_control_modifier"
++        },
++        "powerupType": {
++          "type": "int32",
++          "id": 53,
++          "protoName": "powerup_type"
++        },
++        "isPrimaryWeapon": {
++          "type": "bool",
++          "id": 55,
++          "protoName": "is_primary_weapon"
++        },
++        "isHeadshot": {
++          "type": "bool",
++          "id": 56,
++          "protoName": "is_headshot"
++        },
++        "abilityName": {
++          "type": "int32",
++          "id": 57,
++          "protoName": "ability_name"
++        },
++        "fullRefresh": {
++          "type": "int32",
++          "id": 59,
++          "protoName": "full_refresh"
++        },
++        "hits": {
++          "type": "int32",
++          "id": 60,
++          "protoName": "hits"
++        }
++      }
++    },
++    "ECitadelCombatLogTypes": {
++      "edition": "proto2",
++      "values": {
++        "k_eCitadelCombatLog_Invalid": -1,
++        "k_eCitadelCombatLog_Damage": 0,
++        "k_eCitadelCombatLog_Heal": 1,
++        "k_eCitadelCombatLog_ModifierAdd": 2,
++        "k_eCitadelCombatLog_ModifierRemove": 3,
++        "k_eCitadelCombatLog_Death": 4,
++        "k_eCitadelCombatLog_AbilityUse": 5,
++        "k_eCitadelCombatLog_AbilityTrigger": 42,
++        "k_eCitadelCombatLog_ItemUse": 6,
++        "k_eCitadelCombatLog_Location": 7,
++        "k_eCitadelCombatLog_CurrencyChange": 8,
++        "k_eCitadelCombatLog_ItemPurchase": 11,
++        "k_eCitadelCombatLog_SoulSecure": 10,
++        "k_eCitadelCombatLog_Multikill": 15,
++        "k_eCitadelCombatLog_Killstreak": 16,
++        "k_eCitadelCombatLog_ObjectiveKill": 17,
++        "k_eCitadelCombatLog_FirstBlood": 18,
++        "k_eCitadelCombatLog_ModifierStackEvent": 19,
++        "k_eCitadelCombatLog_ActivatePowerup": 21,
++        "k_eCitadelCombatLog_HeroSaved": 23,
++        "k_eCitadelCombatLog_HeroLevelup": 25,
++        "k_eCitadelCombatLog_InterruptChannel": 28,
++        "k_eCitadelCombatLog_AlliedGold": 29,
++        "k_eCitadelCombatLog_RejuvTaken": 30,
++        "k_eCitadelCombatLog_UnitSummoned": 33,
++        "k_eCitadelCombatLog_EndKillstreak": 37,
++        "k_eCitadelCombatLog_CriticalDamage": 39,
++        "k_eCitadelCombatLog_SpellAbsorb": 40,
++        "k_eCitadelCombatLog_UnitTeleported": 41
++      }
++    },
++    "CCitadelUserMsg_CombatLogBulkData": {
++      "edition": "proto2",
++      "fields": {
++        "combatEntries": {
++          "rule": "repeated",
++          "type": ".CMsgCitadelCombatLogEntry",
++          "id": 1,
++          "protoName": "combat_entries"
++        },
++        "timestamp": {
++          "type": "float",
++          "id": 2,
++          "protoName": "timestamp"
++        },
++        "duration": {
++          "type": "float",
++          "id": 3,
++          "protoName": "duration"
++        },
++        "playerSlot": {
++          "type": "int32",
++          "id": 4,
++          "protoName": "player_slot",
++          "options": {
++            "default": -1
++          }
++        },
++        "requestTime": {
++          "type": "float",
++          "id": 5,
++          "protoName": "request_time"
++        }
++      }
++    },
++    "CCitadelUserMsg_MusicQueue": {
++      "edition": "proto2",
++      "fields": {
++        "queue": {
++          "type": ".CitadelMusicMsgType",
++          "id": 1,
++          "protoName": "queue",
++          "options": {
++            "default": "k_EMusicQueue_Invalid"
++          }
++        }
++      }
++    },
++    "CitadelMusicMsgType": {
++      "edition": "proto2",
++      "values": {
++        "k_EMusicQueue_Invalid": 0,
++        "k_EMusicQueue_IdolAnnounce": 1,
++        "k_EMusicQueue_KothAnnounce": 2,
++        "k_EMusicQueue_RejuvDrop": 3,
++        "k_EMusicQueue_CorruptedItemShopAnnounce": 4,
++        "k_EMusicQueue_NyeCelebration": 5,
++        "k_EMusicQueue_RejuvDrop6s": 6,
++        "k_EMusicQueue_RejuvDrop5s": 7
++      }
++    },
++    "CCitadelUserMsg_PlayerTyping": {
++      "edition": "proto2",
++      "fields": {
++        "playerSlot": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "player_slot",
++          "options": {
++            "default": -1
++          }
++        },
++        "gameTime": {
++          "type": "float",
++          "id": 2,
++          "protoName": "game_time"
++        },
++        "allChat": {
++          "type": "bool",
++          "id": 3,
++          "protoName": "all_chat"
++        },
++        "typing": {
++          "type": "bool",
++          "id": 4,
++          "protoName": "typing"
++        }
++      }
++    },
++    "CCitadelUserMsg_ChangeHeroStatus": {
++      "edition": "proto2",
++      "fields": {
++        "success": {
++          "type": "bool",
++          "id": 1,
++          "protoName": "success"
++        },
++        "isHeroLocked": {
++          "type": "bool",
++          "id": 2,
++          "protoName": "is_hero_locked"
++        },
++        "lockHeroIds": {
++          "rule": "repeated",
++          "type": "uint32",
++          "id": 3,
++          "protoName": "lock_hero_ids"
++        },
++        "unlockHeroIds": {
++          "rule": "repeated",
++          "type": "uint32",
++          "id": 4,
++          "protoName": "unlock_hero_ids"
++        }
++      }
++    },
++    "CCitadelUserMsg_LocalLobby": {
++      "edition": "proto2",
++      "fields": {
++        "lobby": {
++          "type": ".CSOCitadelLobby",
++          "id": 1,
++          "protoName": "lobby"
++        }
++      }
++    },
++    "CSOCitadelLobby": {
++      "edition": "proto2",
++      "fields": {
++        "lobbyId": {
++          "type": "uint64",
++          "id": 1,
++          "protoName": "lobby_id"
++        },
++        "matchId": {
++          "type": "uint64",
++          "id": 2,
++          "protoName": "match_id"
++        },
++        "matchMode": {
++          "type": ".ECitadelMatchMode",
++          "id": 3,
++          "protoName": "match_mode",
++          "options": {
++            "default": "k_ECitadelMatchMode_Invalid"
++          }
++        },
++        "gameMode": {
++          "type": ".ECitadelGameMode",
++          "id": 4,
++          "protoName": "game_mode",
++          "options": {
++            "default": "k_ECitadelGameMode_Invalid"
++          }
++        },
++        "compatibilityVersion": {
++          "type": "uint32",
++          "id": 5,
++          "protoName": "compatibility_version"
++        },
++        "extraMessages": {
++          "rule": "repeated",
++          "type": ".CExtraMsgBlock",
++          "id": 6,
++          "protoName": "extra_messages"
++        },
++        "serverSteamId": {
++          "type": "fixed64",
++          "id": 7,
++          "protoName": "server_steam_id"
++        },
++        "serverState": {
++          "type": ".ELobbyServerState",
++          "id": 8,
++          "protoName": "server_state",
++          "options": {
++            "default": "k_eLobbyServerState_Assign"
++          }
++        },
++        "udpConnectIp": {
++          "type": "uint32",
++          "id": 9,
++          "protoName": "udp_connect_ip"
++        },
++        "udpConnectPort": {
++          "type": "uint32",
++          "id": 10,
++          "protoName": "udp_connect_port"
++        },
++        "sdrAddress": {
++          "type": "bytes",
++          "id": 12,
++          "protoName": "sdr_address"
++        },
++        "serverVersion": {
++          "type": "uint32",
++          "id": 13,
++          "protoName": "server_version"
++        },
++        "safeToAbandon": {
++          "type": "bool",
++          "id": 14,
++          "protoName": "safe_to_abandon"
++        },
++        "matchPunishesAbandons": {
++          "type": "bool",
++          "id": 15,
++          "protoName": "match_punishes_abandons"
++        },
++        "gameModeVersion": {
++          "type": "uint32",
++          "id": 16,
++          "protoName": "game_mode_version"
++        }
++      }
++    },
++    "ECitadelMatchMode": {
++      "edition": "proto2",
++      "values": {
++        "k_ECitadelMatchMode_Invalid": 0,
++        "k_ECitadelMatchMode_Unranked": 1,
++        "k_ECitadelMatchMode_PrivateLobby": 2,
++        "k_ECitadelMatchMode_CoopBot": 3,
++        "k_ECitadelMatchMode_Ranked": 4,
++        "k_ECitadelMatchMode_ServerTest": 5,
++        "k_ECitadelMatchMode_Tutorial": 6,
++        "k_ECitadelMatchMode_HeroLabs": 7,
++        "k_ECitadelMatchMode_NewPlayerPlacement": 8,
++        "k_ECitadelMatchMode_DevMM1": 9
++      }
++    },
++    "ECitadelGameMode": {
++      "edition": "proto2",
++      "values": {
++        "k_ECitadelGameMode_Invalid": 0,
++        "k_ECitadelGameMode_Normal": 1,
++        "k_ECitadelGameMode_1v1Test": 2,
++        "k_ECitadelGameMode_Sandbox": 3,
++        "k_ECitadelGameMode_StreetBrawl": 4,
++        "k_ECitadelGameMode_ExploreNYC": 5,
++        "k_ECitadelGameMode_Internal": 6,
++        "k_ECitadelGameMode_Internal02": 7
++      }
++    },
++    "CExtraMsgBlock": {
++      "edition": "proto2",
++      "fields": {
++        "msgType": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "msg_type"
++        },
++        "contents": {
++          "type": "bytes",
++          "id": 2,
++          "protoName": "contents"
++        },
++        "msgKey": {
++          "type": "uint64",
++          "id": 3,
++          "protoName": "msg_key"
++        },
++        "isCompressed": {
++          "type": "bool",
++          "id": 4,
++          "protoName": "is_compressed"
++        }
++      }
++    },
++    "ELobbyServerState": {
++      "edition": "proto2",
++      "values": {
++        "k_eLobbyServerState_Assign": 0,
++        "k_eLobbyServerState_InGame": 1,
++        "k_eLobbyServerState_PostMatch": 2,
++        "k_eLobbyServerState_SignedOut": 3,
++        "k_eLobbyServerState_Abandoned": 4
++      }
++    },
++    "CCitadelUserMsg_HeroReleaseVote": {
++      "edition": "proto2",
++      "fields": {
++        "playerSlot": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "player_slot",
++          "options": {
++            "default": -1
++          }
++        },
++        "votedHeroId": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "voted_hero_id"
++        }
++      }
++    },
++    "CCitadelUserMsg_MapTargetingCursor": {
++      "edition": "proto2",
++      "fields": {
++        "senderPlayerSlot": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "sender_player_slot",
++          "options": {
++            "default": -1
++          }
++        },
++        "x": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "x"
++        },
++        "y": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "y"
++        },
++        "active": {
++          "type": "bool",
++          "id": 4,
++          "protoName": "active"
++        }
++      }
++    },
++    "CMsgVDebugGameSessionIDEvent": {
++      "edition": "proto2",
++      "fields": {
++        "clientid": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "clientid"
++        },
++        "gamesessionid": {
++          "type": "string",
++          "id": 2,
++          "protoName": "gamesessionid"
++        }
++      }
++    },
++    "CMsgClearWorldDecalsEvent": {
++      "edition": "proto2",
++      "fields": {
++        "flagstoclear": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "flagstoclear"
++        }
++      }
++    },
++    "CMsgClearEntityDecalsEvent": {
++      "edition": "proto2",
++      "fields": {
++        "flagstoclear": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "flagstoclear"
++        }
++      }
++    },
++    "CMsgClearDecalsForEntityEvent": {
++      "edition": "proto2",
++      "fields": {
++        "flagstoclear": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "flagstoclear"
++        },
++        "entityhandle": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "entityhandle",
++          "options": {
++            "default": 16777215
++          }
++        }
++      }
++    },
++    "CMsgSource1LegacyListenEvents": {
++      "edition": "proto2",
++      "fields": {
++        "playerslot": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "playerslot"
++        },
++        "eventarraybits": {
++          "rule": "repeated",
++          "type": "uint32",
++          "id": 2,
++          "protoName": "eventarraybits"
++        }
++      }
++    },
++    "CMsgClothStiffenAnimEvent": {
++      "edition": "proto2",
++      "fields": {
++        "sourceEntityIndex": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "source_entity_index",
++          "options": {
++            "default": -1
++          }
++        },
++        "vertexSetHash": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "vertex_set_hash"
++        },
++        "intensity": {
++          "type": "float",
++          "id": 3,
++          "protoName": "intensity"
++        },
++        "length": {
++          "type": "float",
++          "id": 4,
++          "protoName": "length"
++        },
++        "speedIn": {
++          "type": "float",
++          "id": 5,
++          "protoName": "speed_in"
++        },
++        "speedOut": {
++          "type": "float",
++          "id": 6,
++          "protoName": "speed_out"
++        }
++      }
++    },
++    "CMsgClothEffectAnimEvent": {
++      "edition": "proto2",
++      "fields": {
++        "sourceEntityIndex": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "source_entity_index",
++          "options": {
++            "default": -1
++          }
++        },
++        "effectNameHash": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "effect_name_hash"
++        },
++        "operation": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "operation"
++        },
++        "flags": {
++          "type": "int32",
++          "id": 4,
++          "protoName": "flags"
++        },
++        "tags": {
++          "type": "string",
++          "id": 5,
++          "protoName": "tags"
++        },
++        "pte": {
++          "type": ".CMsgVector",
++          "id": 6,
++          "protoName": "pte"
++        }
++      }
++    },
++    "CSVCMsg_SetPause": {
++      "edition": "proto2",
++      "fields": {
++        "paused": {
++          "type": "bool",
++          "id": 1,
++          "protoName": "paused"
++        }
++      }
++    },
++    "CSVCMsg_Print": {
++      "edition": "proto2",
++      "fields": {
++        "text": {
++          "type": "string",
++          "id": 1,
++          "protoName": "text"
++        }
++      }
++    },
++    "CSVCMsg_Sounds": {
++      "edition": "proto2",
++      "fields": {
++        "reliableSound": {
++          "type": "bool",
++          "id": 1,
++          "protoName": "reliable_sound"
++        },
++        "sounds": {
++          "rule": "repeated",
++          "type": ".CSVCMsg_Sounds.sounddata_t",
++          "id": 2,
++          "protoName": "sounds"
++        }
++      },
++      "nested": {
++        "sounddata_t": {
++          "edition": "proto2",
++          "fields": {
++            "originX": {
++              "type": "sint32",
++              "id": 1,
++              "protoName": "origin_x"
++            },
++            "originY": {
++              "type": "sint32",
++              "id": 2,
++              "protoName": "origin_y"
++            },
++            "originZ": {
++              "type": "sint32",
++              "id": 3,
++              "protoName": "origin_z"
++            },
++            "volume": {
++              "type": "uint32",
++              "id": 4,
++              "protoName": "volume"
++            },
++            "delayValue": {
++              "type": "float",
++              "id": 5,
++              "protoName": "delay_value"
++            },
++            "sequenceNumber": {
++              "type": "int32",
++              "id": 6,
++              "protoName": "sequence_number"
++            },
++            "entityIndex": {
++              "type": "int32",
++              "id": 7,
++              "protoName": "entity_index",
++              "options": {
++                "default": -1
++              }
++            },
++            "channel": {
++              "type": "int32",
++              "id": 8,
++              "protoName": "channel"
++            },
++            "pitch": {
++              "type": "int32",
++              "id": 9,
++              "protoName": "pitch"
++            },
++            "flags": {
++              "type": "int32",
++              "id": 10,
++              "protoName": "flags"
++            },
++            "soundNum": {
++              "type": "uint32",
++              "id": 11,
++              "protoName": "sound_num"
++            },
++            "soundNumHandle": {
++              "type": "fixed32",
++              "id": 12,
++              "protoName": "sound_num_handle"
++            },
++            "speakerEntity": {
++              "type": "int32",
++              "id": 13,
++              "protoName": "speaker_entity"
++            },
++            "randomSeed": {
++              "type": "int32",
++              "id": 14,
++              "protoName": "random_seed"
++            },
++            "soundLevel": {
++              "type": "int32",
++              "id": 15,
++              "protoName": "sound_level"
++            },
++            "isSentence": {
++              "type": "bool",
++              "id": 16,
++              "protoName": "is_sentence"
++            },
++            "isAmbient": {
++              "type": "bool",
++              "id": 17,
++              "protoName": "is_ambient"
++            },
++            "guid": {
++              "type": "uint32",
++              "id": 18,
++              "protoName": "guid"
++            },
++            "soundResourceId": {
++              "type": "fixed64",
++              "id": 19,
++              "protoName": "sound_resource_id"
++            }
++          }
++        }
++      }
++    },
++    "CSVCMsg_SetView": {
++      "edition": "proto2",
++      "fields": {
++        "entityIndex": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "entity_index",
++          "options": {
++            "default": -1
++          }
++        },
++        "slot": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "slot",
++          "options": {
++            "default": -1
++          }
++        }
++      }
++    },
++    "CSVCMsg_CmdKeyValues": {
++      "edition": "proto2",
++      "fields": {
++        "data": {
++          "type": "bytes",
++          "id": 1,
++          "protoName": "data"
++        }
++      }
++    },
++    "CSVCMsg_BSPDecal": {
++      "edition": "proto2",
++      "fields": {
++        "pos": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "pos"
++        },
++        "decalTextureIndex": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "decal_texture_index"
++        },
++        "entityIndex": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "entity_index",
++          "options": {
++            "default": -1
++          }
++        },
++        "modelIndex": {
++          "type": "int32",
++          "id": 4,
++          "protoName": "model_index"
++        },
++        "lowPriority": {
++          "type": "bool",
++          "id": 5,
++          "protoName": "low_priority"
++        }
++      }
++    },
++    "CSVCMsg_SplitScreen": {
++      "edition": "proto2",
++      "fields": {
++        "type": {
++          "type": ".ESplitScreenMessageType",
++          "id": 1,
++          "protoName": "type",
++          "options": {
++            "default": "MSG_SPLITSCREEN_ADDUSER"
++          }
++        },
++        "slot": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "slot"
++        },
++        "playerIndex": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "player_index",
++          "options": {
++            "default": -1
++          }
++        }
++      }
++    },
++    "ESplitScreenMessageType": {
++      "edition": "proto2",
++      "values": {
++        "MSG_SPLITSCREEN_ADDUSER": 0,
++        "MSG_SPLITSCREEN_REMOVEUSER": 1
++      }
++    },
++    "CSVCMsg_Prefetch": {
++      "edition": "proto2",
++      "fields": {
++        "soundIndex": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "sound_index"
++        },
++        "resourceType": {
++          "type": ".PrefetchType",
++          "id": 2,
++          "protoName": "resource_type",
++          "options": {
++            "default": "PFT_SOUND"
++          }
++        }
++      }
++    },
++    "PrefetchType": {
++      "edition": "proto2",
++      "values": {
++        "PFT_SOUND": 0
++      }
++    },
++    "CSVCMsg_Menu": {
++      "edition": "proto2",
++      "fields": {
++        "dialogType": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "dialog_type"
++        },
++        "menuKeyValues": {
++          "type": "bytes",
++          "id": 2,
++          "protoName": "menu_key_values"
++        }
++      }
++    },
++    "CSVCMsg_GetCvarValue": {
++      "edition": "proto2",
++      "fields": {
++        "cookie": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "cookie"
++        },
++        "cvarName": {
++          "type": "string",
++          "id": 2,
++          "protoName": "cvar_name"
++        }
++      }
++    },
++    "CSVCMsg_StopSound": {
++      "edition": "proto2",
++      "fields": {
++        "guid": {
++          "type": "fixed32",
++          "id": 1,
++          "protoName": "guid"
++        }
++      }
++    },
++    "CSVCMsg_PeerList": {
++      "edition": "proto2",
++      "fields": {
++        "peer": {
++          "rule": "repeated",
++          "type": ".CMsgServerPeer",
++          "id": 1,
++          "protoName": "peer"
++        }
++      }
++    },
++    "CMsgServerPeer": {
++      "edition": "proto2",
++      "fields": {
++        "playerSlot": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "player_slot",
++          "options": {
++            "default": -1
++          }
++        },
++        "steamid": {
++          "type": "fixed64",
++          "id": 2,
++          "protoName": "steamid"
++        },
++        "ipc": {
++          "type": ".CMsgIPCAddress",
++          "id": 3,
++          "protoName": "ipc"
++        },
++        "theyHearYou": {
++          "type": "bool",
++          "id": 4,
++          "protoName": "they_hear_you"
++        },
++        "youHearThem": {
++          "type": "bool",
++          "id": 5,
++          "protoName": "you_hear_them"
++        },
++        "isListenserverHost": {
++          "type": "bool",
++          "id": 6,
++          "protoName": "is_listenserver_host"
++        }
++      }
++    },
++    "CMsgIPCAddress": {
++      "edition": "proto2",
++      "fields": {
++        "computerGuid": {
++          "type": "fixed64",
++          "id": 1,
++          "protoName": "computer_guid"
++        },
++        "processId": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "process_id"
++        }
++      }
++    },
++    "CSVCMsg_PacketReliable": {
++      "edition": "proto2",
++      "fields": {
++        "tick": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "tick"
++        },
++        "messagessize": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "messagessize"
++        },
++        "state": {
++          "type": "bool",
++          "id": 3,
++          "protoName": "state"
++        }
++      }
++    },
++    "CSVCMsg_ServerSteamID": {
++      "edition": "proto2",
++      "fields": {
++        "steamId": {
++          "type": "uint64",
++          "id": 1,
++          "protoName": "steam_id"
++        }
++      }
++    },
++    "CSVCMsg_FullFrameSplit": {
++      "edition": "proto2",
++      "fields": {
++        "tick": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "tick"
++        },
++        "section": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "section"
++        },
++        "total": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "total"
++        },
++        "data": {
++          "type": "bytes",
++          "id": 4,
++          "protoName": "data"
++        }
++      }
++    },
++    "CSVCMsg_RconServerDetails": {
++      "edition": "proto2",
++      "fields": {
++        "token": {
++          "type": "bytes",
++          "id": 1,
++          "protoName": "token"
++        },
++        "details": {
++          "type": "string",
++          "id": 2,
++          "protoName": "details"
++        }
++      }
++    },
++    "CSVCMsg_UserMessage": {
++      "edition": "proto2",
++      "fields": {
++        "msgType": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "msg_type"
++        },
++        "msgData": {
++          "type": "bytes",
++          "id": 2,
++          "protoName": "msg_data"
++        },
++        "passthrough": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "passthrough"
++        }
++      }
++    },
++    "CSVCMsg_Broadcast_Command": {
++      "edition": "proto2",
++      "fields": {
++        "cmd": {
++          "type": "string",
++          "id": 1,
++          "protoName": "cmd"
++        }
++      }
++    },
++    "CSVCMsg_HltvFixupOperatorStatus": {
++      "edition": "proto2",
++      "fields": {
++        "mode": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "mode"
++        },
++        "overrideOperatorName": {
++          "type": "string",
++          "id": 2,
++          "protoName": "override_operator_name"
++        }
++      }
++    },
++    "CSVCMsg_NextMsgPredicted": {
++      "edition": "proto2",
++      "fields": {
++        "predictedByPlayerSlot": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "predicted_by_player_slot",
++          "options": {
++            "default": -1
++          }
++        },
++        "messageTypeId": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "message_type_id"
++        }
++      }
++    },
++    "CSVCMsg_EncryptedData": {
++      "edition": "proto2",
++      "fields": {
++        "encrypted": {
++          "type": "bytes",
++          "id": 1,
++          "protoName": "encrypted"
++        },
++        "keyType": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "key_type"
++        }
++      }
++    },
++    "CBidirMsg_RebroadcastGameEvent": {
++      "edition": "proto2",
++      "fields": {
++        "posttoserver": {
++          "type": "bool",
++          "id": 1,
++          "protoName": "posttoserver"
++        },
++        "buftype": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "buftype"
++        },
++        "clientbitcount": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "clientbitcount"
++        },
++        "receivingclients": {
++          "type": "uint64",
++          "id": 4,
++          "protoName": "receivingclients"
++        }
++      }
++    },
++    "CBidirMsg_RebroadcastSource": {
++      "edition": "proto2",
++      "fields": {
++        "eventsource": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "eventsource"
++        }
++      }
++    },
++    "CBidirMsg_PredictionEvent": {
++      "edition": "proto2",
++      "fields": {
++        "eventId": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "event_id"
++        },
++        "eventData": {
++          "type": "bytes",
++          "id": 2,
++          "protoName": "event_data"
++        },
++        "syncType": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "sync_type"
++        },
++        "syncValUint32": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "sync_val_uint32"
++        }
++      }
++    },
++    "CNETMsg_NOP": {
++      "edition": "proto2",
++      "fields": {}
++    },
++    "CNETMsg_SplitScreenUser": {
++      "edition": "proto2",
++      "fields": {
++        "slot": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "slot"
++        }
++      }
++    },
++    "CNETMsg_StringCmd": {
++      "edition": "proto2",
++      "fields": {
++        "command": {
++          "type": "string",
++          "id": 1,
++          "protoName": "command"
++        },
++        "predictionSync": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "prediction_sync"
++        }
++      }
++    },
++    "CNETMsg_SpawnGroup_Unload": {
++      "edition": "proto2",
++      "fields": {
++        "spawngrouphandle": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "spawngrouphandle"
++        },
++        "flags": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "flags"
++        },
++        "tickcount": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "tickcount"
++        }
++      }
++    },
++    "CNETMsg_SpawnGroup_LoadCompleted": {
++      "edition": "proto2",
++      "fields": {
++        "spawngrouphandle": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "spawngrouphandle"
++        }
++      }
++    },
++    "CNETMsg_DebugOverlay": {
++      "edition": "proto2",
++      "fields": {
++        "etype": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "etype"
++        },
++        "vectors": {
++          "rule": "repeated",
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "vectors"
++        },
++        "colors": {
++          "rule": "repeated",
++          "type": ".CMsgRGBA",
++          "id": 3,
++          "protoName": "colors"
++        },
++        "dimensions": {
++          "rule": "repeated",
++          "type": "float",
++          "id": 4,
++          "protoName": "dimensions"
++        },
++        "times": {
++          "rule": "repeated",
++          "type": "float",
++          "id": 5,
++          "protoName": "times"
++        },
++        "bools": {
++          "rule": "repeated",
++          "type": "bool",
++          "id": 6,
++          "protoName": "bools"
++        },
++        "uint64s": {
++          "rule": "repeated",
++          "type": "uint64",
++          "id": 7,
++          "protoName": "uint64s"
++        },
++        "strings": {
++          "rule": "repeated",
++          "type": "string",
++          "id": 8,
++          "protoName": "strings"
++        }
++      }
++    },
++    "CMsgRGBA": {
++      "edition": "proto2",
++      "fields": {
++        "r": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "r"
++        },
++        "g": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "g"
++        },
++        "b": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "b"
++        },
++        "a": {
++          "type": "int32",
++          "id": 4,
++          "protoName": "a"
++        }
++      }
++    },
++    "CMsgTEArmorRicochet": {
++      "edition": "proto2",
++      "fields": {
++        "pos": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "pos"
++        },
++        "dir": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "dir"
++        }
++      }
++    },
++    "CMsgTEBeamEntPoint": {
++      "edition": "proto2",
++      "fields": {
++        "base": {
++          "type": ".CMsgTEBaseBeam",
++          "id": 1,
++          "protoName": "base"
++        },
++        "startentity": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "startentity"
++        },
++        "endentity": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "endentity"
++        },
++        "start": {
++          "type": ".CMsgVector",
++          "id": 4,
++          "protoName": "start"
++        },
++        "end": {
++          "type": ".CMsgVector",
++          "id": 5,
++          "protoName": "end"
++        }
++      }
++    },
++    "CMsgTEBaseBeam": {
++      "edition": "proto2",
++      "fields": {
++        "modelindex": {
++          "type": "fixed64",
++          "id": 1,
++          "protoName": "modelindex"
++        },
++        "haloindex": {
++          "type": "fixed64",
++          "id": 2,
++          "protoName": "haloindex"
++        },
++        "startframe": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "startframe"
++        },
++        "framerate": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "framerate"
++        },
++        "life": {
++          "type": "float",
++          "id": 5,
++          "protoName": "life"
++        },
++        "width": {
++          "type": "float",
++          "id": 6,
++          "protoName": "width"
++        },
++        "endwidth": {
++          "type": "float",
++          "id": 7,
++          "protoName": "endwidth"
++        },
++        "fadelength": {
++          "type": "uint32",
++          "id": 8,
++          "protoName": "fadelength"
++        },
++        "amplitude": {
++          "type": "float",
++          "id": 9,
++          "protoName": "amplitude"
++        },
++        "color": {
++          "type": "fixed32",
++          "id": 10,
++          "protoName": "color"
++        },
++        "speed": {
++          "type": "uint32",
++          "id": 11,
++          "protoName": "speed"
++        },
++        "flags": {
++          "type": "uint32",
++          "id": 12,
++          "protoName": "flags"
++        }
++      }
++    },
++    "CMsgTEBeamEnts": {
++      "edition": "proto2",
++      "fields": {
++        "base": {
++          "type": ".CMsgTEBaseBeam",
++          "id": 1,
++          "protoName": "base"
++        },
++        "startentity": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "startentity"
++        },
++        "endentity": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "endentity"
++        }
++      }
++    },
++    "CMsgTEBeamPoints": {
++      "edition": "proto2",
++      "fields": {
++        "base": {
++          "type": ".CMsgTEBaseBeam",
++          "id": 1,
++          "protoName": "base"
++        },
++        "start": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "start"
++        },
++        "end": {
++          "type": ".CMsgVector",
++          "id": 3,
++          "protoName": "end"
++        }
++      }
++    },
++    "CMsgTEBeamRing": {
++      "edition": "proto2",
++      "fields": {
++        "base": {
++          "type": ".CMsgTEBaseBeam",
++          "id": 1,
++          "protoName": "base"
++        },
++        "startentity": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "startentity"
++        },
++        "endentity": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "endentity"
++        }
++      }
++    },
++    "CMsgTEBubbles": {
++      "edition": "proto2",
++      "fields": {
++        "mins": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "mins"
++        },
++        "maxs": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "maxs"
++        },
++        "height": {
++          "type": "float",
++          "id": 3,
++          "protoName": "height"
++        },
++        "count": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "count"
++        },
++        "speed": {
++          "type": "float",
++          "id": 5,
++          "protoName": "speed"
++        }
++      }
++    },
++    "CMsgTEBubbleTrail": {
++      "edition": "proto2",
++      "fields": {
++        "mins": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "mins"
++        },
++        "maxs": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "maxs"
++        },
++        "waterz": {
++          "type": "float",
++          "id": 3,
++          "protoName": "waterz"
++        },
++        "count": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "count"
++        },
++        "speed": {
++          "type": "float",
++          "id": 5,
++          "protoName": "speed"
++        }
++      }
++    },
++    "CMsgTEDecal": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "start": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "start"
++        },
++        "entity": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "entity",
++          "options": {
++            "default": -1
++          }
++        },
++        "hitbox": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "hitbox"
++        },
++        "index": {
++          "type": "uint32",
++          "id": 5,
++          "protoName": "index"
++        }
++      }
++    },
++    "CMsgTEWorldDecal": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "normal": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "normal"
++        },
++        "index": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "index"
++        }
++      }
++    },
++    "CMsgTEEnergySplash": {
++      "edition": "proto2",
++      "fields": {
++        "pos": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "pos"
++        },
++        "dir": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "dir"
++        },
++        "explosive": {
++          "type": "bool",
++          "id": 3,
++          "protoName": "explosive"
++        }
++      }
++    },
++    "CMsgTEFizz": {
++      "edition": "proto2",
++      "fields": {
++        "entity": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "entity",
++          "options": {
++            "default": -1
++          }
++        },
++        "density": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "density"
++        },
++        "current": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "current"
++        }
++      }
++    },
++    "CMsgTEShatterSurface": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "angles": {
++          "type": ".CMsgQAngle",
++          "id": 2,
++          "protoName": "angles"
++        },
++        "force": {
++          "type": ".CMsgVector",
++          "id": 3,
++          "protoName": "force"
++        },
++        "forcepos": {
++          "type": ".CMsgVector",
++          "id": 4,
++          "protoName": "forcepos"
++        },
++        "width": {
++          "type": "float",
++          "id": 5,
++          "protoName": "width"
++        },
++        "height": {
++          "type": "float",
++          "id": 6,
++          "protoName": "height"
++        },
++        "shardsize": {
++          "type": "float",
++          "id": 7,
++          "protoName": "shardsize"
++        },
++        "surfacetype": {
++          "type": "uint32",
++          "id": 8,
++          "protoName": "surfacetype"
++        },
++        "frontcolor": {
++          "type": "fixed32",
++          "id": 9,
++          "protoName": "frontcolor"
++        },
++        "backcolor": {
++          "type": "fixed32",
++          "id": 10,
++          "protoName": "backcolor"
++        }
++      }
++    },
++    "CMsgTEGlowSprite": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "scale": {
++          "type": "float",
++          "id": 2,
++          "protoName": "scale"
++        },
++        "life": {
++          "type": "float",
++          "id": 3,
++          "protoName": "life"
++        },
++        "brightness": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "brightness"
++        }
++      }
++    },
++    "CMsgTEImpact": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "normal": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "normal"
++        },
++        "type": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "type"
++        }
++      }
++    },
++    "CMsgTEMuzzleFlash": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "angles": {
++          "type": ".CMsgQAngle",
++          "id": 2,
++          "protoName": "angles"
++        },
++        "scale": {
++          "type": "float",
++          "id": 3,
++          "protoName": "scale"
++        },
++        "type": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "type"
++        }
++      }
++    },
++    "CMsgTEBloodStream": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "direction": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "direction"
++        },
++        "color": {
++          "type": "fixed32",
++          "id": 3,
++          "protoName": "color"
++        },
++        "amount": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "amount"
++        }
++      }
++    },
++    "CMsgTEExplosion": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "flags": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "flags"
++        },
++        "normal": {
++          "type": ".CMsgVector",
++          "id": 4,
++          "protoName": "normal"
++        },
++        "radius": {
++          "type": "uint32",
++          "id": 6,
++          "protoName": "radius"
++        },
++        "magnitude": {
++          "type": "uint32",
++          "id": 7,
++          "protoName": "magnitude"
++        },
++        "affectRagdolls": {
++          "type": "bool",
++          "id": 9,
++          "protoName": "affect_ragdolls"
++        },
++        "soundName": {
++          "type": "string",
++          "id": 10,
++          "protoName": "sound_name"
++        },
++        "explosionType": {
++          "type": "uint32",
++          "id": 11,
++          "protoName": "explosion_type"
++        },
++        "explosionTypeName": {
++          "type": "uint32",
++          "id": 15,
++          "protoName": "explosion_type_name",
++          "options": {
++            "default": 0
++          }
++        },
++        "createDebris": {
++          "type": "bool",
++          "id": 12,
++          "protoName": "create_debris"
++        },
++        "debrisOrigin": {
++          "type": ".CMsgVector",
++          "id": 13,
++          "protoName": "debris_origin"
++        },
++        "debrisSurfaceprop": {
++          "type": "fixed32",
++          "id": 14,
++          "protoName": "debris_surfaceprop"
++        }
++      }
++    },
++    "CMsgTEDust": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "size": {
++          "type": "float",
++          "id": 2,
++          "protoName": "size"
++        },
++        "speed": {
++          "type": "float",
++          "id": 3,
++          "protoName": "speed"
++        },
++        "direction": {
++          "type": ".CMsgVector",
++          "id": 4,
++          "protoName": "direction"
++        }
++      }
++    },
++    "CMsgTELargeFunnel": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "reversed": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "reversed"
++        }
++      }
++    },
++    "CMsgTESparks": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "magnitude": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "magnitude"
++        },
++        "length": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "length"
++        },
++        "direction": {
++          "type": ".CMsgVector",
++          "id": 4,
++          "protoName": "direction"
++        }
++      }
++    },
++    "CMsgTEPhysicsProp": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "velocity": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "velocity"
++        },
++        "angles": {
++          "type": ".CMsgQAngle",
++          "id": 3,
++          "protoName": "angles"
++        },
++        "skin": {
++          "type": "fixed32",
++          "id": 4,
++          "protoName": "skin",
++          "options": {
++            "default": 0
++          }
++        },
++        "flags": {
++          "type": "uint32",
++          "id": 5,
++          "protoName": "flags"
++        },
++        "effects": {
++          "type": "uint32",
++          "id": 6,
++          "protoName": "effects"
++        },
++        "color": {
++          "type": "fixed32",
++          "id": 7,
++          "protoName": "color"
++        },
++        "modelindex": {
++          "type": "fixed64",
++          "id": 8,
++          "protoName": "modelindex"
++        },
++        "unusedBreakmodelsnottomake": {
++          "type": "uint32",
++          "id": 9,
++          "protoName": "unused_breakmodelsnottomake"
++        },
++        "scale": {
++          "type": "float",
++          "id": 10,
++          "protoName": "scale"
++        },
++        "dmgpos": {
++          "type": ".CMsgVector",
++          "id": 11,
++          "protoName": "dmgpos"
++        },
++        "dmgdir": {
++          "type": ".CMsgVector",
++          "id": 12,
++          "protoName": "dmgdir"
++        },
++        "dmgtype": {
++          "type": "int32",
++          "id": 13,
++          "protoName": "dmgtype"
++        }
++      }
++    },
++    "CMsgTESmoke": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "scale": {
++          "type": "float",
++          "id": 2,
++          "protoName": "scale"
++        }
++      }
++    },
++    "CUserMessageAchievementEvent": {
++      "edition": "proto2",
++      "fields": {
++        "achievement": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "achievement"
++        }
++      }
++    },
++    "CUserMessageCurrentTimescale": {
++      "edition": "proto2",
++      "fields": {
++        "current": {
++          "type": "float",
++          "id": 1,
++          "protoName": "current"
++        }
++      }
++    },
++    "CUserMessageDesiredTimescale": {
++      "edition": "proto2",
++      "fields": {
++        "desired": {
++          "type": "float",
++          "id": 1,
++          "protoName": "desired"
++        },
++        "acceleration": {
++          "type": "float",
++          "id": 2,
++          "protoName": "acceleration"
++        },
++        "minblendrate": {
++          "type": "float",
++          "id": 3,
++          "protoName": "minblendrate"
++        },
++        "blenddeltamultiplier": {
++          "type": "float",
++          "id": 4,
++          "protoName": "blenddeltamultiplier"
++        }
++      }
++    },
++    "CUserMessageFade": {
++      "edition": "proto2",
++      "fields": {
++        "duration": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "duration"
++        },
++        "holdTime": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "hold_time"
++        },
++        "flags": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "flags"
++        },
++        "color": {
++          "type": "fixed32",
++          "id": 4,
++          "protoName": "color"
++        }
++      }
++    },
++    "CUserMessageGameTitle": {
++      "edition": "proto2",
++      "fields": {}
++    },
++    "CUserMessageHudMsg": {
++      "edition": "proto2",
++      "fields": {
++        "channel": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "channel"
++        },
++        "x": {
++          "type": "float",
++          "id": 2,
++          "protoName": "x"
++        },
++        "y": {
++          "type": "float",
++          "id": 3,
++          "protoName": "y"
++        },
++        "color1": {
++          "type": "fixed32",
++          "id": 4,
++          "protoName": "color1"
++        },
++        "color2": {
++          "type": "fixed32",
++          "id": 5,
++          "protoName": "color2"
++        },
++        "effect": {
++          "type": "uint32",
++          "id": 6,
++          "protoName": "effect"
++        },
++        "message": {
++          "type": "string",
++          "id": 11,
++          "protoName": "message"
++        }
++      }
++    },
++    "CUserMessageHudText": {
++      "edition": "proto2",
++      "fields": {
++        "message": {
++          "type": "string",
++          "id": 1,
++          "protoName": "message"
++        }
++      }
++    },
++    "CUserMessageColoredText": {
++      "edition": "proto2",
++      "fields": {
++        "color": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "color"
++        },
++        "text": {
++          "type": "string",
++          "id": 2,
++          "protoName": "text"
++        },
++        "reset": {
++          "type": "bool",
++          "id": 3,
++          "protoName": "reset"
++        },
++        "contextPlayerSlot": {
++          "type": "int32",
++          "id": 4,
++          "protoName": "context_player_slot",
++          "options": {
++            "default": -1
++          }
++        },
++        "contextValue": {
++          "type": "int32",
++          "id": 5,
++          "protoName": "context_value"
++        },
++        "contextTeamId": {
++          "type": "int32",
++          "id": 6,
++          "protoName": "context_team_id"
++        }
++      }
++    },
++    "CUserMessageRequestState": {
++      "edition": "proto2",
++      "fields": {}
++    },
++    "CUserMessageResetHUD": {
++      "edition": "proto2",
++      "fields": {}
++    },
++    "CUserMessageRumble": {
++      "edition": "proto2",
++      "fields": {
++        "index": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "index"
++        },
++        "data": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "data"
++        },
++        "flags": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "flags"
++        }
++      }
++    },
++    "CUserMessageSayText": {
++      "edition": "proto2",
++      "fields": {
++        "playerindex": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "playerindex",
++          "options": {
++            "default": -1
++          }
++        },
++        "text": {
++          "type": "string",
++          "id": 2,
++          "protoName": "text"
++        },
++        "chat": {
++          "type": "bool",
++          "id": 3,
++          "protoName": "chat"
++        },
++        "textallchat": {
++          "type": "bool",
++          "id": 4,
++          "protoName": "textallchat"
++        }
++      }
++    },
++    "CUserMessageSayTextChannel": {
++      "edition": "proto2",
++      "fields": {
++        "player": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "player"
++        },
++        "channel": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "channel"
++        },
++        "text": {
++          "type": "string",
++          "id": 3,
++          "protoName": "text"
++        }
++      }
++    },
++    "CUserMessageShake": {
++      "edition": "proto2",
++      "fields": {
++        "command": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "command"
++        },
++        "amplitude": {
++          "type": "float",
++          "id": 2,
++          "protoName": "amplitude"
++        },
++        "frequency": {
++          "type": "float",
++          "id": 3,
++          "protoName": "frequency"
++        },
++        "duration": {
++          "type": "float",
++          "id": 4,
++          "protoName": "duration"
++        }
++      }
++    },
++    "CUserMessageShakeDir": {
++      "edition": "proto2",
++      "fields": {
++        "shake": {
++          "type": ".CUserMessageShake",
++          "id": 1,
++          "protoName": "shake"
++        },
++        "direction": {
++          "type": ".CMsgVector",
++          "id": 2,
++          "protoName": "direction"
++        }
++      }
++    },
++    "CUserMessageWaterShake": {
++      "edition": "proto2",
++      "fields": {
++        "command": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "command"
++        },
++        "amplitude": {
++          "type": "float",
++          "id": 2,
++          "protoName": "amplitude"
++        },
++        "frequency": {
++          "type": "float",
++          "id": 3,
++          "protoName": "frequency"
++        },
++        "duration": {
++          "type": "float",
++          "id": 4,
++          "protoName": "duration"
++        }
++      }
++    },
++    "CUserMessageScreenTilt": {
++      "edition": "proto2",
++      "fields": {
++        "command": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "command"
++        },
++        "easeInOut": {
++          "type": "bool",
++          "id": 2,
++          "protoName": "ease_in_out"
++        },
++        "angle": {
++          "type": ".CMsgVector",
++          "id": 3,
++          "protoName": "angle"
++        },
++        "duration": {
++          "type": "float",
++          "id": 4,
++          "protoName": "duration"
++        },
++        "time": {
++          "type": "float",
++          "id": 5,
++          "protoName": "time"
++        }
++      }
++    },
++    "CUserMessageItemPickup": {
++      "edition": "proto2",
++      "fields": {
++        "itemname": {
++          "type": "string",
++          "id": 1,
++          "protoName": "itemname"
++        }
++      }
++    },
++    "CUserMessageAmmoDenied": {
++      "edition": "proto2",
++      "fields": {
++        "ammoId": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "ammo_id"
++        }
++      }
++    },
++    "CUserMessageShowMenu": {
++      "edition": "proto2",
++      "fields": {
++        "validslots": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "validslots"
++        },
++        "displaytime": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "displaytime"
++        },
++        "needmore": {
++          "type": "bool",
++          "id": 3,
++          "protoName": "needmore"
++        },
++        "menustring": {
++          "type": "string",
++          "id": 4,
++          "protoName": "menustring"
++        }
++      }
++    },
++    "CUserMessageCreditsMsg": {
++      "edition": "proto2",
++      "fields": {
++        "rolltype": {
++          "type": ".eRollType",
++          "id": 1,
++          "protoName": "rolltype",
++          "options": {
++            "default": "ROLL_NONE"
++          }
++        },
++        "logoLength": {
++          "type": "float",
++          "id": 2,
++          "protoName": "logo_length"
++        }
++      }
++    },
++    "eRollType": {
++      "edition": "proto2",
++      "values": {
++        "ROLL_NONE": -1,
++        "ROLL_STATS": 0,
++        "ROLL_CREDITS": 1,
++        "ROLL_LATE_JOIN_LOGO": 2,
++        "ROLL_OUTTRO": 3
++      }
++    },
++    "CUserMessageCloseCaptionPlaceholder": {
++      "edition": "proto2",
++      "fields": {
++        "string": {
++          "type": "string",
++          "id": 1,
++          "protoName": "string"
++        },
++        "duration": {
++          "type": "float",
++          "id": 2,
++          "protoName": "duration"
++        },
++        "fromPlayer": {
++          "type": "bool",
++          "id": 3,
++          "protoName": "from_player"
++        },
++        "entIndex": {
++          "type": "int32",
++          "id": 4,
++          "protoName": "ent_index",
++          "options": {
++            "default": -1
++          }
++        }
++      }
++    },
++    "CUserMessageCameraTransition": {
++      "edition": "proto2",
++      "fields": {
++        "cameraType": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "camera_type"
++        },
++        "duration": {
++          "type": "float",
++          "id": 2,
++          "protoName": "duration"
++        },
++        "paramsDataDriven": {
++          "type": ".CUserMessageCameraTransition.Transition_DataDriven",
++          "id": 3,
++          "protoName": "params_data_driven"
++        }
++      },
++      "nested": {
++        "Transition_DataDriven": {
++          "edition": "proto2",
++          "fields": {
++            "filename": {
++              "type": "string",
++              "id": 1,
++              "protoName": "filename"
++            },
++            "attachEntIndex": {
++              "type": "int32",
++              "id": 2,
++              "protoName": "attach_ent_index",
++              "options": {
++                "default": -1
++              }
++            },
++            "duration": {
++              "type": "float",
++              "id": 3,
++              "protoName": "duration"
++            }
++          }
++        }
++      }
++    },
++    "CUserMessageAudioParameter": {
++      "edition": "proto2",
++      "fields": {
++        "parameterType": {
++          "type": "uint32",
++          "id": 1,
++          "protoName": "parameter_type"
++        },
++        "nameHashCode": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "name_hash_code"
++        },
++        "value": {
++          "type": "float",
++          "id": 3,
++          "protoName": "value"
++        },
++        "intValue": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "int_value"
++        }
++      }
++    },
++    "CUserMsg_HudError": {
++      "edition": "proto2",
++      "fields": {
++        "orderId": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "order_id"
++        }
++      }
++    },
++    "CUserMsg_CustomGameEvent": {
++      "edition": "proto2",
++      "fields": {
++        "eventName": {
++          "type": "string",
++          "id": 1,
++          "protoName": "event_name"
++        },
++        "data": {
++          "type": "bytes",
++          "id": 2,
++          "protoName": "data"
++        }
++      }
++    },
++    "CUserMessageHapticsManagerPulse": {
++      "edition": "proto2",
++      "fields": {
++        "handId": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "hand_id"
++        },
++        "effectAmplitude": {
++          "type": "float",
++          "id": 2,
++          "protoName": "effect_amplitude"
++        },
++        "effectFrequency": {
++          "type": "float",
++          "id": 3,
++          "protoName": "effect_frequency"
++        },
++        "effectDuration": {
++          "type": "float",
++          "id": 4,
++          "protoName": "effect_duration"
++        }
++      }
++    },
++    "CUserMessageHapticsManagerEffect": {
++      "edition": "proto2",
++      "fields": {
++        "handId": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "hand_id"
++        },
++        "effectNameHashCode": {
++          "type": "uint32",
++          "id": 2,
++          "protoName": "effect_name_hash_code"
++        },
++        "effectScale": {
++          "type": "float",
++          "id": 3,
++          "protoName": "effect_scale"
++        }
++      }
++    },
++    "CUserMessageUpdateCssClasses": {
++      "edition": "proto2",
++      "fields": {
++        "targetWorldPanel": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "target_world_panel"
++        },
++        "cssClasses": {
++          "type": "string",
++          "id": 2,
++          "protoName": "css_classes"
++        },
++        "isAdd": {
++          "type": "bool",
++          "id": 3,
++          "protoName": "is_add"
++        }
++      }
++    },
++    "CUserMessageServerFrameTime": {
++      "edition": "proto2",
++      "fields": {
++        "frameTime": {
++          "type": "float",
++          "id": 1,
++          "protoName": "frame_time"
++        }
++      }
++    },
++    "CUserMessageLagCompensationError": {
++      "edition": "proto2",
++      "fields": {
++        "distance": {
++          "type": "float",
++          "id": 1,
++          "protoName": "distance"
++        }
++      }
++    },
++    "CUserMessageRequestDllStatus": {
++      "edition": "proto2",
++      "fields": {
++        "dllAction": {
++          "type": "string",
++          "id": 1,
++          "protoName": "dll_action"
++        },
++        "fullReport": {
++          "type": "bool",
++          "id": 2,
++          "protoName": "full_report"
++        }
++      }
++    },
++    "CUserMessageRequestUtilAction": {
++      "edition": "proto2",
++      "fields": {
++        "util1": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "util1"
++        },
++        "util2": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "util2"
++        },
++        "util3": {
++          "type": "int32",
++          "id": 4,
++          "protoName": "util3"
++        },
++        "util4": {
++          "type": "int32",
++          "id": 5,
++          "protoName": "util4"
++        },
++        "util5": {
++          "type": "int32",
++          "id": 6,
++          "protoName": "util5"
++        }
++      }
++    },
++    "CUserMessageRequestInventory": {
++      "edition": "proto2",
++      "fields": {
++        "inventory": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "inventory"
++        },
++        "offset": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "offset"
++        },
++        "options": {
++          "type": "int32",
++          "id": 3,
++          "protoName": "options"
++        }
++      }
++    },
++    "CUserMessageRequestDiagnostic": {
++      "edition": "proto2",
++      "fields": {
++        "diagnostics": {
++          "rule": "repeated",
++          "type": ".CUserMessageRequestDiagnostic.Diagnostic",
++          "id": 1,
++          "protoName": "diagnostics"
++        }
++      },
++      "nested": {
++        "Diagnostic": {
++          "edition": "proto2",
++          "fields": {
++            "index": {
++              "type": "int32",
++              "id": 1,
++              "protoName": "index"
++            },
++            "offset": {
++              "type": "int64",
++              "id": 2,
++              "protoName": "offset"
++            },
++            "param": {
++              "type": "int32",
++              "id": 3,
++              "protoName": "param"
++            },
++            "length": {
++              "type": "int32",
++              "id": 4,
++              "protoName": "length"
++            },
++            "type": {
++              "type": "int32",
++              "id": 5,
++              "protoName": "type"
++            },
++            "base": {
++              "type": "int64",
++              "id": 6,
++              "protoName": "base"
++            },
++            "range": {
++              "type": "int64",
++              "id": 7,
++              "protoName": "range"
++            },
++            "extent": {
++              "type": "int64",
++              "id": 8,
++              "protoName": "extent"
++            },
++            "detail": {
++              "type": "int64",
++              "id": 9,
++              "protoName": "detail"
++            },
++            "name": {
++              "type": "string",
++              "id": 10,
++              "protoName": "name"
++            },
++            "alias": {
++              "type": "string",
++              "id": 11,
++              "protoName": "alias"
++            },
++            "vardetail": {
++              "type": "bytes",
++              "id": 12,
++              "protoName": "vardetail"
++            },
++            "context": {
++              "type": "int32",
++              "id": 13,
++              "protoName": "context"
++            }
++          }
++        }
++      }
++    },
++    "CUserMessage_ExtraUserData": {
++      "edition": "proto2",
++      "fields": {
++        "item": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "item"
++        },
++        "value1": {
++          "type": "int64",
++          "id": 2,
++          "protoName": "value1"
++        },
++        "value2": {
++          "type": "int64",
++          "id": 3,
++          "protoName": "value2"
++        },
++        "detail1": {
++          "rule": "repeated",
++          "type": "bytes",
++          "id": 4,
++          "protoName": "detail1"
++        },
++        "detail2": {
++          "rule": "repeated",
++          "type": "bytes",
++          "id": 5,
++          "protoName": "detail2"
++        }
++      }
++    },
++    "CUserMessage_NotifyResponseFound": {
++      "edition": "proto2",
++      "fields": {
++        "entIndex": {
++          "type": "int32",
++          "id": 1,
++          "protoName": "ent_index",
++          "options": {
++            "default": -1
++          }
++        },
++        "ruleName": {
++          "type": "string",
++          "id": 2,
++          "protoName": "rule_name"
++        },
++        "responseValue": {
++          "type": "string",
++          "id": 3,
++          "protoName": "response_value"
++        },
++        "responseConcept": {
++          "type": "string",
++          "id": 4,
++          "protoName": "response_concept"
++        },
++        "criteria": {
++          "rule": "repeated",
++          "type": ".CUserMessage_NotifyResponseFound.Criteria",
++          "id": 5,
++          "protoName": "criteria"
++        },
++        "intCriteriaNames": {
++          "rule": "repeated",
++          "type": "uint32",
++          "id": 6,
++          "protoName": "int_criteria_names",
++          "options": {
++            "packed": true
++          }
++        },
++        "intCriteriaValues": {
++          "rule": "repeated",
++          "type": "int32",
++          "id": 7,
++          "protoName": "int_criteria_values",
++          "options": {
++            "packed": true
++          }
++        },
++        "floatCriteriaNames": {
++          "rule": "repeated",
++          "type": "uint32",
++          "id": 8,
++          "protoName": "float_criteria_names",
++          "options": {
++            "packed": true
++          }
++        },
++        "floatCriteriaValues": {
++          "rule": "repeated",
++          "type": "float",
++          "id": 9,
++          "protoName": "float_criteria_values"
++        },
++        "symbolCriteriaNames": {
++          "rule": "repeated",
++          "type": "uint32",
++          "id": 10,
++          "protoName": "symbol_criteria_names",
++          "options": {
++            "packed": true
++          }
++        },
++        "symbolCriteriaValues": {
++          "rule": "repeated",
++          "type": "uint32",
++          "id": 11,
++          "protoName": "symbol_criteria_values",
++          "options": {
++            "packed": true
++          }
++        },
++        "speakResult": {
++          "type": "int32",
++          "id": 12,
++          "protoName": "speak_result"
++        }
++      },
++      "nested": {
++        "Criteria": {
++          "edition": "proto2",
++          "fields": {
++            "nameSymbol": {
++              "type": "uint32",
++              "id": 1,
++              "protoName": "name_symbol"
++            },
++            "value": {
++              "type": "string",
++              "id": 2,
++              "protoName": "value"
++            }
++          }
++        }
++      }
++    },
++    "CUserMessage_UserSentBugBug": {
++      "edition": "proto2",
++      "fields": {
++        "commandLine": {
++          "type": "string",
++          "id": 1,
++          "protoName": "command_line"
++        },
++        "autoexecCfg": {
++          "type": "string",
++          "id": 2,
++          "protoName": "autoexec_cfg"
++        },
++        "systemSpecs": {
++          "type": ".CMsgSource2SystemSpecs",
++          "id": 3,
++          "protoName": "system_specs"
++        },
++        "buildId": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "build_id"
++        },
++        "osversion": {
++          "type": "int32",
++          "id": 5,
++          "protoName": "osversion"
++        },
++        "commandLogs": {
++          "type": "string",
++          "id": 6,
++          "protoName": "command_logs"
++        },
++        "bugbugNo": {
++          "type": "int32",
++          "id": 7,
++          "protoName": "bugbug_no"
++        }
++      }
++    },
++    "CMsgSource2SystemSpecs": {
++      "edition": "proto2",
++      "fields": {
++        "cpuId": {
++          "type": "string",
++          "id": 1,
++          "protoName": "cpu_id"
++        },
++        "cpuBrand": {
++          "type": "string",
++          "id": 2,
++          "protoName": "cpu_brand"
++        },
++        "cpuModel": {
++          "type": "uint32",
++          "id": 3,
++          "protoName": "cpu_model"
++        },
++        "cpuNumPhysical": {
++          "type": "uint32",
++          "id": 4,
++          "protoName": "cpu_num_physical"
++        },
++        "ramPhysicalTotalMb": {
++          "type": "uint32",
++          "id": 21,
++          "protoName": "ram_physical_total_mb"
++        },
++        "gpuRendersystemDllName": {
++          "type": "string",
++          "id": 41,
++          "protoName": "gpu_rendersystem_dll_name"
++        },
++        "gpuVendorId": {
++          "type": "uint32",
++          "id": 42,
++          "protoName": "gpu_vendor_id"
++        },
++        "gpuDriverName": {
++          "type": "string",
++          "id": 43,
++          "protoName": "gpu_driver_name"
++        },
++        "gpuDriverVersionHigh": {
++          "type": "uint32",
++          "id": 44,
++          "protoName": "gpu_driver_version_high"
++        },
++        "gpuDriverVersionLow": {
++          "type": "uint32",
++          "id": 45,
++          "protoName": "gpu_driver_version_low"
++        },
++        "gpuDxSupportLevel": {
++          "type": "uint32",
++          "id": 46,
++          "protoName": "gpu_dx_support_level"
++        },
++        "gpuTextureMemorySizeMb": {
++          "type": "uint32",
++          "id": 47,
++          "protoName": "gpu_texture_memory_size_mb"
++        },
++        "backbufferWidth": {
++          "type": "uint32",
++          "id": 51,
++          "protoName": "backbuffer_width"
++        },
++        "backbufferHeight": {
++          "type": "uint32",
++          "id": 52,
++          "protoName": "backbuffer_height"
++        }
++      }
++    },
++    "CUserMessage_UsageReport": {
++      "edition": "proto2",
++      "fields": {
++        "usage": {
++          "type": "string",
++          "id": 1,
++          "protoName": "usage"
++        }
++      }
++    },
++    "CUserMessage_RemoteServerCommand": {
++      "edition": "proto2",
++      "fields": {
++        "ecommand": {
++          "type": ".CUserMessage_RemoteServerCommand.ECommand",
++          "id": 1,
++          "protoName": "ecommand",
++          "options": {
++            "default": "ECommandChangeConVar"
++          }
++        },
++        "convar": {
++          "type": "string",
++          "id": 2,
++          "protoName": "convar"
++        },
++        "value": {
++          "type": "string",
++          "id": 3,
++          "protoName": "value"
++        },
++        "commandStr": {
++          "type": "string",
++          "id": 4,
++          "protoName": "command_str"
++        },
++        "commandArgs": {
++          "type": "string",
++          "id": 5,
++          "protoName": "command_args"
++        }
++      },
++      "nested": {
++        "ECommand": {
++          "edition": "proto2",
++          "values": {
++            "ECommandChangeConVar": 1,
++            "ECommandRunCommand": 2
++          }
++        }
++      }
++    },
++    "CUserMessageRemoteServerResponse": {
++      "edition": "proto2",
++      "fields": {
++        "commandResult": {
++          "type": ".CUserMessageRemoteServerResponse.ECommandResult",
++          "id": 1,
++          "protoName": "command_result",
++          "options": {
++            "default": "EResultSuccess"
++          }
++        },
++        "request": {
++          "type": "string",
++          "id": 2,
++          "protoName": "request"
++        },
++        "results": {
++          "type": "string",
++          "id": 3,
++          "protoName": "results"
++        }
++      },
++      "nested": {
++        "ECommandResult": {
++          "edition": "proto2",
++          "values": {
++            "EResultSuccess": 1,
++            "EResultServerDoesntAllow": 2,
++            "EResultClientNotAuthenticated": 3,
++            "EResultClientNotAllowed": 4,
++            "EResultCommandNotAllowed": 5
++          }
++        }
++      }
++    },
++    "CEntityMessagePlayJingle": {
++      "edition": "proto2",
++      "fields": {
++        "entityMsg": {
++          "type": ".CEntityMsg",
++          "id": 1,
++          "protoName": "entity_msg"
++        }
++      }
++    },
++    "CEntityMessageScreenOverlay": {
++      "edition": "proto2",
++      "fields": {
++        "startEffect": {
++          "type": "bool",
++          "id": 1,
++          "protoName": "start_effect"
++        },
++        "entityMsg": {
++          "type": ".CEntityMsg",
++          "id": 2,
++          "protoName": "entity_msg"
++        }
++      }
++    },
++    "CEntityMessagePropagateForce": {
++      "edition": "proto2",
++      "fields": {
++        "impulse": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "impulse"
++        },
++        "entityMsg": {
++          "type": ".CEntityMsg",
++          "id": 2,
++          "protoName": "entity_msg"
++        }
++      }
++    },
++    "CEntityMessageDoSpark": {
++      "edition": "proto2",
++      "fields": {
++        "origin": {
++          "type": ".CMsgVector",
++          "id": 1,
++          "protoName": "origin"
++        },
++        "entityindex": {
++          "type": "int32",
++          "id": 2,
++          "protoName": "entityindex",
++          "options": {
++            "default": -1
++          }
++        },
++        "radius": {
++          "type": "float",
++          "id": 3,
++          "protoName": "radius"
++        },
++        "color": {
++          "type": "fixed32",
++          "id": 4,
++          "protoName": "color"
++        },
++        "beams": {
++          "type": "uint32",
++          "id": 5,
++          "protoName": "beams"
++        },
++        "thick": {
++          "type": "float",
++          "id": 6,
++          "protoName": "thick"
++        },
++        "duration": {
++          "type": "float",
++          "id": 7,
++          "protoName": "duration"
++        },
++        "entityMsg": {
++          "type": ".CEntityMsg",
++          "id": 8,
++          "protoName": "entity_msg"
++        }
++      }
++    },
++    "CEntityMessageFixAngle": {
++      "edition": "proto2",
++      "fields": {
++        "relative": {
++          "type": "bool",
++          "id": 1,
++          "protoName": "relative"
++        },
++        "angle": {
++          "type": ".CMsgQAngle",
++          "id": 2,
++          "protoName": "angle"
++        },
++        "entityMsg": {
++          "type": ".CEntityMsg",
++          "id": 3,
++          "protoName": "entity_msg"
++        }
++      }
+     }
+   }
+ };
+diff --git a/node_modules/deadem/src/bootstrap/Bootstrap.js b/node_modules/deadem/src/bootstrap/Bootstrap.js
+index ffc91a0..0287318 100644
+--- a/node_modules/deadem/src/bootstrap/Bootstrap.js
++++ b/node_modules/deadem/src/bootstrap/Bootstrap.js
+@@ -1,6 +1,6 @@
+ import { Bootstrap as EngineBootstrap, FieldDecoderDescriptor } from '@deademx/engine';
+ 
+-import MessagePacketType from '#data/enums/MessagePacketType.js';
++import MessagePacketType, { EXTRA_MESSAGE_TYPES } from '#data/enums/MessagePacketType.js';
+ import StringTableType from '#data/enums/StringTableType.js';
+ 
+ /**
+@@ -22,6 +22,12 @@ class Bootstrap {
+         Bootstrap._registerCitadelGameEvents(registry);
+         Bootstrap._registerCitadelStringTableTypes(registry);
+         Bootstrap._registerCitadelUserCommands(registry);
++
++        // patched (soultracker): register every message id deadem didn't know, so none is dropped silently.
++        const pp = registry.getProtoProvider();
++        for (const { type, proto } of EXTRA_MESSAGE_TYPES) {
++            if (registry.resolveMessageType(type.id) === null) registry.registerMessageType(type, pp.CITADEL_USER_MESSAGES.lookupType(proto));
++        }
+     }
+ 
+     /**
+diff --git a/node_modules/deadem/src/data/enums/MessagePacketType.js b/node_modules/deadem/src/data/enums/MessagePacketType.js
+index 61718c8..5c92db3 100644
+--- a/node_modules/deadem/src/data/enums/MessagePacketType.js
++++ b/node_modules/deadem/src/data/enums/MessagePacketType.js
+@@ -149,3 +149,127 @@ const GE_RemoveBullet = new MessagePacketType('GE_RemoveBullet', 466);
+ const citadelEntityMessageBreakablePropSpawnDebris = new MessagePacketType('k_EEntityMsg_BreakablePropSpawnDebris', 500);
+ 
+ export default MessagePacketType;
++
++// patched (soultracker): every server-to-client message id in the current Deadlock protos
++// (SteamDatabase/GameTracking-Deadlock, Protobufs/*.proto) that deadem 4.0.2 did not register.
++// Without a registration the engine drops the message silently (PacketCodec.parseMessagePacket returns null).
++// [code, id, proto message name]
++export const EXTRA_MESSAGE_TYPES = [
++    ["k_EUserMsg_MusicQueue", 358, "CCitadelUserMsg_MusicQueue"],
++    ["k_EUserMsg_CombatLogEntry", 367, "CMsgCitadelCombatLogEntry"],
++    ["k_EUserMsg_CombatLogBulkData", 368, "CCitadelUserMsg_CombatLogBulkData"],
++    ["k_EUserMsg_PlayerTyping", 369, "CCitadelUserMsg_PlayerTyping"],
++    ["k_EUserMsg_ChangeHeroStatus", 370, "CCitadelUserMsg_ChangeHeroStatus"],
++    ["k_EUserMsg_LocalLobby", 371, "CCitadelUserMsg_LocalLobby"],
++    ["k_EUserMsg_SoulBagPickup", 372, "CCitadelUserMsg_SoulBagPickup"],
++    ["k_EUserMsg_HeroReleaseVote", 373, "CCitadelUserMsg_HeroReleaseVote"],
++    ["k_EUserMsg_ItemAcquired", 374, "CCitadelUserMsg_ItemAcquired"],
++    ["k_EUserMsg_MapTargetingCursor", 375, "CCitadelUserMsg_MapTargetingCursor"],
++    ["GE_VDebugGameSessionIDEvent", 200, "CMsgVDebugGameSessionIDEvent"],
++    ["GE_ClearWorldDecalsEvent", 202, "CMsgClearWorldDecalsEvent"],
++    ["GE_ClearEntityDecalsEvent", 203, "CMsgClearEntityDecalsEvent"],
++    ["GE_ClearDecalsForEntityEvent", 204, "CMsgClearDecalsForEntityEvent"],
++    ["GE_Source1LegacyListenEvents", 206, "CMsgSource1LegacyListenEvents"],
++    ["GE_SosSetLibraryStackFields", 211, "CMsgSosSetLibraryStackFields"],
++    ["GE_ClothStiffenAnimEvent", 213, "CMsgClothStiffenAnimEvent"],
++    ["GE_ClothEffectAnimEvent", 214, "CMsgClothEffectAnimEvent"],
++    ["svc_FlattenedSerializer", 41, "CSVCMsg_FlattenedSerializer"],
++    ["svc_SetPause", 43, "CSVCMsg_SetPause"],
++    ["svc_Print", 48, "CSVCMsg_Print"],
++    ["svc_Sounds", 49, "CSVCMsg_Sounds"],
++    ["svc_SetView", 50, "CSVCMsg_SetView"],
++    ["svc_CmdKeyValues", 52, "CSVCMsg_CmdKeyValues"],
++    ["svc_BSPDecal", 53, "CSVCMsg_BSPDecal"],
++    ["svc_SplitScreen", 54, "CSVCMsg_SplitScreen"],
++    ["svc_Prefetch", 56, "CSVCMsg_Prefetch"],
++    ["svc_Menu", 57, "CSVCMsg_Menu"],
++    ["svc_GetCvarValue", 58, "CSVCMsg_GetCvarValue"],
++    ["svc_StopSound", 59, "CSVCMsg_StopSound"],
++    ["svc_PeerList", 60, "CSVCMsg_PeerList"],
++    ["svc_PacketReliable", 61, "CSVCMsg_PacketReliable"],
++    ["svc_ServerSteamID", 63, "CSVCMsg_ServerSteamID"],
++    ["svc_FullFrameSplit", 70, "CSVCMsg_FullFrameSplit"],
++    ["svc_RconServerDetails", 71, "CSVCMsg_RconServerDetails"],
++    ["svc_UserMessage", 72, "CSVCMsg_UserMessage"],
++    ["svc_Broadcast_Command", 74, "CSVCMsg_Broadcast_Command"],
++    ["svc_HltvFixupOperatorStatus", 75, "CSVCMsg_HltvFixupOperatorStatus"],
++    ["svc_NextMsgPredicted", 77, "CSVCMsg_NextMsgPredicted"],
++    ["svc_EncryptedData", 78, "CSVCMsg_EncryptedData"],
++    ["bi_RebroadcastGameEvent", 16, "CBidirMsg_RebroadcastGameEvent"],
++    ["bi_RebroadcastSource", 17, "CBidirMsg_RebroadcastSource"],
++    ["bi_PredictionEvent", 19, "CBidirMsg_PredictionEvent"],
++    ["net_NOP", 0, "CNETMsg_NOP"],
++    ["net_SplitScreenUser", 3, "CNETMsg_SplitScreenUser"],
++    ["net_StringCmd", 5, "CNETMsg_StringCmd"],
++    ["net_SpawnGroup_Unload", 12, "CNETMsg_SpawnGroup_Unload"],
++    ["net_SpawnGroup_LoadCompleted", 13, "CNETMsg_SpawnGroup_LoadCompleted"],
++    ["net_DebugOverlay", 15, "CNETMsg_DebugOverlay"],
++    ["TE_ArmorRicochetId", 401, "CMsgTEArmorRicochet"],
++    ["TE_BeamEntPointId", 402, "CMsgTEBeamEntPoint"],
++    ["TE_BeamEntsId", 403, "CMsgTEBeamEnts"],
++    ["TE_BeamPointsId", 404, "CMsgTEBeamPoints"],
++    ["TE_BeamRingId", 405, "CMsgTEBeamRing"],
++    ["TE_BubblesId", 408, "CMsgTEBubbles"],
++    ["TE_BubbleTrailId", 409, "CMsgTEBubbleTrail"],
++    ["TE_DecalId", 410, "CMsgTEDecal"],
++    ["TE_WorldDecalId", 411, "CMsgTEWorldDecal"],
++    ["TE_EnergySplashId", 412, "CMsgTEEnergySplash"],
++    ["TE_FizzId", 413, "CMsgTEFizz"],
++    ["TE_ShatterSurfaceId", 414, "CMsgTEShatterSurface"],
++    ["TE_GlowSpriteId", 415, "CMsgTEGlowSprite"],
++    ["TE_ImpactId", 416, "CMsgTEImpact"],
++    ["TE_MuzzleFlashId", 417, "CMsgTEMuzzleFlash"],
++    ["TE_BloodStreamId", 418, "CMsgTEBloodStream"],
++    ["TE_ExplosionId", 419, "CMsgTEExplosion"],
++    ["TE_DustId", 420, "CMsgTEDust"],
++    ["TE_LargeFunnelId", 421, "CMsgTELargeFunnel"],
++    ["TE_SparksId", 422, "CMsgTESparks"],
++    ["TE_PhysicsPropId", 423, "CMsgTEPhysicsProp"],
++    ["TE_SmokeId", 426, "CMsgTESmoke"],
++    ["UM_AchievementEvent", 101, "CUserMessageAchievementEvent"],
++    ["UM_CurrentTimescale", 104, "CUserMessageCurrentTimescale"],
++    ["UM_DesiredTimescale", 105, "CUserMessageDesiredTimescale"],
++    ["UM_Fade", 106, "CUserMessageFade"],
++    ["UM_GameTitle", 107, "CUserMessageGameTitle"],
++    ["UM_HudMsg", 110, "CUserMessageHudMsg"],
++    ["UM_HudText", 111, "CUserMessageHudText"],
++    ["UM_ColoredText", 113, "CUserMessageColoredText"],
++    ["UM_RequestState", 114, "CUserMessageRequestState"],
++    ["UM_ResetHUD", 115, "CUserMessageResetHUD"],
++    ["UM_Rumble", 116, "CUserMessageRumble"],
++    ["UM_SayText", 117, "CUserMessageSayText"],
++    ["UM_SayTextChannel", 119, "CUserMessageSayTextChannel"],
++    ["UM_Shake", 120, "CUserMessageShake"],
++    ["UM_ShakeDir", 121, "CUserMessageShakeDir"],
++    ["UM_WaterShake", 122, "CUserMessageWaterShake"],
++    ["UM_ScreenTilt", 125, "CUserMessageScreenTilt"],
++    ["UM_ItemPickup", 131, "CUserMessageItemPickup"],
++    ["UM_AmmoDenied", 132, "CUserMessageAmmoDenied"],
++    ["UM_ShowMenu", 134, "CUserMessageShowMenu"],
++    ["UM_CreditsMsg", 135, "CUserMessageCreditsMsg"],
++    ["UM_CloseCaptionPlaceholder", 142, "CUserMessageCloseCaptionPlaceholder"],
++    ["UM_CameraTransition", 143, "CUserMessageCameraTransition"],
++    ["UM_AudioParameter", 144, "CUserMessageAudioParameter"],
++    ["UM_HudError", 146, "CUserMsg_HudError"],
++    ["UM_CustomGameEvent", 148, "CUserMsg_CustomGameEvent"],
++    ["UM_HapticsManagerPulse", 150, "CUserMessageHapticsManagerPulse"],
++    ["UM_HapticsManagerEffect", 151, "CUserMessageHapticsManagerEffect"],
++    ["UM_UpdateCssClasses", 153, "CUserMessageUpdateCssClasses"],
++    ["UM_ServerFrameTime", 154, "CUserMessageServerFrameTime"],
++    ["UM_LagCompensationError", 155, "CUserMessageLagCompensationError"],
++    ["UM_RequestDllStatus", 156, "CUserMessageRequestDllStatus"],
++    ["UM_RequestUtilAction", 157, "CUserMessageRequestUtilAction"],
++    ["UM_RequestInventory", 160, "CUserMessageRequestInventory"],
++    ["UM_RequestDiagnostic", 162, "CUserMessageRequestDiagnostic"],
++    ["UM_ExtraUserData", 164, "CUserMessage_ExtraUserData"],
++    ["UM_NotifyResponseFound", 165, "CUserMessage_NotifyResponseFound"],
++    ["UM_UserSentBugBug", 167, "CUserMessage_UserSentBugBug"],
++    ["UM_UsageReport", 168, "CUserMessage_UsageReport"],
++    ["UM_RemoteServerCommand", 169, "CUserMessage_RemoteServerCommand"],
++    ["UM_RemoteServerResponse", 170, "CUserMessageRemoteServerResponse"],
++    ["EM_PlayJingle", 136, "CEntityMessagePlayJingle"],
++    ["EM_ScreenOverlay", 137, "CEntityMessageScreenOverlay"],
++    ["EM_PropagateForce", 139, "CEntityMessagePropagateForce"],
++    ["EM_DoSpark", 140, "CEntityMessageDoSpark"],
++    ["EM_FixAngle", 141, "CEntityMessageFixAngle"],
++].map(([code, id, proto]) => ({ type: new MessagePacketType(code, id), proto }));

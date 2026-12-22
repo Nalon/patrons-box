@@ -1,0 +1,591 @@
+{
+ "note": "Sizes of extracting everything from one match with research/scripts/extract_all.mjs (2026-12-19). cdn run was before player inputs were trimmed of protobuf type info, so its usercmds group is inflated (~131 MB vs ~50 MB).",
+ "replay_full": {
+  "input": "151783842.dem.compressed",
+  "seconds": 53,
+  "fieldChanges": 65103974,
+  "userCommands": 1481771,
+  "distinctClasses": 192,
+  "distinctFieldNames": 4174,
+  "totalRawMB": 2232.7,
+  "totalZstdMB": 308.7,
+  "groups": [
+   {
+    "group": "ent_hero_pawns",
+    "lines": 1342783,
+    "rawMB": 409.2,
+    "zstdMB": 113.3
+   },
+   {
+    "group": "ent_lane_troopers",
+    "lines": 3089898,
+    "rawMB": 289.6,
+    "zstdMB": 65.4
+   },
+   {
+    "group": "usercmds",
+    "lines": 1481771,
+    "rawMB": 956,
+    "zstdMB": 55.7
+   },
+   {
+    "group": "msg_effects_sound_camera",
+    "lines": 1053732,
+    "rawMB": 223,
+    "zstdMB": 21.9
+   },
+   {
+    "group": "ent_other_npcs",
+    "lines": 1349063,
+    "rawMB": 82.7,
+    "zstdMB": 17.3
+   },
+   {
+    "group": "ent_other",
+    "lines": 701092,
+    "rawMB": 88.7,
+    "zstdMB": 16.2
+   },
+   {
+    "group": "ent_abilities_items",
+    "lines": 348644,
+    "rawMB": 27.5,
+    "zstdMB": 5.9
+   },
+   {
+    "group": "ent_controllers",
+    "lines": 1749561,
+    "rawMB": 48.7,
+    "zstdMB": 4
+   },
+   {
+    "group": "msg_damage",
+    "lines": 59299,
+    "rawMB": 32.4,
+    "zstdMB": 4
+   },
+   {
+    "group": "msg_string_tables",
+    "lines": 92181,
+    "rawMB": 23.2,
+    "zstdMB": 2.8
+   },
+   {
+    "group": "ent_rules_teams",
+    "lines": 116974,
+    "rawMB": 5.9,
+    "zstdMB": 1.1
+   },
+   {
+    "group": "msg_currency",
+    "lines": 33750,
+    "rawMB": 5.6,
+    "zstdMB": 0.5
+   },
+   {
+    "group": "ent_world_visual",
+    "lines": 35931,
+    "rawMB": 39.4,
+    "zstdMB": 0.4
+   },
+   {
+    "group": "msg_game_other",
+    "lines": 3107,
+    "rawMB": 0.8,
+    "zstdMB": 0.2
+   }
+  ],
+  "topClassesRawMB": [
+   [
+    "CCitadelPlayerPawn",
+    407.9
+   ],
+   [
+    "CNPC_Trooper",
+    278.4
+   ],
+   [
+    "CCitadelPlayerController",
+    46.9
+   ],
+   [
+    "CNPC_TrooperNeutral",
+    34.1
+   ],
+   [
+    "CCitadel_BreakableProp",
+    24.7
+   ],
+   [
+    "CCitadelObserverPawn",
+    20.8
+   ],
+   [
+    "CItemXP",
+    18.7
+   ],
+   [
+    "CNPC_Neutral_Bug",
+    13.8
+   ],
+   [
+    "CCitadelZipLineNode",
+    12.1
+   ],
+   [
+    "CNPC_Neutral_SinnersSacrifice",
+    11.5
+   ],
+   [
+    "CNPC_NurseLeech",
+    7
+   ],
+   [
+    "CNPC_Boss_Tier3",
+    5.7
+   ]
+  ],
+  "topMessagesRawMB": [
+   [
+    "UM_ParticleManager",
+    127.1
+   ],
+   [
+    "k_EUserMsg_Damage",
+    32.4
+   ],
+   [
+    "GE_SosStartSoundEvent",
+    30.2
+   ],
+   [
+    "svc_UpdateStringTable",
+    23
+   ],
+   [
+    "k_EUserMsg_ParticipantStartSoundEvent",
+    20.2
+   ],
+   [
+    "GE_FireBullets",
+    15.4
+   ],
+   [
+    "k_EUserMsg_TriggerDamageFlash",
+    13.9
+   ],
+   [
+    "k_EUserMsg_CameraController",
+    10
+   ],
+   [
+    "k_EUserMsg_CurrencyChanged",
+    5.6
+   ],
+   [
+    "GE_SosSetSoundEventParams",
+    3.2
+   ],
+   [
+    "k_EEntityMsg_BreakablePropSpawnDebris",
+    0.9
+   ],
+   [
+    "TE_EffectDispatch",
+    0.4
+   ]
+  ]
+ },
+ "replay_lean": {
+  "input": "151783842.dem.compressed",
+  "seconds": 48,
+  "fieldChanges": 35288711,
+  "userCommands": 1481771,
+  "distinctClasses": 192,
+  "distinctFieldNames": 3975,
+  "totalRawMB": 1929,
+  "totalZstdMB": 224.3,
+  "groups": [
+   {
+    "group": "ent_hero_pawns",
+    "lines": 1310148,
+    "rawMB": 239.6,
+    "zstdMB": 60.6
+   },
+   {
+    "group": "usercmds",
+    "lines": 1481771,
+    "rawMB": 956,
+    "zstdMB": 55.7
+   },
+   {
+    "group": "ent_lane_troopers",
+    "lines": 2659350,
+    "rawMB": 207.6,
+    "zstdMB": 44.8
+   },
+   {
+    "group": "msg_effects_sound_camera",
+    "lines": 1053732,
+    "rawMB": 223,
+    "zstdMB": 21.9
+   },
+   {
+    "group": "ent_other",
+    "lines": 687530,
+    "rawMB": 86.9,
+    "zstdMB": 15.9
+   },
+   {
+    "group": "ent_other_npcs",
+    "lines": 502817,
+    "rawMB": 33,
+    "zstdMB": 6.4
+   },
+   {
+    "group": "ent_abilities_items",
+    "lines": 348644,
+    "rawMB": 27.5,
+    "zstdMB": 5.9
+   },
+   {
+    "group": "ent_controllers",
+    "lines": 1749561,
+    "rawMB": 48.7,
+    "zstdMB": 4
+   },
+   {
+    "group": "msg_damage",
+    "lines": 59299,
+    "rawMB": 32.4,
+    "zstdMB": 4
+   },
+   {
+    "group": "msg_string_tables",
+    "lines": 92181,
+    "rawMB": 23.2,
+    "zstdMB": 2.8
+   },
+   {
+    "group": "ent_rules_teams",
+    "lines": 116974,
+    "rawMB": 5.9,
+    "zstdMB": 1.1
+   },
+   {
+    "group": "ent_world_visual",
+    "lines": 35931,
+    "rawMB": 38.8,
+    "zstdMB": 0.5
+   },
+   {
+    "group": "msg_currency",
+    "lines": 33750,
+    "rawMB": 5.6,
+    "zstdMB": 0.5
+   },
+   {
+    "group": "msg_game_other",
+    "lines": 3107,
+    "rawMB": 0.8,
+    "zstdMB": 0.2
+   }
+  ],
+  "topClassesRawMB": [
+   [
+    "CCitadelPlayerPawn",
+    238.2
+   ],
+   [
+    "CNPC_Trooper",
+    198.6
+   ],
+   [
+    "CCitadelPlayerController",
+    46.9
+   ],
+   [
+    "CCitadel_BreakableProp",
+    24.2
+   ],
+   [
+    "CCitadelObserverPawn",
+    19.9
+   ],
+   [
+    "CItemXP",
+    18.7
+   ],
+   [
+    "CNPC_Neutral_Bug",
+    13.7
+   ],
+   [
+    "CNPC_TrooperNeutral",
+    13.7
+   ],
+   [
+    "CCitadelZipLineNode",
+    12.1
+   ],
+   [
+    "CCitadelTeam",
+    5.5
+   ],
+   [
+    "CCitadel_Ability_PrimaryWeapon_Empty",
+    5.3
+   ],
+   [
+    "CCitadel_Hideout_Ball",
+    5.2
+   ]
+  ],
+  "topMessagesRawMB": [
+   [
+    "UM_ParticleManager",
+    127.1
+   ],
+   [
+    "k_EUserMsg_Damage",
+    32.4
+   ],
+   [
+    "GE_SosStartSoundEvent",
+    30.2
+   ],
+   [
+    "svc_UpdateStringTable",
+    23
+   ],
+   [
+    "k_EUserMsg_ParticipantStartSoundEvent",
+    20.2
+   ],
+   [
+    "GE_FireBullets",
+    15.4
+   ],
+   [
+    "k_EUserMsg_TriggerDamageFlash",
+    13.9
+   ],
+   [
+    "k_EUserMsg_CameraController",
+    10
+   ],
+   [
+    "k_EUserMsg_CurrencyChanged",
+    5.6
+   ],
+   [
+    "GE_SosSetSoundEventParams",
+    3.2
+   ],
+   [
+    "k_EEntityMsg_BreakablePropSpawnDebris",
+    0.9
+   ],
+   [
+    "TE_EffectDispatch",
+    0.4
+   ]
+  ]
+ },
+ "cdn_full_untrimmed_inputs": {
+  "input": "157091040_2056395330",
+  "seconds": 69,
+  "fieldChanges": 49618190,
+  "userCommands": 1293683,
+  "distinctClasses": 194,
+  "distinctFieldNames": 4187,
+  "totalRawMB": 3550,
+  "totalZstdMB": 356.3,
+  "groups": [
+   {
+    "group": "usercmds",
+    "lines": 1293683,
+    "rawMB": 2473,
+    "zstdMB": 131
+   },
+   {
+    "group": "ent_hero_pawns",
+    "lines": 1141686,
+    "rawMB": 336.2,
+    "zstdMB": 94.1
+   },
+   {
+    "group": "ent_lane_troopers",
+    "lines": 2794858,
+    "rawMB": 253.6,
+    "zstdMB": 59.1
+   },
+   {
+    "group": "msg_effects_sound_camera",
+    "lines": 1021042,
+    "rawMB": 210.4,
+    "zstdMB": 20
+   },
+   {
+    "group": "ent_other_npcs",
+    "lines": 1431532,
+    "rawMB": 84.8,
+    "zstdMB": 19
+   },
+   {
+    "group": "ent_other",
+    "lines": 656756,
+    "rawMB": 60.1,
+    "zstdMB": 14.8
+   },
+   {
+    "group": "ent_abilities_items",
+    "lines": 348155,
+    "rawMB": 24.3,
+    "zstdMB": 6
+   },
+   {
+    "group": "msg_damage",
+    "lines": 64224,
+    "rawMB": 35.3,
+    "zstdMB": 4.3
+   },
+   {
+    "group": "ent_controllers",
+    "lines": 1516046,
+    "rawMB": 41.8,
+    "zstdMB": 3.3
+   },
+   {
+    "group": "msg_string_tables",
+    "lines": 118119,
+    "rawMB": 17.2,
+    "zstdMB": 3
+   },
+   {
+    "group": "ent_rules_teams",
+    "lines": 106272,
+    "rawMB": 4.4,
+    "zstdMB": 1
+   },
+   {
+    "group": "msg_currency",
+    "lines": 26933,
+    "rawMB": 4.5,
+    "zstdMB": 0.4
+   },
+   {
+    "group": "msg_game_other",
+    "lines": 3501,
+    "rawMB": 0.8,
+    "zstdMB": 0.2
+   },
+   {
+    "group": "ent_world_visual",
+    "lines": 4210,
+    "rawMB": 3.6,
+    "zstdMB": 0.1
+   }
+  ],
+  "topClassesRawMB": [
+   [
+    "CCitadelPlayerPawn",
+    335
+   ],
+   [
+    "CNPC_Trooper",
+    243.6
+   ],
+   [
+    "CCitadelPlayerController",
+    40.3
+   ],
+   [
+    "CNPC_TrooperNeutral",
+    25
+   ],
+   [
+    "CCitadelObserverPawn",
+    20.3
+   ],
+   [
+    "CItemXP",
+    17.8
+   ],
+   [
+    "CNPC_Neutral_SinnersSacrifice",
+    15.6
+   ],
+   [
+    "CNPC_Neutral_Bug",
+    8.5
+   ],
+   [
+    "CNPC_Ratking_Rat",
+    7.9
+   ],
+   [
+    "CNPC_ShieldedSentry",
+    6.7
+   ],
+   [
+    "CNPC_NecroSkele",
+    6.6
+   ],
+   [
+    "CNecro_HauntingSkullEntity",
+    6
+   ]
+  ],
+  "topMessagesRawMB": [
+   [
+    "UM_ParticleManager",
+    101
+   ],
+   [
+    "k_EUserMsg_Damage",
+    35.2
+   ],
+   [
+    "GE_SosStartSoundEvent",
+    30.8
+   ],
+   [
+    "k_EUserMsg_ParticipantStartSoundEvent",
+    21.8
+   ],
+   [
+    "GE_FireBullets",
+    19
+   ],
+   [
+    "svc_UpdateStringTable",
+    17
+   ],
+   [
+    "k_EUserMsg_TriggerDamageFlash",
+    15
+   ],
+   [
+    "GE_SosSetSoundEventParams",
+    12.3
+   ],
+   [
+    "k_EUserMsg_CameraController",
+    7.7
+   ],
+   [
+    "k_EUserMsg_CurrencyChanged",
+    4.5
+   ],
+   [
+    "k_EEntityMsg_BreakablePropSpawnDebris",
+    0.8
+   ],
+   [
+    "TE_EffectDispatch",
+    0.6
+   ]
+  ]
+ }
+}

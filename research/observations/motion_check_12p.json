@@ -1,0 +1,530 @@
+{
+ "ticksParsed": 10577,
+ "matchClockAtEnd": "474 s",
+ "heroes": [
+  {
+   "pawn": 76,
+   "team": 3,
+   "ticks": 10561,
+   "positionChangedOnTicks": 8205,
+   "pctTicksMoving": 77.7,
+   "samplePath": [
+    [
+     -7735,
+     -8014,
+     -7816
+    ],
+    [
+     -7662,
+     -8014,
+     -7816
+    ],
+    [
+     -7690,
+     -8088,
+     -7816
+    ],
+    [
+     -7724,
+     -8148,
+     -7816
+    ],
+    [
+     -7733,
+     -8054,
+     -7816
+    ],
+    [
+     -7758,
+     -8051,
+     -7816
+    ]
+   ],
+   "dmgDealtMsgs": 156,
+   "dmgTakenMsgs": 242
+  },
+  {
+   "pawn": 77,
+   "team": 3,
+   "ticks": 10561,
+   "positionChangedOnTicks": 10461,
+   "pctTicksMoving": 99.1,
+   "samplePath": [
+    [
+     -7279,
+     -5623,
+     -7368
+    ],
+    [
+     -7194,
+     -5733,
+     -7482
+    ],
+    [
+     -7607,
+     -5705,
+     -7515
+    ],
+    [
+     -6806,
+     -6085,
+     -7554
+    ],
+    [
+     -6725,
+     -6288,
+     -7713
+    ],
+    [
+     -6986,
+     -6010,
+     -7236
+    ]
+   ],
+   "dmgDealtMsgs": 189,
+   "dmgTakenMsgs": 105
+  },
+  {
+   "pawn": 79,
+   "team": 2,
+   "ticks": 10561,
+   "positionChangedOnTicks": 9566,
+   "pctTicksMoving": 90.6,
+   "samplePath": [
+    [
+     -7340,
+     -8529,
+     -7648
+    ],
+    [
+     -7697,
+     -8684,
+     -7680
+    ],
+    [
+     -7510,
+     -8690,
+     -7799
+    ],
+    [
+     -7732,
+     -8634,
+     -7808
+    ],
+    [
+     -7741,
+     -8697,
+     -7808
+    ],
+    [
+     -7707,
+     -8617,
+     -7767
+    ]
+   ],
+   "dmgDealtMsgs": 397,
+   "dmgTakenMsgs": 146
+  },
+  {
+   "pawn": 82,
+   "team": 2,
+   "ticks": 10561,
+   "positionChangedOnTicks": 10417,
+   "pctTicksMoving": 98.6,
+   "samplePath": [
+    [
+     -5640,
+     -7682,
+     -8072
+    ],
+    [
+     -5821,
+     -7752,
+     -8072
+    ],
+    [
+     -5965,
+     -7777,
+     -8064
+    ],
+    [
+     -6182,
+     -7767,
+     -8064
+    ],
+    [
+     -6430,
+     -7687,
+     -7844
+    ],
+    [
+     -6555,
+     -7639,
+     -7614
+    ]
+   ],
+   "dmgDealtMsgs": 246,
+   "dmgTakenMsgs": 39
+  },
+  {
+   "pawn": 84,
+   "team": 3,
+   "ticks": 10561,
+   "positionChangedOnTicks": 9640,
+   "pctTicksMoving": 91.3,
+   "samplePath": [
+    [
+     -9035,
+     -7662,
+     -7861
+    ],
+    [
+     -9031,
+     -7465,
+     -7748
+    ],
+    [
+     -8972,
+     -7290,
+     -7748
+    ],
+    [
+     -8808,
+     -7837,
+     -7740
+    ],
+    [
+     -8705,
+     -7288,
+     -7332
+    ],
+    [
+     -8867,
+     -7501,
+     -7473
+    ]
+   ],
+   "dmgDealtMsgs": 122,
+   "dmgTakenMsgs": 125
+  },
+  {
+   "pawn": 85,
+   "team": 3,
+   "ticks": 10561,
+   "positionChangedOnTicks": 8996,
+   "pctTicksMoving": 85.2,
+   "samplePath": [
+    [
+     -5906,
+     -7022,
+     -7909
+    ],
+    [
+     -5929,
+     -6999,
+     -7239
+    ],
+    [
+     -6039,
+     -6890,
+     -7174
+    ],
+    [
+     -6193,
+     -6675,
+     -7184
+    ],
+    [
+     -6183,
+     -6431,
+     -7328
+    ],
+    [
+     -6438,
+     -6443,
+     -7808
+    ]
+   ],
+   "dmgDealtMsgs": 160,
+   "dmgTakenMsgs": 160
+  },
+  {
+   "pawn": 89,
+   "team": 3,
+   "ticks": 10561,
+   "positionChangedOnTicks": 9860,
+   "pctTicksMoving": 93.4,
+   "samplePath": [
+    [
+     -7786,
+     -7893,
+     -7809
+    ],
+    [
+     -7723,
+     -7871,
+     -7816
+    ],
+    [
+     -7714,
+     -7834,
+     -7816
+    ],
+    [
+     -7682,
+     -7821,
+     -7816
+    ],
+    [
+     -7616,
+     -8420,
+     -7819
+    ],
+    [
+     -8147,
+     -7725,
+     -7816
+    ]
+   ],
+   "dmgDealtMsgs": 197,
+   "dmgTakenMsgs": 195
+  },
+  {
+   "pawn": 90,
+   "team": 2,
+   "ticks": 10561,
+   "positionChangedOnTicks": 8581,
+   "pctTicksMoving": 81.3,
+   "samplePath": [
+    [
+     -6396,
+     -7691,
+     -8038
+    ],
+    [
+     -5804,
+     -7635,
+     -8072
+    ],
+    [
+     -6137,
+     -7703,
+     -8064
+    ],
+    [
+     -6376,
+     -7596,
+     -7824
+    ],
+    [
+     -6424,
+     -7580,
+     -7614
+    ],
+    [
+     -6446,
+     -7580,
+     -7614
+    ]
+   ],
+   "dmgDealtMsgs": 63,
+   "dmgTakenMsgs": 148
+  },
+  {
+   "pawn": 91,
+   "team": 2,
+   "ticks": 10561,
+   "positionChangedOnTicks": 9646,
+   "pctTicksMoving": 91.3,
+   "samplePath": [
+    [
+     -9725,
+     -8496,
+     -7890
+    ],
+    [
+     -9746,
+     -8636,
+     -7934
+    ],
+    [
+     -9603,
+     -8405,
+     -7936
+    ],
+    [
+     -10167,
+     -8147,
+     -7936
+    ],
+    [
+     -10081,
+     -8144,
+     -7936
+    ],
+    [
+     -10114,
+     -8646,
+     -7944
+    ]
+   ],
+   "dmgDealtMsgs": 324,
+   "dmgTakenMsgs": 312
+  },
+  {
+   "pawn": 93,
+   "team": 3,
+   "ticks": 10561,
+   "positionChangedOnTicks": 9650,
+   "pctTicksMoving": 91.4,
+   "samplePath": [
+    [
+     -9265,
+     -7690,
+     -8064
+    ],
+    [
+     -9434,
+     -7700,
+     -8064
+    ],
+    [
+     -9676,
+     -7721,
+     -8064
+    ],
+    [
+     -9905,
+     -7660,
+     -8064
+    ],
+    [
+     -10081,
+     -7717,
+     -8064
+    ],
+    [
+     -9808,
+     -7705,
+     -8059
+    ]
+   ],
+   "dmgDealtMsgs": 170,
+   "dmgTakenMsgs": 159
+  },
+  {
+   "pawn": 94,
+   "team": 2,
+   "ticks": 10561,
+   "positionChangedOnTicks": 9201,
+   "pctTicksMoving": 87.1,
+   "samplePath": [
+    [
+     -5814,
+     -7266,
+     -7936
+    ],
+    [
+     -6113,
+     -7725,
+     -7936
+    ],
+    [
+     -6274,
+     -7853,
+     -7936
+    ],
+    [
+     -6354,
+     -7932,
+     -7936
+    ],
+    [
+     -6354,
+     -7932,
+     -7936
+    ],
+    [
+     -6283,
+     -7852,
+     -7936
+    ]
+   ],
+   "dmgDealtMsgs": 409,
+   "dmgTakenMsgs": 138
+  },
+  {
+   "pawn": 98,
+   "team": 2,
+   "ticks": 10561,
+   "positionChangedOnTicks": 8959,
+   "pctTicksMoving": 84.8,
+   "samplePath": [
+    [
+     -9526,
+     -8698,
+     -7416
+    ],
+    [
+     -9592,
+     -8549,
+     -7334
+    ],
+    [
+     -9070,
+     -8320,
+     -7250
+    ],
+    [
+     -9071,
+     -8420,
+     -7857
+    ],
+    [
+     -8980,
+     -8552,
+     -7727
+    ],
+    [
+     -9006,
+     -8579,
+     -7609
+    ]
+   ],
+   "dmgDealtMsgs": 268,
+   "dmgTakenMsgs": 134
+  }
+ ],
+ "troopers": {
+  "aliveAtEnd": 143,
+  "distinctSeen": 143,
+  "pctMovedBetween1sSamples": 15.4
+ },
+ "zipline": {
+  "abilities": 12,
+  "playersWithStateChanges": 12,
+  "totalTransitions": 217,
+  "statesSeen": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "lanesSeen": [
+   4,
+   1,
+   6
+  ],
+  "events": {
+   "zipline_player_attached": 0,
+   "zipline_player_detached": 0
+  }
+ },
+ "damage": {
+  "total": 4749,
+  "heroToHero": 1395,
+  "heroToNonHero": 1306,
+  "heroesDealing": 12,
+  "heroesTaking": 12
+ }
+}

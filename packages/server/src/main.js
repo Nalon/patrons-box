@@ -1,0 +1,850 @@
+#!/usr/bin/env node
+// Deadlock broadcast event engine + soul-bag overlay.
+//
+//   npm start                              start the app; with Following on (control page, off by default) it reads the
+//                                          observer's broadcast URL and clock from console.log
+//   npm start -- --url <url|matchId_key> [--no-backfill]
+//   npm start -- --match <matchId> [--final]      a finished match: downloads Valve's replay, plays it at real time
+//                                                 (sync the clock to the in-game replay), or --final: all at once
+//   npm start -- --demo <file.dem> [--speed 4] [--final]
+//   npm start -- --archive data/<matchId_key> [--speed 4]
+// Options: --port 8787  --data ./data  --log <console.log path>  --no-log  --cdn http://dist1-ord1.steamcontent.com/tv
+//          --no-retain (don't keep a copy of the replay or fragments: for tests)  --dev <module id> (reload it on changes)
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, watch } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defaultDataDir, DEFAULT_CDN_BASE, DEFAULT_TEAM_NAMES, findConsoleLog, findRecording, fetchReplay, HeroIcons, ObserverLog, parseBroadcastInput, replayFile, writeJson } from '@patrons-box/core';
+import { parseConnectRequest } from './connect-input.js';
+import { startServer } from './http.js';
+import { Session } from './session.js';
+import { randomUUID } from 'node:crypto';
+import {
+    moduleSettings, programSource, programSources, pruneBroadcastSources,
+    saveSourceOptions, sourcePositionChoice, sourceSizes, syncBroadcastSettings,
+} from './modules/browser.js';
+import { invalidateCaches } from './modules/cache.js';
+import { matchSummary } from './modules/library.js';
+import { inspectionPages, modulesRoot, refreshModules, registry, settingValue } from './modules/loader.js';
+import { publicMatchId } from './modules/world.js';
+
+const DEFAULT_PORT = 8787;
+
+// "Final numbers" for a finished match: replay so fast that the clock is always past what has been read,
+// so the whole match is processed as quickly as it can be parsed (about a minute) and ends on the final tallies.
+const FINAL_SPEED = 1e6;
+
+function parseArgs(argv) {
+    const a = { port: DEFAULT_PORT, data: defaultDataDir, cdn: DEFAULT_CDN_BASE, speed: 1, log: null, noLog: false, backfill: true };
+    for (let i = 0; i < argv.length; i++) {
+        const k = argv[i], v = () => argv[++i];
+        if (k === '--url') a.url = v();
+        else if (k === '--demo') a.demo = v();
+        else if (k === '--match') a.match = v();
+        else if (k === '--final') a.speed = FINAL_SPEED;
+        else if (k === '--archive') a.archive = v();
+        else if (k === '--speed') a.speed = Number(v());
+        else if (k === '--port') a.port = Number(v());
+        else if (k === '--data') a.data = path.resolve(v());
+        else if (k === '--log') a.log = v();
+        else if (k === '--no-log') a.noLog = true;
+        else if (k === '--no-retain') a.noRetain = true;
+        else if (k === '--dev') a.dev = v();
+        else if (k === '--backfill') a.backfill = true;   // default; kept for old command lines
+        else if (k === '--no-backfill') a.backfill = false;
+        else if (k === '--cdn') a.cdn = v().replace(/\/$/, '');
+        else if (k === '--help' || k === '-h') { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 12).join('\n')); process.exit(0); }
+        else throw new Error(`unknown option ${k}`);
+    }
+    return a;
+}
+
+const fmt = (s) => (s == null ? '--:--' : `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`);
+const readMeta = (dir) => { try { return JSON.parse(readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { return null; } };
+const teamNames = (names) => Object.fromEntries(Object.entries(DEFAULT_TEAM_NAMES).map(([side, fallback]) => {
+    const name = names?.[side];
+    return [side, typeof name === 'string' ? name.trim().slice(0, 80) || fallback : fallback];
+}));
+
+class App {
+    constructor(args) {
+        this.args = args;
+        mkdirSync(args.data, { recursive: true });
+        this.settingsFile = path.join(args.data, 'settings.json');
+        this.settings = { broadcast: '', broadcastSources: [], teamNames: { ...DEFAULT_TEAM_NAMES } };
+        if (existsSync(this.settingsFile)) Object.assign(this.settings, JSON.parse(readFileSync(this.settingsFile, 'utf8')));
+        pruneBroadcastSources(this.settings);
+        this.session = null;
+        this.overlayMatch = null; // null = overlay follows the live match; otherwise a past match id
+        this.observer = { log: null, lastUrl: null, anchor: null, stopped: false };
+        // Off until the producer turns Following on; console.log is only read while it is on.
+        this.observerLog = null;
+        this.followLog = this.settings.followConsole === true && !args.noLog && !(args.url || args.demo || args.archive || args.match);
+        this.sessionIntent = 0;
+        this.broadcast = () => {};
+        this.helloAll = () => {};
+        this.importQueue = []; // FIFO of { batchId, matchId, mode, status, error, enqueuedAt, updatedAt }
+        this.importRunning = false;
+        this.fetching = null; // current import job (backward-compatible single-fetch snapshot)
+        this._matchesListCache = null; // { fingerprint, payload }
+        setInterval(() => this.broadcast('matches', this.matchesPayload(), 'control'), 5000);
+    }
+
+    /** Fingerprint the data directory + known match folders so periodic polls can skip full re-scans. */
+    matchListFingerprint() {
+        const root = statSync(this.args.data, { throwIfNoEntry: false });
+        const parts = [`${root?.mtimeMs ?? 0}:${root?.size ?? 0}`];
+        try {
+            for (const entry of readdirSync(this.args.data, { withFileTypes: true })) {
+                if (!entry.isDirectory() || entry.name.startsWith('_')) continue;
+                const info = statSync(path.join(this.args.data, entry.name), { throwIfNoEntry: false });
+                parts.push(`${entry.name}:${info?.mtimeMs ?? 0}`);
+            }
+            const cache = path.join(this.args.data, '_replays');
+            const replays = statSync(cache, { throwIfNoEntry: false });
+            parts.push(`_replays:${replays?.mtimeMs ?? 0}:${replays?.size ?? 0}`);
+        } catch { /* directory may disappear mid-scan in tests */ }
+        return parts.join('|');
+    }
+
+    invalidateMatchList() {
+        this._matchesListCache = null;
+    }
+
+    /** Live updates go to the control page always, and to overlays unless they're pinned to a past match. */
+    /** Send the live roster to Studio, at most a few times a second (players join in bursts). */
+    sendRoster() {
+        if (this.rosterTimer) return;
+        this.rosterTimer = setTimeout(() => {
+            this.rosterTimer = null;
+            this.broadcast('roster', this.rosterPayload(), 'control');
+        }, 250);
+        this.rosterTimer.unref?.();
+    }
+
+    live(type, data) {
+        this.broadcast(type, data, 'control');
+        if (!this.overlayMatch) this.broadcast(type, data, 'overlay');
+    }
+
+    // ---- match history -------------------------------------------------------------------------
+    listMatches({ force = false } = {}) {
+        const fingerprint = this.matchListFingerprint();
+        if (!force && this._matchesListCache?.fingerprint === fingerprint) {
+            // Refresh only the live flag / session pointer without re-reading every meta.json.
+            const liveDir = this.session ? path.basename(this.session.dir) : null;
+            return this._matchesListCache.rows.map((row) => (
+                row.folder === liveDir
+                    ? { ...row, ...this.session.meta, live: true, recording: this.recording(this.session.dir)?.kind ?? row.recording }
+                    : { ...row, live: false }
+            ));
+        }
+        const out = [];
+        const folders = new Set();
+        for (const entry of readdirSync(this.args.data, { withFileTypes: true })) {
+            const name = entry.name;
+            if (!entry.isDirectory() || name.startsWith('_')) continue;
+            const dir = path.join(this.args.data, name);
+            const live = this.session?.dir === dir;
+            const meta = live ? this.session.meta : readMeta(dir);
+            if (!meta) continue;
+            folders.add(name);
+            out.push({ ...meta, folder: name, live, recording: this.recording(dir)?.kind ?? null });
+        }
+        const cache = path.join(this.args.data, '_replays');
+        const namedMatches = new Map(out.filter((match) => match.teamNames).map((match) => [publicMatchId(match.id), match.teamNames]));
+        for (const entry of existsSync(cache) ? readdirSync(cache, { withFileTypes: true }) : []) {
+            const id = /^(\d{1,12})\.dem\.compressed$/.exec(entry.name)?.[1];
+            if (!entry.isFile() || !id || folders.has(`${id}-demo`)) continue;
+            const folder = `${id}-demo`;
+            const stored = lstatSync(path.join(this.args.data, folder), { throwIfNoEntry: false });
+            if (stored && !stored.isDirectory()) continue;
+            const cached = this.cachedReplay(folder);
+            if (cached) out.push({ ...cached, folder, teamNames: namedMatches.get(id), live: false, recording: 'demo' });
+        }
+        const rows = out.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
+        this._matchesListCache = { fingerprint, rows: rows.map((row) => ({ ...row, live: false })) };
+        return rows;
+    }
+
+    recording(dir) {
+        try { return findRecording(dir, this.args.data); } catch { return null; }
+    }
+
+    cachedReplay(folder) {
+        const id = /^(\d{1,12})-demo$/.exec(folder)?.[1];
+        if (!id) return null;
+        const file = statSync(replayFile(this.args.data, id), { throwIfNoEntry: false });
+        return file?.isFile() ? { id, kind: 'demo', state: 'downloaded', startedAt: file.mtimeMs } : null;
+    }
+
+    matchesPayload() {
+        return {
+            matches: this.listMatches(),
+            live: this.session ? path.basename(this.session.dir) : null,
+            overlay: this.overlayMatch,
+            importQueue: this.importQueueStatus(),
+        };
+    }
+
+    importQueueStatus() {
+        return this.importQueue.map(({ batchId, matchId, mode, status, error, enqueuedAt, updatedAt }) => ({
+            batchId, matchId, mode, status, error: error ?? null, enqueuedAt, updatedAt,
+        }));
+    }
+
+    /**
+     * Enqueue finished-match imports (FIFO). Replaces the old single-flight `this.fetching` rejection.
+     * @returns {{ batchId: string, queue: object[] }}
+     */
+    enqueueFinishedMatches(matchIds, mode = 'final') {
+        if (!['download', 'final', 'follow'].includes(mode)) throw new Error("mode must be 'final', 'follow', or 'download'");
+        const ids = [];
+        const seen = new Set();
+        for (const raw of matchIds) {
+            const id = String(raw ?? '').trim();
+            if (!/^\d{1,12}$/.test(id)) throw new Error('match ID must be a number, e.g. 151783842');
+            if (seen.has(id)) continue;
+            seen.add(id);
+            ids.push(id);
+        }
+        if (!ids.length) throw new Error('matches must be a non-empty array of match IDs');
+        const batchId = randomUUID();
+        const now = Date.now();
+        for (const matchId of ids) {
+            this.importQueue.push({
+                batchId, matchId, mode, status: 'queued', error: null, enqueuedAt: now, updatedAt: now,
+            });
+        }
+        this.broadcast('import-queue', this.importQueueStatus(), 'control');
+        this.broadcast('matches', this.matchesPayload(), 'control');
+        this.drainImportQueue();
+        return { batchId, queue: this.importQueueStatus().filter((row) => row.batchId === batchId) };
+    }
+
+    /**
+     * Take waiting imports off the queue: the listed ones, or every one with `all`. An import that has started keeps going.
+     * @param {{ all?: boolean, items?: { batchId: string, matchId: string }[] }} request
+     */
+    removeQueuedImports({ all = false, items = [] }) {
+        const listed = (job) => items.some((item) => item?.batchId === job.batchId && String(item.matchId) === job.matchId);
+        const removed = this.importQueue.filter((job) => job.status === 'queued' && (all || listed(job)));
+        if (!removed.length) throw new Error('That import has already started or is no longer in the queue');
+        this.importQueue = this.importQueue.filter((job) => !removed.includes(job));
+        this.broadcast('import-queue', this.importQueueStatus(), 'control');
+        this.broadcast('matches', this.matchesPayload(), 'control');
+        return { removed: removed.length };
+    }
+
+    updateImportJob(job, patch) {
+        Object.assign(job, patch, { updatedAt: Date.now() });
+        // Keep the legacy `fetching` snapshot pointing at the active job for older control UIs.
+        if (job.status === 'done') {
+            /* leave fetching until drain clears it */
+        } else if (job.status === 'error') {
+            this.fetching = { matchId: job.matchId, mode: job.mode, stage: 'error', error: job.error };
+            this.broadcast('fetch', this.fetching, 'control');
+        } else {
+            this.fetching = {
+                matchId: job.matchId,
+                mode: job.mode,
+                stage: job.status === 'queued' ? 'queued' : job.status,
+                error: null,
+            };
+            this.broadcast('fetch', this.fetching, 'control');
+        }
+        this.broadcast('import-queue', this.importQueueStatus(), 'control');
+    }
+
+    async drainImportQueue() {
+        if (this.importRunning) return;
+        this.importRunning = true;
+        try {
+            while (this.importQueue.some((job) => job.status === 'queued')) {
+                const job = this.importQueue.find((entry) => entry.status === 'queued');
+                if (!job) break;
+                try {
+                    this.updateImportJob(job, { status: 'downloading' });
+                    if (job.mode !== 'download') this.selectInput();
+                    await this.runFinishedMatch(job);
+                    this.updateImportJob(job, { status: 'done', error: null });
+                } catch (error) {
+                    this.log(`finished match ${job.matchId}: ${error.message}`);
+                    this.updateImportJob(job, { status: 'error', error: error.message });
+                }
+                this.invalidateMatchList();
+                this.broadcast('matches', this.matchesPayload(), 'control');
+            }
+        } finally {
+            this.importRunning = false;
+            if (!this.importQueue.some((job) => ['queued', 'downloading', 'extracting'].includes(job.status))) {
+                this.fetching = null;
+                this.broadcast('fetch', null, 'control');
+            }
+            // Drop finished jobs older than a few minutes so the queue stays bounded.
+            const cutoff = Date.now() - 10 * 60_000;
+            this.importQueue = this.importQueue.filter((job) =>
+                !['done', 'error'].includes(job.status) || job.updatedAt >= cutoff);
+            this.broadcast('import-queue', this.importQueueStatus(), 'control');
+        }
+    }
+
+    getMatch(folder) {
+        if (!folder || /[/\\:]/.test(folder) || /[. ]$/.test(folder) || folder.startsWith('_') || [...folder].some((character) => character < ' ' || character === '\u007f')) return null;
+        const dir = path.join(this.args.data, folder);
+        const entry = lstatSync(dir, { throwIfNoEntry: false });
+        if (entry && !entry.isDirectory()) return null;
+        const local = !!entry;
+        const cached = this.cachedReplay(folder);
+        if (!local && !cached) return null;
+        if (this.session?.dir === dir) {
+            return { id: this.session.id, folder, dir, live: true, meta: this.session.meta, teamNames: this.session.teamNames, recording: this.recording(dir)?.kind ?? null };
+        }
+        const meta = readMeta(dir) ?? cached;
+        if (!meta) return null;
+        const names = meta.teamNames ?? (cached && this.listMatches().find((row) => row.folder === folder)?.teamNames);
+        return { id: meta.id ?? folder, folder, dir, live: false, meta, teamNames: teamNames(names), recording: this.recording(dir)?.kind ?? null };
+    }
+
+    storeMatchTeams(match, names) {
+        const rows = this.listMatches().filter((row) => publicMatchId(row.id) === publicMatchId(match.id));
+        for (const row of rows) {
+            if (row.live) {
+                this.session.setTeamNames(names);
+                this.session.teamNamesCarried = false;
+                this.settings.teamNames = names;
+                continue;
+            }
+            const dir = path.join(this.args.data, row.folder);
+            mkdirSync(dir, { recursive: true });
+            const meta = readMeta(dir) ?? this.cachedReplay(row.folder);
+            if (meta) writeJson(path.join(dir, 'meta.json'), { ...meta, teamNames: names });
+        }
+    }
+
+    observerPayload() {
+        return { log: this.observer.log, lastUrl: this.observer.lastUrl?.url ?? null, anchored: !!this.observer.anchor, stopped: this.observer.stopped, following: this.followLog };
+    }
+
+    // ---- snapshots for clients -------------------------------------------------------------------
+    snapshot(role = 'control') {
+        const s = this.session;
+        const sizes = sourceSizes();
+        if (role === 'overlay' && this.overlayMatch) {
+            const m = this.getMatch(this.overlayMatch);
+            return {
+                settings: { ...this.settings, teamNames: m?.teamNames ?? this.settings.teamNames },
+                program: programSource(this.settings),
+                programs: programSources(this.settings),
+                sourceSizes: sizes,
+                session: { id: m?.id, pinned: true, sync: { displayClock: m?.meta?.matchClock ?? null } },
+            };
+        }
+        return {
+            settings: { ...this.settings, teamNames: s?.teamNames ?? this.settings.teamNames },
+            program: programSource(this.settings),
+            programs: programSources(this.settings),
+            sourceSizes: sizes,
+            session: s?.info() ?? null,
+            observer: this.observerPayload(),
+            ...(role === 'control' ? {
+                history: this.matchesPayload(),
+                roster: this.rosterPayload(),
+                teamNamesCarried: !!s?.teamNamesCarried,
+                fetching: this.fetching ?? null,
+                importQueue: this.importQueueStatus(),
+            } : {}),
+        };
+    }
+
+    /**
+     * The players graphics show, for Studio's player pickers: the pinned past match's roster, else the live match's.
+     * `player` is the slot a `player` setting or option stores (1-12).
+     */
+    rosterPayload() {
+        const pick = ({ player, name, team, hero }) => ({ player, name: name ?? null, team: team ?? null, hero: hero ?? null });
+        if (this.overlayMatch) return this.pinnedRoster?.folder === this.overlayMatch ? this.pinnedRoster.players : [];
+        const roster = this.session?.engine?.roster;
+        if (!roster) return [];
+        return [...roster.values()].map(({ index, ...rest }) => pick({ player: index, ...rest })).sort((a, b) => a.player - b.player);
+    }
+
+    /** Load a pinned past match's roster (read from its saved summary) and send it to Studio. */
+    loadPinnedRoster(folder) {
+        if (this.pinnedRoster?.folder === folder) return;
+        matchSummary(this, folder).then((summary) => {
+            if (this.overlayMatch !== folder) return;
+            const players = (summary?.roster ?? []).filter((p) => p.player != null)
+                .map(({ player, name, team, hero }) => ({ player, name: name ?? null, team: team ?? null, hero: hero ?? null }));
+            this.pinnedRoster = { folder, players };
+            this.broadcast('roster', players, 'control');
+        }).catch((error) => this.log(`roster of ${folder} unavailable: ${error.message}`));
+    }
+
+    log(...m) { console.log(new Date().toLocaleTimeString('en-GB'), ...m); }
+
+    /**
+     * A finished match by ID: fetch Valve's replay (kept in data/_replays/) and play it as the next match.
+     * mode 'follow' = real time (the producer syncs the clock to the in-game replay), 'final' = all at once
+     * (the default for analytics / finished-match imports), 'download' = fetch only.
+     * Queued via enqueueFinishedMatches — concurrent requests no longer reject with "already fetching".
+     */
+    loadFinishedMatch(matchId, mode = 'final') {
+        return this.enqueueFinishedMatches([matchId], mode);
+    }
+
+    /** Run one queued finished-match job (download → optional extract/play). */
+    async runFinishedMatch(job) {
+        const { matchId, mode } = job;
+        const intent = this.sessionIntent;
+        const update = (p) => {
+            const stage = p.stage === 'extract' || p.stage === 'extracting' ? 'extracting'
+                : p.stage === 'download' || p.stage === 'downloading' || p.stage === 'lookup' ? 'downloading'
+                    : p.stage;
+            if (stage && stage !== job.status && ['downloading', 'extracting'].includes(stage)) {
+                this.updateImportJob(job, { status: stage });
+            }
+            this.fetching = { matchId, mode, ...p, stage: stage ?? p.stage };
+            this.broadcast('fetch', this.fetching, 'control');
+        };
+        this.log(`finished match ${matchId}: getting the replay`);
+        const file = await fetchReplay(this.args.data, matchId, update);
+        if (mode !== 'download' && intent === this.sessionIntent) {
+            this.updateImportJob(job, { status: 'extracting' });
+            await this.startSession({ kind: 'demo', input: file, speed: mode === 'final' ? FINAL_SPEED : 1 });
+        }
+        this.invalidateMatchList();
+        invalidateCaches({ dataDir: this.args.data, folder: `${matchId}-demo` });
+    }
+
+    startSession(opts, observerId) {
+        const intent = this.sessionIntent;
+        const next = (this.sessionChange ?? Promise.resolve()).then(() => {
+            if (observerId && (intent !== this.sessionIntent || this.observer.matchId !== observerId ||
+                this.session?.kind === 'broadcast' && this.session.id === observerId)) return;
+            return this.switchSession(opts, observerId);
+        });
+        this.sessionChange = next.catch((error) => this.log(`could not start match: ${error.message}`));
+        return next;
+    }
+
+    async switchSession(opts, observerId) {
+        if (this.closing) return;
+        const previous = this.session;
+        if (previous) {
+            this.log(`closing match ${previous.id} (final data kept in ${previous.dir})`);
+            await previous.stop().catch((error) => this.log(`could not finish extraction: ${error.message}`));
+        }
+        if (this.closing) return;
+        const s = new Session({ dataDir: this.args.data, cdnBase: this.args.cdn, backfill: this.args.backfill, speed: this.args.speed,
+            teamNames: this.settings.teamNames, namesForMatch: (id) => this.listMatches().find((row) => publicMatchId(row.id) === publicMatchId(id) && row.teamNames)?.teamNames,
+            retainRecording: !this.args.noRetain, allItems: !!this.args.dev, ...opts });
+        s.startedByObserver = Boolean(observerId);
+        // Team names carry over from the previous match (best guess for a series), but sides can swap.
+        s.teamNamesCarried = !!previous && !s.savedTeamNames;
+        this.settings.teamNames = { ...s.teamNames };
+        this.session = s;
+        this.invalidateMatchList();
+        this.log(`session ${s.id} (${s.kind}) -> ${s.dir}`);
+        if (s.kind === 'broadcast' && s.id === this.observer.matchId && this.observer.anchor) s.clock.setAuto(this.observer.anchor);
+        s.on('status', (st) => {
+            if (st.state === 'streaming') s.streamStarted = true;
+            if (this.session !== s) return;
+            if (st.state !== 'streaming') this.log(`[${s.id}] ${st.state}${st.reason ? `: ${st.reason}` : ''}`);
+            this.live('status', s.info());
+            if (st.state !== 'streaming') {
+                this.invalidateMatchList();
+                this.broadcast('matches', this.matchesPayload(), 'control');
+            }
+        });
+        s.on('detected', (e) => {
+            if (this.session !== s) return;
+            // Fetch each player's hero icon as soon as the roster is known, so graphics never wait for one on air.
+            if (e.type === 'player' && e.hero > 0) this.heroIcons?.get(e.hero).catch(() => {});
+            if (e.type === 'player' && !this.overlayMatch) this.sendRoster();
+            if (e.type.startsWith('bag_') || e.type === 'kill') this.log(`detected ${fmt(e.clock)} ${describe(s, e)}`);
+        });
+        s.on('released', (e) => {
+            if (this.session !== s) return;
+            if (e.type === 'kill') this.live('kill', e);
+        });
+        s.uiTimer = setInterval(() => {
+            if (this.session !== s) return clearInterval(s.uiTimer);
+            this.live('clock', s.scheduler.status());
+        }, 250);
+        s.run();
+        this.helloAll();
+        return s;
+    }
+
+    /** Read console.log (match to follow, clock anchors). Only while the Following setting is on. */
+    async startObserverLog() {
+        if (this.observerLog || this.args.noLog || this.settings.followConsole !== true) return;
+        const file = this.args.log ?? findConsoleLog();
+        if (!file || !existsSync(file)) { this.log('console.log not found: auto-follow and auto clock sync are off (use --url or the control page)'); return; }
+        this.observer.log = file;
+        this.broadcast('observer', this.observerPayload(), 'control');
+        const w = new ObserverLog(file);
+        this.observerLog = w;
+        const current = (handler) => (value) => { if (this.observerLog === w) handler(value); }; // a read can finish after stop
+        w.on('url', current((u) => {
+            this.observer.lastUrl = u;
+            const id = /\/(\d+_\d+)$/.exec(u.url)?.[1];
+            if (id !== this.observer.matchId) {
+                if (this.session && this.session.id === this.observer.matchId) this.session.clock.clearAuto();
+                this.observer.anchor = null;
+            }
+            this.observer.matchId = id;
+            this.observer.stopped = !!u.history && !u.active;
+            this.broadcast('observer', this.observerPayload(), 'control');
+            this.log(`observer broadcast: ${u.url}${u.history ? ' (from log history)' : ''}`);
+            if (!this.followLog) return;
+            if (u.history && !u.active) { this.log('  (observer is no longer watching it: not connecting; use "Follow observer" on the control page)'); return; }
+            if (this.session?.kind === 'broadcast' && this.session.id === id) return;
+            this.startSession({ kind: 'broadcast', input: u.url }, id).catch(() => {});
+        }));
+        w.on('anchor', current((a) => {
+            this.observer.anchor = a;
+            this.observer.stopped = false;
+            this.log(`clock anchor: client at tick ${a.tick} (${a.state})${a.history ? ' from log history' : ''}`);
+            if (this.session?.kind === 'broadcast' && this.session.id === this.observer.matchId) this.session.clock.setAuto(a);
+            this.broadcast('observer', this.observerPayload(), 'control');
+        }));
+        w.on('stop', current(() => {
+            this.observer.stopped = true;
+            this.observer.anchor = null;
+            this.log('observer stopped watching the broadcast');
+            this.session?.clock.clearAuto();
+            this.broadcast('observer', this.observerPayload(), 'control');
+        }));
+        w.on('error', (e) => this.log(`log watcher: ${e.message}`));
+        try {
+            await w.start();
+        } catch (error) {
+            this.log(`log watcher: ${error.message}`);
+            if (this.observerLog === w) this.stopObserverLog();
+            return;
+        }
+        if (this.observerLog !== w) { w.stop(); return; } // turned off while the history was being read
+        this.log(`watching ${file}`);
+    }
+
+    /** Stop reading console.log. The open match keeps its clock, running on from the last position read. */
+    stopObserverLog() {
+        if (!this.observerLog) return;
+        this.observerLog.stop();
+        this.observerLog = null;
+        this.observer = { log: null, lastUrl: null, anchor: null, stopped: false };
+        this.log('stopped reading console.log');
+    }
+
+    /** module dev: reload one module when its files change and rebuild its state from the match so far. */
+    watchModule(id) {
+        const dir = path.join(modulesRoot, id);
+        if (!existsSync(dir)) throw new Error(`no module folder ${dir}`);
+        let timer;
+        const reload = async () => {
+            await refreshModules(id);
+            const s = this.session;
+            if (s) {
+                s.refreshModules(registry);
+                s.rebuildModules();
+            }
+            const error = registry.errors.find((entry) => entry.id === id);
+            this.log(error ? `module ${id} failed to load: ${error.error}` : `module ${id} reloaded; open pages refresh themselves`);
+        };
+        watch(dir, { recursive: true }, () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => reload().catch((e) => this.log(`module ${id} reload failed: ${e.message}`)), 250);
+        });
+        const module = registry.modules.get(id);
+        for (const source of module?.manifest.sources ?? []) this.log(`source:   http://127.0.0.1:${this.args.port}/m/${id}/${source.id}   (demo data: add ?demo=1)`);
+        if (!module) this.log(`module ${id} is not loaded: ${registry.errors.find((entry) => entry.id === id)?.error ?? 'see the control page'}`);
+        this.log(`watching ${dir} for changes`);
+    }
+
+    saveSettings() { writeJson(this.settingsFile, this.settings); }
+
+    selectInput(follow = false) {
+        this.sessionIntent++;
+        this.followLog = follow;
+        this.broadcast('observer', this.observerPayload(), 'control');
+    }
+
+    async openUploadedReplay(file, mode) {
+        this.selectInput();
+        const session = await this.startSession({ kind: 'demo', input: file, uploaded: true, speed: mode === 'final' ? FINAL_SPEED : 1 });
+        this.invalidateMatchList();
+        if (session) invalidateCaches({ dataDir: this.args.data, folder: path.basename(session.dir) });
+        this.broadcast('matches', this.matchesPayload(), 'control');
+        return session;
+    }
+
+    async clearSession(session) {
+        if (!session) return false;
+        this.session = null;
+        this.invalidateMatchList();
+        clearInterval(session.uiTimer);
+        await session.stop().catch((error) => this.log(`could not finish extraction: ${error.message}`));
+        this.helloAll();
+        return true;
+    }
+
+    cancelWaitingObserver() {
+        const next = (this.sessionChange ?? Promise.resolve()).then(async () => {
+            const session = this.session;
+            if (this.followLog || !session?.startedByObserver || session.streamStarted ||
+                session.engine.firstEntityTick !== null || session.status.state !== 'waiting') return false;
+            return this.clearSession(session);
+        });
+        this.sessionChange = next;
+        return next;
+    }
+
+    async command(name, body) {
+        const s = this.session;
+        switch (name) {
+            case 'connect': {
+                const request = parseConnectRequest(body, this.args.cdn);
+                this.selectInput();
+                const session = await this.startSession({
+                    kind: 'broadcast',
+                    input: request.url,
+                    cdnBase: request.cdn,
+                    ...(typeof request.backfill === 'boolean' ? { backfill: request.backfill } : {}),
+                    ...(request.matchId ? { matchId: request.matchId } : {}),
+                });
+                return { session: { id: session?.id ?? request.id, kind: 'broadcast', url: session?.url ?? request.url, matchId: request.matchId } };
+            }
+            case 'replay':
+                // Load a .dem file or an archived broadcast as the next match (a replay downloaded in the game
+                // client, testing a match day). mode 'final' = all at once, otherwise real time.
+                if (!['demo', 'archive'].includes(body.kind)) throw new Error('kind must be demo or archive');
+                if (!body.input || !existsSync(String(body.input))) throw new Error(`file not found: ${body.input}`);
+                this.selectInput();
+                await this.startSession({ kind: body.kind, input: body.input, ...(body.mode ? { speed: body.mode === 'final' ? FINAL_SPEED : 1 } : {}) });
+                return {};
+            case 'open-match': {
+                const match = this.getMatch(String(body.match));
+                const recording = match && this.recording(match.dir);
+                if (body.mode === 'resume' && match?.meta.kind === 'broadcast') {
+                    const input = match.meta.url || match.id;
+                    parseBroadcastInput(input, this.args.cdn);
+                    this.selectInput();
+                    await this.startSession({ kind: 'broadcast', input, speed: 1 });
+                    return {};
+                }
+                if (!recording) throw new Error('recording is unavailable');
+                this.selectInput();
+                await this.startSession({ ...recording, speed: body.mode === 'final' ? FINAL_SPEED : 1 });
+                return {};
+            }
+            case 'finished-match': {
+                // A finished match by ID: download its replay from Valve, then play it (progress: 'fetch' / import-queue).
+                // Default mode is 'final' (analytics-speed extract). Pass mode:'follow' for real-time 1x.
+                const id = String(body.match ?? '').trim();
+                if (!/^\d{1,12}$/.test(id)) throw new Error('match ID must be a number, e.g. 151783842');
+                const mode = ['download', 'follow', 'final'].includes(body.mode) ? body.mode : 'final';
+                const queued = this.loadFinishedMatch(id, mode);
+                return { batchId: queued.batchId, queue: queued.queue };
+            }
+            case 'import-batch': {
+                const mode = ['download', 'follow', 'final'].includes(body.mode) ? body.mode : 'final';
+                const matches = body.matches;
+                if (!Array.isArray(matches)) throw new Error('matches must be an array of match IDs');
+                return this.enqueueFinishedMatches(matches, mode);
+            }
+            case 'import-remove':
+                return this.removeQueuedImports({ all: body.all === true, items: Array.isArray(body.items) ? body.items : [] });
+            case 'follow':
+                this.settings.followConsole = true;
+                this.saveSettings();
+                await this.startObserverLog(); // reads the recent log, so lastUrl is known below
+                if (this.settings.followConsole !== true) return { observer: this.observerPayload() }; // turned off meanwhile
+                this.selectInput(true);
+                if (this.observer.lastUrl) await this.startSession({ kind: 'broadcast', input: this.observer.lastUrl.url }, this.observer.matchId);
+                return { observer: this.observerPayload() };
+            case 'stop-follow':
+                this.settings.followConsole = false;
+                this.saveSettings();
+                this.stopObserverLog();
+                this.selectInput(false);
+                return { observer: this.observerPayload(), canceled: await this.cancelWaitingObserver() };
+            case 'clear-match': {
+                this.selectInput();
+                const intent = this.sessionIntent;
+                const next = (this.sessionChange ?? Promise.resolve()).then(() =>
+                    intent === this.sessionIntent && this.clearSession(this.session));
+                this.sessionChange = next;
+                return { cleared: await next };
+            }
+            case 'sync': {
+                if (!s) throw new Error('no session');
+                const m = /^\s*(-?)(\d+):(\d{1,2}(?:\.\d+)?)\s*$/.exec(String(body.clock));
+                if (!m || Number(m[3]) >= 60) throw new Error('clock must look like 7:01');
+                s.syncToClock((m[1] ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])));
+                return { sync: s.scheduler.status() };
+            }
+            case 'nudge':
+                if (!s) throw new Error('no session');
+                s.clock.nudge(Number(body.seconds) || 0);
+                return { sync: s.scheduler.status() };
+            case 'clear-offset':
+                if (!s) throw new Error('no session');
+                s.clock.offsetTicks = 0;
+                if (s.clock.mode === 'manual') { s.clock.mode = 'none'; s.clock.anchorTick = null; }
+                if (this.observer.anchor && s.kind === 'broadcast' && s.id === this.observer.matchId) s.clock.setAuto(this.observer.anchor);
+                return { sync: s.scheduler.status() };
+            case 'settings': {
+                if ('broadcastSources' in body) {
+                    syncBroadcastSettings(this.settings, { broadcastSources: body.broadcastSources });
+                } else if ('broadcast' in body) {
+                    syncBroadcastSettings(this.settings, { broadcast: body.broadcast });
+                }
+                const choice = this.settings.broadcast;
+                if ('position' in body || 'sourcePosition' in body) {
+                    const position = body.position ?? body.sourcePosition;
+                    const route = String(body.positionSource ?? choice?.split('?')[0] ?? '').split('?')[0];
+                    const active = new Set([
+                        ...(this.settings.broadcastSources ?? []),
+                        choice,
+                    ].map((value) => String(value ?? '').split('?')[0]).filter(Boolean));
+                    // Legacy: positionSource must match the primary on-air route. Multi-source: any active route.
+                    if (!route || (body.positionSource && !active.has(route))) {
+                        throw new Error('The on-air source changed');
+                    }
+                    const normalized = sourcePositionChoice(position);
+                    const positions = { ...this.settings.sourcePositions };
+                    if (normalized == null) delete positions[route];
+                    else positions[route] = normalized;
+                    this.settings.sourcePositions = positions;
+                }
+                if (body.teamNames) {
+                    const names = teamNames({ ...this.settings.teamNames, ...body.teamNames });
+                    if (s) this.storeMatchTeams(s, names);
+                    this.settings.teamNames = names;
+                }
+                this.saveSettings();
+                this.helloAll();
+                return { settings: this.settings, program: programSource(this.settings) };
+            }
+            case 'source-settings': {
+                const values = saveSourceOptions(this.settings, body);
+                this.saveSettings();
+                this.helloAll();
+                return { values, program: programSource(this.settings) };
+            }
+            case 'inspection-settings': {
+                const manifest = registry.modules.get(body.id)?.manifest;
+                if (!manifest) throw new Error('unknown module');
+                if (!inspectionPages(manifest).some(({ route }) => route === body.route)) throw new Error('unknown inspection page');
+                const off = new Set(this.settings.inspectionsOff?.[manifest.id] ?? []);
+                if (body.enabled) off.delete(body.route); else off.add(body.route);
+                const others = { ...this.settings.inspectionsOff };
+                delete others[manifest.id];
+                this.settings.inspectionsOff = off.size ? { ...others, [manifest.id]: [...off] } : others;
+                this.saveSettings();
+                this.helloAll();
+                return { enabled: !off.has(body.route) };
+            }
+            case 'module-settings': {
+                const manifest = registry.modules.get(body.id)?.manifest;
+                if (!manifest) throw new Error('unknown module');
+                const values = moduleSettings(this, manifest);
+                for (const definition of manifest.settings ?? []) {
+                    if (!Object.hasOwn(body.values ?? {}, definition.key)) continue;
+                    const value = body.values[definition.key];
+                    if (!settingValue(definition, value)) throw new Error(`invalid setting ${definition.key}`);
+                    values[definition.key] = value;
+                }
+                this.settings.modules = { ...this.settings.modules, [manifest.id]: values };
+                this.saveSettings();
+                this.helloAll();
+                return { settings: values };
+            }
+            case 'swap-sides': {
+                if (!s) throw new Error('no live match');
+                const n = s.teamNames;
+                this.storeMatchTeams(s, { 2: n[3], 3: n[2] });
+                this.saveSettings();
+                this.helloAll();
+                return { teamNames: s.teamNames };
+            }
+            case 'names-ok':
+                if (s) s.teamNamesCarried = false;
+                this.helloAll();
+                return {};
+            case 'match-teams': {
+                // Rename the teams of a past match (e.g. names were never set while it was live).
+                const m = this.getMatch(String(body.match));
+                if (!m) throw new Error('unknown match');
+                this.storeMatchTeams(m, teamNames({ ...m.teamNames, ...body.teamNames }));
+                this.saveSettings();
+                this.helloAll();
+                return {};
+            }
+            case 'overlay': {
+                const id = body.match ?? null;
+                if (id !== null) {
+                    const m = this.getMatch(String(id));
+                    if (!m) throw new Error('unknown match');
+                    if (m.meta.state === 'downloaded') throw new Error('open and read the replay before showing it on air');
+                    this.overlayMatch = m.live ? null : m.folder; // pinning the live match = following live
+                } else this.overlayMatch = null;
+                this.log(this.overlayMatch ? `overlay pinned to past match ${this.overlayMatch}` : 'overlay follows the live match');
+                if (this.overlayMatch) this.loadPinnedRoster(this.overlayMatch);
+                this.helloAll();
+                return { overlay: this.overlayMatch };
+            }
+            default:
+                throw new Error(`unknown command ${name}`);
+        }
+    }
+}
+
+function describe(s, e) {
+    const n = (id) => (id == null ? '?' : s.engine.roster.get(id)?.name ?? `#${id}`);
+    if (e.type === 'bag_drop') return `BAG DROPPED ${e.amount} by ${n(e.dropper)}`;
+    if (e.type === 'bag_claim') return `BAG CLAIMED ${e.amount} by ${n(e.picker)} from ${n(e.dropper)} (${e.outcome}${e.confirmed ? ', confirmed' : ''})`;
+    if (e.type === 'bag_expire') return `BAG EXPIRED ${e.amount} from ${n(e.dropper)}`;
+    if (e.type === 'kill') return `KILL ${n(e.killer)} -> ${n(e.victim)}${e.assisters.length ? ` (+${e.assisters.map(n).join(', ')})` : ''}${e.souls != null ? ` [kill feed ${e.souls} souls]` : ''}`;
+    return e.type;
+}
+
+const args = parseArgs(process.argv.slice(2));
+if (args.dev) await refreshModules(args.dev);
+const app = new App(args);
+// Ctrl+C / window close: close the current match properly so its final data is saved.
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(sig, async () => {
+        if (app.closing) return;
+        app.closing = true;
+        await app.sessionChange;
+        try {
+            if (app.session) {
+                app.log(`saving match ${app.session.id} before exit`);
+                await app.session.stop();
+            }
+            process.exit(0);
+        } catch (error) {
+            app.log(`could not finish extraction: ${error.message}`);
+            process.exit(1);
+        }
+    });
+}
+app.heroIcons = new HeroIcons(args.data);
+startServer(app, args.port);
+app.log(`broadcast: http://127.0.0.1:${args.port}/broadcast`);
+app.log(`control:  http://127.0.0.1:${args.port}/control`);
+if (args.dev) app.watchModule(args.dev);
+await app.startObserverLog();
+if (args.match) {
+    // Bare --match defaults to final (analytics speed). Explicit --speed (and not --final) keeps follow/real-time.
+    const follow = process.argv.includes('--speed') && args.speed !== FINAL_SPEED;
+    app.loadFinishedMatch(args.match, follow ? 'follow' : 'final');
+}
+else if (args.demo) await app.startSession({ kind: 'demo', input: args.demo });
+else if (args.archive) await app.startSession({ kind: 'archive', input: args.archive });
+else if (args.url) await app.startSession({ kind: 'broadcast', input: args.url });
+else if (!app.session) app.log(app.followLog
+    ? 'waiting for the observer to open a match from the Watch tab (or paste a URL on the control page)'
+    : 'Following is off: add a match on the control page, or turn Following on to open the observer\'s live match');

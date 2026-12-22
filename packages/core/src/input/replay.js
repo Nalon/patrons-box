@@ -1,0 +1,87 @@
+// Finished matches: fetch Valve's replay (.dem) by match ID, and open .dem files (plain or compressed).
+//
+// A replay lives at http://replay<cluster>.valve.net/1422450/<matchId>_<replaySalt>.dem.bz2. The salt is
+// secret; the community Deadlock API (api.deadlock-api.com) looks it up by match ID (from its database, or
+// from Steam: rate limited to a few requests an hour). The file is kept compressed in <data>/_replays/ and
+// unpacked while it is parsed. Despite the .bz2 name, newer replays are zstd (Node unpacks those itself);
+// bzip2 needs the bzip2 program (it comes with Git for Windows). If the API has no salt for a match,
+// download the replay in the game client and load that .dem file instead.
+import { spawn } from 'node:child_process';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readSync, closeSync, renameSync, rmSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createZstdDecompress } from 'node:zlib';
+
+const SALTS_URL = (id) => `https://api.deadlock-api.com/v1/matches/${id}/salts`;
+
+/** Where a match's downloaded replay is kept. */
+export const replayFile = (dataDir, matchId) => path.join(dataDir, '_replays', `${matchId}.dem.compressed`);
+
+/**
+ * Make sure the replay of a finished match is on disk; returns its path. Downloads it if needed.
+ * onProgress({ stage: 'lookup' | 'download' | 'ready', received, total }).
+ */
+export async function fetchReplay(dataDir, matchId, onProgress = () => {}) {
+    if (!/^\d{1,12}$/.test(String(matchId))) throw new Error('match ID must be a number, e.g. 151783842');
+    const file = replayFile(dataDir, matchId);
+    if (existsSync(file)) { onProgress({ stage: 'ready', received: statSync(file).size, total: statSync(file).size }); return file; }
+    mkdirSync(path.dirname(file), { recursive: true });
+
+    onProgress({ stage: 'lookup' });
+    let r;
+    try { r = await fetch(SALTS_URL(matchId), { signal: AbortSignal.timeout(60_000) }); } catch (e) { throw new Error(`could not reach the Deadlock API to find the replay (${e.message})`, { cause: e }); }
+    if (r.status === 429) throw new Error('the Deadlock API is rate limiting replay lookups right now (Steam allows only a few an hour): try again later, or download the replay in the game client and load the .dem file');
+    if (!r.ok) throw new Error(`no replay found for match ${matchId} (Deadlock API: HTTP ${r.status}). Download it in the game client and load the .dem file instead`);
+    const salts = await r.json();
+    const url = salts.demo_url ?? (salts.cluster_id && salts.replay_salt ? `http://replay${salts.cluster_id}.valve.net/1422450/${matchId}_${salts.replay_salt}.dem.bz2` : null);
+    if (!url) throw new Error(`the Deadlock API knows match ${matchId} but not its replay address: download it in the game client and load the .dem file instead`);
+
+    const res = await fetch(url, { signal: AbortSignal.timeout(15 * 60_000) });
+    if (!res.ok) throw new Error(`Valve's replay server answered HTTP ${res.status} (replays expire after a while): download it in the game client instead`);
+    const total = Number(res.headers.get('content-length')) || null;
+    let received = 0, last = 0;
+    const part = `${file}.part`;
+    const counter = new TransformCounter((n) => {
+        received += n;
+        if (Date.now() - last > 250) { last = Date.now(); onProgress({ stage: 'download', received, total }); }
+    });
+    try {
+        await pipeline(Readable.fromWeb(res.body), counter, createWriteStream(part));
+    } catch (e) {
+        rmSync(part, { force: true });
+        throw new Error(`replay download failed (${e.message})`, { cause: e });
+    }
+    renameSync(part, file);
+    onProgress({ stage: 'ready', received, total: received });
+    return file;
+}
+
+class TransformCounter extends Transform {
+    constructor(onBytes) { super(); this.onBytes = onBytes; }
+    _transform(chunk, _enc, cb) { this.onBytes(chunk.length); cb(null, chunk); }
+}
+
+/** Identify the replay container before starting a parser. */
+export function demoFormat(file) {
+    const head = Buffer.alloc(8);
+    const fd = openSync(file, 'r');
+    try { readSync(fd, head, 0, 8, 0); } finally { closeSync(fd); }
+    if (head.toString('latin1', 0, 6) === 'PBDEMS') return 'demo';
+    if (head.readUInt32BE(0) === 0x28b52ffd) return 'zstd';
+    if (head.toString('latin1', 0, 3) === 'BZh') return 'bzip2';
+    throw new Error('not a Deadlock replay (.dem) file');
+}
+
+/** Stream a plain, Zstandard or bzip2 replay as .dem data. */
+export function openDemo(file) {
+    const format = demoFormat(file);
+    if (format === 'demo') return createReadStream(file);
+    if (format === 'zstd') return createReadStream(file).pipe(createZstdDecompress());
+    const p = spawn('bzip2', ['-dc', file], { stdio: ['ignore', 'pipe', 'pipe'] });
+    p.on('error', () => p.stdout.destroy(new Error('this replay is bzip2-compressed and the bzip2 program was not found: unpack it (e.g. with 7-Zip) and load the .dem file')));
+    return p.stdout;
+}
+
+/** Match ID from a replay file name: 151783842.dem, 151783842.dem.compressed, 151783842_1818160680.dem.bz2 ... */
+export const demoId = (file) => path.basename(file).replace(/(_\d+)?\.dem(\.\w+)?$/i, '');

@@ -1,0 +1,24 @@
+{
+  "name": "@patrons-box/server",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./modules": "./src/modules/loader.js",
+    "./module-manager": "./src/modules/manager.js",
+    "./backfill": "./src/modules/backfill.js",
+    "./session": "./src/session.js",
+    "./authoring": "./src/modules/authoring.js",
+    "./check": "./src/modules/check.js"
+  },
+  "dependencies": {
+    "@patrons-box/core": "0.1.0",
+    "ajv": "^6.15.0",
+    "es-module-lexer": "^3.0.6",
+    "parse5": "^8.1.1",
+    "semver": "^7.8.0",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
+  }
+}

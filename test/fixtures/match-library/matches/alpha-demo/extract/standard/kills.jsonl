@@ -1,0 +1,3 @@
+{"type":"kill","tick":5400,"clock":90,"killer":1,"victim":3,"assisters":[2],"victimTeam":3,"souls":300,"soulsKill":200,"soulsAssist":100,"soulsTeam":0}
+{"type":"kill","tick":12000,"clock":300,"killer":3,"victim":2,"assisters":[4],"victimTeam":2,"souls":280,"soulsKill":180,"soulsAssist":100,"soulsTeam":0}
+{"type":"kill","tick":18000,"clock":480,"killer":1,"victim":4,"assisters":[],"victimTeam":3,"souls":250,"soulsKill":250,"soulsAssist":0,"soulsTeam":0}

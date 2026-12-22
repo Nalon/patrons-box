@@ -1,0 +1,36 @@
+{
+  "$schema": "/schema/module.schema.json",
+  "id": "__MODULE_ID__",
+  "name": "__MODULE_NAME__",
+  "version": "0.1.0",
+  "author": "__MODULE_AUTHOR__",
+  "github": "__MODULE_GITHUB__",
+  "description": "Live scoreboard: every hero's net worth and K/D/A, and the latest kill.",
+  "license": "MIT",
+  "api": "^1.0.0",
+  "kind": "sources",
+  "data": {
+    "use": ["match", "players", "kills"],
+    "request": [],
+    "inputs": ["cdn", "replay"]
+  },
+  "sources": [
+    {
+      "id": "main",
+      "title": "__MODULE_NAME__",
+      "page": "sources/main.html",
+      "size": [480, 520],
+      "options": [
+        { "key": "clock", "label": "\"Stats as of\" clock", "values": [["", "Shown"], ["0", "Hidden"]] },
+        { "key": "team", "label": "Team", "values": [["", "Both teams"], ["2", "Hidden King"], ["3", "Archmother"]] },
+        { "key": "theme", "label": "Theme", "values": [["", "Dark"], ["light", "Light"]] }
+      ],
+      "presets": [["", "Both teams"], ["?team=2", "Hidden King only"], ["?team=3", "Archmother only"]]
+    }
+  ],
+  "settings": [],
+  "control": null,
+  "server": null,
+  "permissions": [],
+  "demo": "assets/demo.json"
+}

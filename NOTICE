@@ -1,0 +1,27 @@
+Patron's Box
+Copyright 2026 Nolan Edwards // Paintbrush
+https://github.com/Nalon/patrons-box
+
+Created by Nolan Edwards // Paintbrush, Nalon on GitHub (https://github.com/Nalon).
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+If you redistribute it or a work based on it, keep this notice as section 4 of
+the license describes.
+
+Third-party material
+--------------------
+
+Deadlock, its artwork, names and game data belong to Valve Corporation. They are
+not covered by the license above, and this project is not affiliated with or
+endorsed by Valve. That includes:
+
+- the map and icon images in modules/dynamic-map/assets/
+- the soul icon, packages/sdk/soul.svg
+- the map images in research/interactive-map/
+- the game schema listings in research/game-schema/
+
+The files in patches/ change the deadem and @deademx/engine packages, which are
+available under the MIT License.
+
+The item and ability names in packages/core/src/extract/item-names.json come from
+the community Deadlock API (https://deadlock-api.com).

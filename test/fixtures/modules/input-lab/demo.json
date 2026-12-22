@@ -1,0 +1,7 @@
+{
+  "match": { "id": "demo" },
+  "events": {
+    "inputs": [{ "type": "player_input", "tick": 5760, "clock": 90, "player": 3, "command": 460, "gap": 0, "data": {} }],
+    "aim": [{ "type": "entity_sample", "tick": 5760, "clock": 90, "name": "CCitadelPlayerPawn", "entity": 92, "data": { "m_angEyeAngles": [15.4, 82.2, 0] } }]
+  }
+}

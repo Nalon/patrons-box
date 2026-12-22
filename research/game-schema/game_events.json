@@ -1,0 +1,2482 @@
+[
+ {
+  "name": "server_spawn",
+  "keys": [
+   {
+    "name": "hostname",
+    "type": 1
+   },
+   {
+    "name": "address",
+    "type": 1
+   },
+   {
+    "name": "port",
+    "type": 4
+   },
+   {
+    "name": "game",
+    "type": 1
+   },
+   {
+    "name": "mapname",
+    "type": 1
+   },
+   {
+    "name": "addonname",
+    "type": 1
+   },
+   {
+    "name": "maxplayers",
+    "type": 3
+   },
+   {
+    "name": "os",
+    "type": 1
+   },
+   {
+    "name": "dedicated",
+    "type": 6
+   },
+   {
+    "name": "password",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "server_pre_shutdown",
+  "keys": [
+   {
+    "name": "reason",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "server_shutdown",
+  "keys": [
+   {
+    "name": "reason",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "server_message",
+  "keys": [
+   {
+    "name": "text",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "server_cvar",
+  "keys": [
+   {
+    "name": "cvarname",
+    "type": 1
+   },
+   {
+    "name": "cvarvalue",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "player_activate",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   }
+  ]
+ },
+ {
+  "name": "player_connect_full",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   }
+  ]
+ },
+ {
+  "name": "player_full_update",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "count",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "player_connect",
+  "keys": [
+   {
+    "name": "name",
+    "type": 1
+   },
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "networkid",
+    "type": 1
+   },
+   {
+    "name": "xuid",
+    "type": 7
+   },
+   {
+    "name": "bot",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "player_disconnect",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "reason",
+    "type": 4
+   },
+   {
+    "name": "name",
+    "type": 1
+   },
+   {
+    "name": "networkid",
+    "type": 1
+   },
+   {
+    "name": "xuid",
+    "type": 7
+   },
+   {
+    "name": "PlayerID",
+    "type": 4
+   },
+   {
+    "name": "ever_fully_connected",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "player_info",
+  "keys": [
+   {
+    "name": "name",
+    "type": 1
+   },
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "steamid",
+    "type": 7
+   },
+   {
+    "name": "bot",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "player_spawn",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_team",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "team",
+    "type": 5
+   },
+   {
+    "name": "oldteam",
+    "type": 5
+   },
+   {
+    "name": "disconnect",
+    "type": 6
+   },
+   {
+    "name": "silent",
+    "type": 6
+   },
+   {
+    "name": "name",
+    "type": 1
+   },
+   {
+    "name": "isbot",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "local_player_team",
+  "keys": []
+ },
+ {
+  "name": "local_player_controller_team",
+  "keys": []
+ },
+ {
+  "name": "player_changename",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "oldname",
+    "type": 1
+   },
+   {
+    "name": "newname",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "player_chat",
+  "keys": [
+   {
+    "name": "teamonly",
+    "type": 6
+   },
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "playerid",
+    "type": 4
+   },
+   {
+    "name": "text",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "local_player_pawn_changed",
+  "keys": []
+ },
+ {
+  "name": "teamplay_broadcast_audio",
+  "keys": [
+   {
+    "name": "team",
+    "type": 5
+   },
+   {
+    "name": "sound",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "finale_start",
+  "keys": [
+   {
+    "name": "rushes",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "player_stats_updated",
+  "keys": [
+   {
+    "name": "forceupload",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "user_data_downloaded",
+  "keys": []
+ },
+ {
+  "name": "ragdoll_dissolved",
+  "keys": [
+   {
+    "name": "entindex",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "team_info",
+  "keys": [
+   {
+    "name": "teamid",
+    "type": 5
+   },
+   {
+    "name": "teamname",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "team_score",
+  "keys": [
+   {
+    "name": "teamid",
+    "type": 5
+   },
+   {
+    "name": "score",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "hltv_cameraman",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   }
+  ]
+ },
+ {
+  "name": "hltv_chase",
+  "keys": [
+   {
+    "name": "target1",
+    "type": 9
+   },
+   {
+    "name": "target2",
+    "type": 9
+   },
+   {
+    "name": "distance",
+    "type": 4
+   },
+   {
+    "name": "theta",
+    "type": 4
+   },
+   {
+    "name": "phi",
+    "type": 4
+   },
+   {
+    "name": "inertia",
+    "type": 5
+   },
+   {
+    "name": "ineye",
+    "type": 5
+   }
+  ]
+ },
+ {
+  "name": "hltv_rank_camera",
+  "keys": [
+   {
+    "name": "index",
+    "type": 5
+   },
+   {
+    "name": "rank",
+    "type": 2
+   },
+   {
+    "name": "target",
+    "type": 9
+   }
+  ]
+ },
+ {
+  "name": "hltv_rank_entity",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "rank",
+    "type": 2
+   },
+   {
+    "name": "target",
+    "type": 9
+   }
+  ]
+ },
+ {
+  "name": "hltv_fixed",
+  "keys": [
+   {
+    "name": "posx",
+    "type": 3
+   },
+   {
+    "name": "posy",
+    "type": 3
+   },
+   {
+    "name": "posz",
+    "type": 3
+   },
+   {
+    "name": "theta",
+    "type": 4
+   },
+   {
+    "name": "phi",
+    "type": 4
+   },
+   {
+    "name": "offset",
+    "type": 4
+   },
+   {
+    "name": "fov",
+    "type": 2
+   },
+   {
+    "name": "target",
+    "type": 9
+   }
+  ]
+ },
+ {
+  "name": "hltv_message",
+  "keys": [
+   {
+    "name": "text",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "hltv_status",
+  "keys": [
+   {
+    "name": "clients",
+    "type": 3
+   },
+   {
+    "name": "slots",
+    "type": 3
+   },
+   {
+    "name": "proxies",
+    "type": 4
+   },
+   {
+    "name": "master",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "hltv_title",
+  "keys": [
+   {
+    "name": "text",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "hltv_chat",
+  "keys": [
+   {
+    "name": "text",
+    "type": 1
+   },
+   {
+    "name": "steamID",
+    "type": 7
+   }
+  ]
+ },
+ {
+  "name": "hltv_versioninfo",
+  "keys": [
+   {
+    "name": "version",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "hltv_replay",
+  "keys": [
+   {
+    "name": "delay",
+    "type": 3
+   },
+   {
+    "name": "reason",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "hltv_replay_status",
+  "keys": [
+   {
+    "name": "reason",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "demo_stop",
+  "keys": []
+ },
+ {
+  "name": "map_shutdown",
+  "keys": []
+ },
+ {
+  "name": "map_transition",
+  "keys": []
+ },
+ {
+  "name": "hostname_changed",
+  "keys": [
+   {
+    "name": "hostname",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "difficulty_changed",
+  "keys": [
+   {
+    "name": "newDifficulty",
+    "type": 4
+   },
+   {
+    "name": "oldDifficulty",
+    "type": 4
+   },
+   {
+    "name": "strDifficulty",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "game_message",
+  "keys": [
+   {
+    "name": "target",
+    "type": 5
+   },
+   {
+    "name": "text",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "game_newmap",
+  "keys": [
+   {
+    "name": "mapname",
+    "type": 1
+   },
+   {
+    "name": "transition",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "round_start",
+  "keys": [
+   {
+    "name": "timelimit",
+    "type": 3
+   },
+   {
+    "name": "fraglimit",
+    "type": 3
+   },
+   {
+    "name": "objective",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "round_end",
+  "keys": [
+   {
+    "name": "winner",
+    "type": 5
+   },
+   {
+    "name": "reason",
+    "type": 5
+   },
+   {
+    "name": "message",
+    "type": 1
+   },
+   {
+    "name": "time",
+    "type": 2
+   }
+  ]
+ },
+ {
+  "name": "round_start_pre_entity",
+  "keys": []
+ },
+ {
+  "name": "round_start_post_nav",
+  "keys": []
+ },
+ {
+  "name": "round_freeze_end",
+  "keys": []
+ },
+ {
+  "name": "teamplay_round_start",
+  "keys": [
+   {
+    "name": "full_reset",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "player_death",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "entityid",
+    "type": 3
+   },
+   {
+    "name": "attacker",
+    "type": 9
+   },
+   {
+    "name": "attacker_pawn",
+    "type": 8
+   },
+   {
+    "name": "attackername",
+    "type": 1
+   },
+   {
+    "name": "attackerehandle",
+    "type": 3
+   },
+   {
+    "name": "weapon",
+    "type": 1
+   },
+   {
+    "name": "headshot",
+    "type": 6
+   },
+   {
+    "name": "attackerisbot",
+    "type": 6
+   },
+   {
+    "name": "victimname",
+    "type": 1
+   },
+   {
+    "name": "victimisbot",
+    "type": 6
+   },
+   {
+    "name": "abort",
+    "type": 6
+   },
+   {
+    "name": "type",
+    "type": 3
+   },
+   {
+    "name": "victim_x",
+    "type": 2
+   },
+   {
+    "name": "victim_y",
+    "type": 2
+   },
+   {
+    "name": "victim_z",
+    "type": 2
+   },
+   {
+    "name": "bounty",
+    "type": 4
+   },
+   {
+    "name": "dropped_gold",
+    "type": 4
+   },
+   {
+    "name": "assister1controller",
+    "type": 9
+   },
+   {
+    "name": "assister2controller",
+    "type": 9
+   },
+   {
+    "name": "assister3controller",
+    "type": 9
+   },
+   {
+    "name": "assister4controller",
+    "type": 9
+   },
+   {
+    "name": "assister5controller",
+    "type": 9
+   }
+  ]
+ },
+ {
+  "name": "player_footstep",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_hintmessage",
+  "keys": [
+   {
+    "name": "hintmessage",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "break_breakable",
+  "keys": [
+   {
+    "name": "entindex",
+    "type": 3
+   },
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "material",
+    "type": 5
+   }
+  ]
+ },
+ {
+  "name": "broken_breakable",
+  "keys": [
+   {
+    "name": "entindex",
+    "type": 3
+   },
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "material",
+    "type": 5
+   }
+  ]
+ },
+ {
+  "name": "break_prop",
+  "keys": [
+   {
+    "name": "entindex",
+    "type": 3
+   },
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "player_held",
+    "type": 6
+   },
+   {
+    "name": "player_thrown",
+    "type": 6
+   },
+   {
+    "name": "player_dropped",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "entity_killed",
+  "keys": [
+   {
+    "name": "entindex_killed",
+    "type": 3
+   },
+   {
+    "name": "entindex_attacker",
+    "type": 3
+   },
+   {
+    "name": "entindex_inflictor",
+    "type": 3
+   },
+   {
+    "name": "damagebits",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "door_close",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "checkpoint",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "vote_started",
+  "keys": [
+   {
+    "name": "issue",
+    "type": 1
+   },
+   {
+    "name": "param1",
+    "type": 1
+   },
+   {
+    "name": "votedata",
+    "type": 1
+   },
+   {
+    "name": "team",
+    "type": 5
+   },
+   {
+    "name": "initiator",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "vote_failed",
+  "keys": [
+   {
+    "name": "team",
+    "type": 5
+   }
+  ]
+ },
+ {
+  "name": "vote_passed",
+  "keys": [
+   {
+    "name": "details",
+    "type": 1
+   },
+   {
+    "name": "param1",
+    "type": 1
+   },
+   {
+    "name": "team",
+    "type": 5
+   }
+  ]
+ },
+ {
+  "name": "vote_changed",
+  "keys": [
+   {
+    "name": "yesVotes",
+    "type": 5
+   },
+   {
+    "name": "noVotes",
+    "type": 5
+   },
+   {
+    "name": "potentialVotes",
+    "type": 5
+   }
+  ]
+ },
+ {
+  "name": "vote_cast_yes",
+  "keys": [
+   {
+    "name": "team",
+    "type": 5
+   },
+   {
+    "name": "entityid",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "vote_cast_no",
+  "keys": [
+   {
+    "name": "team",
+    "type": 5
+   },
+   {
+    "name": "entityid",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "achievement_event",
+  "keys": [
+   {
+    "name": "achievement_name",
+    "type": 1
+   },
+   {
+    "name": "cur_val",
+    "type": 4
+   },
+   {
+    "name": "max_val",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "achievement_earned",
+  "keys": [
+   {
+    "name": "player",
+    "type": 9
+   },
+   {
+    "name": "achievement",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "achievement_write_failed",
+  "keys": []
+ },
+ {
+  "name": "bonus_updated",
+  "keys": [
+   {
+    "name": "numadvanced",
+    "type": 4
+   },
+   {
+    "name": "numbronze",
+    "type": 4
+   },
+   {
+    "name": "numsilver",
+    "type": 4
+   },
+   {
+    "name": "numgold",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "spec_target_updated",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "target",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "spec_mode_updated",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "entity_visible",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "subject",
+    "type": 3
+   },
+   {
+    "name": "classname",
+    "type": 1
+   },
+   {
+    "name": "entityname",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "gameinstructor_draw",
+  "keys": []
+ },
+ {
+  "name": "gameinstructor_nodraw",
+  "keys": []
+ },
+ {
+  "name": "flare_ignite_npc",
+  "keys": [
+   {
+    "name": "entindex",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "helicopter_grenade_punt_miss",
+  "keys": []
+ },
+ {
+  "name": "physgun_pickup",
+  "keys": [
+   {
+    "name": "target",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "inventory_updated",
+  "keys": [
+   {
+    "name": "itemdef",
+    "type": 4
+   },
+   {
+    "name": "itemid",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "cart_updated",
+  "keys": []
+ },
+ {
+  "name": "store_pricesheet_updated",
+  "keys": []
+ },
+ {
+  "name": "item_schema_initialized",
+  "keys": []
+ },
+ {
+  "name": "drop_rate_modified",
+  "keys": []
+ },
+ {
+  "name": "event_ticket_modified",
+  "keys": []
+ },
+ {
+  "name": "gc_connected",
+  "keys": []
+ },
+ {
+  "name": "instructor_start_lesson",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "hint_name",
+    "type": 1
+   },
+   {
+    "name": "hint_target",
+    "type": 3
+   },
+   {
+    "name": "vr_movement_type",
+    "type": 5
+   },
+   {
+    "name": "vr_single_controller",
+    "type": 6
+   },
+   {
+    "name": "vr_controller_type",
+    "type": 5
+   }
+  ]
+ },
+ {
+  "name": "instructor_close_lesson",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "hint_name",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "instructor_server_hint_create",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "hint_entindex",
+    "type": 3
+   },
+   {
+    "name": "hint_name",
+    "type": 1
+   },
+   {
+    "name": "hint_replace_key",
+    "type": 1
+   },
+   {
+    "name": "hint_target",
+    "type": 3
+   },
+   {
+    "name": "hint_activator_userid",
+    "type": 9
+   },
+   {
+    "name": "hint_timeout",
+    "type": 4
+   },
+   {
+    "name": "hint_icon_onscreen",
+    "type": 1
+   },
+   {
+    "name": "hint_icon_offscreen",
+    "type": 1
+   },
+   {
+    "name": "hint_caption",
+    "type": 1
+   },
+   {
+    "name": "hint_activator_caption",
+    "type": 1
+   },
+   {
+    "name": "hint_color",
+    "type": 1
+   },
+   {
+    "name": "hint_icon_offset",
+    "type": 2
+   },
+   {
+    "name": "hint_range",
+    "type": 2
+   },
+   {
+    "name": "hint_flags",
+    "type": 3
+   },
+   {
+    "name": "hint_binding",
+    "type": 1
+   },
+   {
+    "name": "hint_allow_nodraw_target",
+    "type": 6
+   },
+   {
+    "name": "hint_nooffscreen",
+    "type": 6
+   },
+   {
+    "name": "hint_forcecaption",
+    "type": 6
+   },
+   {
+    "name": "hint_local_player_only",
+    "type": 6
+   },
+   {
+    "name": "hint_start_sound",
+    "type": 1
+   },
+   {
+    "name": "hint_layoutfile",
+    "type": 1
+   },
+   {
+    "name": "hint_vr_panel_type",
+    "type": 4
+   },
+   {
+    "name": "hint_vr_height_offset",
+    "type": 2
+   },
+   {
+    "name": "hint_vr_offset_x",
+    "type": 2
+   },
+   {
+    "name": "hint_vr_offset_y",
+    "type": 2
+   },
+   {
+    "name": "hint_vr_offset_z",
+    "type": 2
+   }
+  ]
+ },
+ {
+  "name": "instructor_server_hint_stop",
+  "keys": [
+   {
+    "name": "hint_name",
+    "type": 1
+   },
+   {
+    "name": "hint_entindex",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "set_instructor_group_enabled",
+  "keys": [
+   {
+    "name": "group",
+    "type": 1
+   },
+   {
+    "name": "enabled",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "clientside_lesson_closed",
+  "keys": [
+   {
+    "name": "lesson_name",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "dynamic_shadow_light_changed",
+  "keys": []
+ },
+ {
+  "name": "bot_takeover",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "botid",
+    "type": 9
+   },
+   {
+    "name": "p",
+    "type": 2
+   },
+   {
+    "name": "y",
+    "type": 2
+   },
+   {
+    "name": "r",
+    "type": 2
+   }
+  ]
+ },
+ {
+  "name": "gameui_activated",
+  "keys": []
+ },
+ {
+  "name": "gameui_hidden",
+  "keys": []
+ },
+ {
+  "name": "gameui_free_cursor_changed",
+  "keys": []
+ },
+ {
+  "name": "spectate_fow_view_team_changed",
+  "keys": []
+ },
+ {
+  "name": "client_disconnect",
+  "keys": [
+   {
+    "name": "reason_code",
+    "type": 3
+   },
+   {
+    "name": "reason_desc",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "player_respawned",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "facing_yaw",
+    "type": 2
+   }
+  ]
+ },
+ {
+  "name": "citadel_hint_changed",
+  "keys": [
+   {
+    "name": "hint_feature",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "citadeltv_chase_hero",
+  "keys": [
+   {
+    "name": "target1",
+    "type": 3
+   },
+   {
+    "name": "target2",
+    "type": 3
+   },
+   {
+    "name": "type",
+    "type": 5
+   },
+   {
+    "name": "priority",
+    "type": 4
+   },
+   {
+    "name": "gametime",
+    "type": 2
+   },
+   {
+    "name": "highlight",
+    "type": 6
+   },
+   {
+    "name": "target1playerid",
+    "type": 9
+   },
+   {
+    "name": "target2playerid",
+    "type": 9
+   },
+   {
+    "name": "eventtype",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "citadeltv_unit_event",
+  "keys": [
+   {
+    "name": "victim",
+    "type": 4
+   },
+   {
+    "name": "attacker",
+    "type": 4
+   },
+   {
+    "name": "basepriority",
+    "type": 4
+   },
+   {
+    "name": "priority",
+    "type": 4
+   },
+   {
+    "name": "eventtype",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "player_bot_replace",
+  "keys": [
+   {
+    "name": "player",
+    "type": 4
+   },
+   {
+    "name": "bot",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "bot_player_replace",
+  "keys": [
+   {
+    "name": "bot",
+    "type": 4
+   },
+   {
+    "name": "player",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "weapon_reload_started",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   },
+   {
+    "name": "bullets_left_in_clip",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "weapon_reload_complete",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "weapon_zoom_started",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "match_clock",
+  "keys": [
+   {
+    "name": "match_time",
+    "type": 2
+   },
+   {
+    "name": "paused",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "item_pickup",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "item",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "grenade_bounce",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "game_state_changed",
+  "keys": [
+   {
+    "name": "game_state_new",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "street_brawl_state_changed",
+  "keys": []
+ },
+ {
+  "name": "hero_assigned_lane_changed",
+  "keys": [
+   {
+    "name": "player",
+    "type": 9
+   }
+  ]
+ },
+ {
+  "name": "hero_draft_order_changed",
+  "keys": []
+ },
+ {
+  "name": "player_damage_increased",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   },
+   {
+    "name": "damage_increase",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_maxhealth_increased",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   },
+   {
+    "name": "maxhealth_increase",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_ammo_increased",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   },
+   {
+    "name": "ammo_increase",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_ammo_full",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "client_player_currency_change",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_used_ability",
+  "keys": [
+   {
+    "name": "player_pawn",
+    "type": 8
+   },
+   {
+    "name": "caster",
+    "type": 3
+   },
+   {
+    "name": "abilityname",
+    "type": 1
+   },
+   {
+    "name": "annotation",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "player_used_item",
+  "keys": [
+   {
+    "name": "userid_caster_pawn",
+    "type": 8
+   },
+   {
+    "name": "abilityid_used",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_rez_incoming",
+  "keys": [
+   {
+    "name": "entindex_player_rezzer",
+    "type": 3
+   },
+   {
+    "name": "entindex_player_rezzee",
+    "type": 3
+   },
+   {
+    "name": "victim_x",
+    "type": 2
+   },
+   {
+    "name": "victim_y",
+    "type": 2
+   },
+   {
+    "name": "victim_z",
+    "type": 2
+   }
+  ]
+ },
+ {
+  "name": "non_player_used_ability",
+  "keys": [
+   {
+    "name": "caster",
+    "type": 3
+   },
+   {
+    "name": "abilityname",
+    "type": 1
+   }
+  ]
+ },
+ {
+  "name": "local_player_unit_states_changed",
+  "keys": []
+ },
+ {
+  "name": "player_items_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_item_price_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_ability_upgrade_sell_price_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_respawn_time_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "local_player_abilities_vdata_changed",
+  "keys": [
+   {
+    "name": "ability",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "local_player_weapons_changed",
+  "keys": []
+ },
+ {
+  "name": "player_ability_upgraded",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "ability",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "local_player_ability_cooldown_end_changed",
+  "keys": [
+   {
+    "name": "entindex_ability",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_data_abilities_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_data_ability_slot_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_quickbuy_items_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_ability_bonus_counter_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_modifiers_changed",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   },
+   {
+    "name": "modifier_index",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_opened_item_shop",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "tools_content_changed",
+  "keys": []
+ },
+ {
+  "name": "player_shop_zone_changed",
+  "keys": []
+ },
+ {
+  "name": "player_hideout_zone_changed",
+  "keys": []
+ },
+ {
+  "name": "player_orbit_camera_mode_changed",
+  "keys": []
+ },
+ {
+  "name": "player_ball_juggle",
+  "keys": [
+   {
+    "name": "entindex_last_juggler",
+    "type": 3
+   },
+   {
+    "name": "entindex_ball",
+    "type": 3
+   },
+   {
+    "name": "num_juggles",
+    "type": 3
+   },
+   {
+    "name": "juggle_event_type",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_healed",
+  "keys": [
+   {
+    "name": "entindex_healer",
+    "type": 3
+   },
+   {
+    "name": "entindex_healed",
+    "type": 3
+   },
+   {
+    "name": "heal_amount",
+    "type": 3
+   },
+   {
+    "name": "abilityid_healing_source",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_heal_prevented",
+  "keys": [
+   {
+    "name": "entindex_attacker",
+    "type": 3
+   },
+   {
+    "name": "entindex_victim",
+    "type": 3
+   },
+   {
+    "name": "prevented_amount",
+    "type": 3
+   },
+   {
+    "name": "abilityid_source",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_given_shield",
+  "keys": [
+   {
+    "name": "entindex_provider",
+    "type": 3
+   },
+   {
+    "name": "entindex_target",
+    "type": 3
+   },
+   {
+    "name": "bullet_shield_amount",
+    "type": 3
+   },
+   {
+    "name": "bullet_shield_health",
+    "type": 3
+   },
+   {
+    "name": "bullet_shield_health_max",
+    "type": 3
+   },
+   {
+    "name": "tech_shield_amount",
+    "type": 3
+   },
+   {
+    "name": "tech_shield_health",
+    "type": 3
+   },
+   {
+    "name": "tech_shield_health_max",
+    "type": 3
+   },
+   {
+    "name": "abilityid_source",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_given_barrier",
+  "keys": [
+   {
+    "name": "entindex_provider",
+    "type": 3
+   },
+   {
+    "name": "entindex_target",
+    "type": 3
+   },
+   {
+    "name": "barrier_amount",
+    "type": 3
+   },
+   {
+    "name": "abilityid_source",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_weapon_switched",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   },
+   {
+    "name": "viewmodelindex",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_hero_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "player_drafting_changed",
+  "keys": []
+ },
+ {
+  "name": "player_guided_sandbox_started",
+  "keys": []
+ },
+ {
+  "name": "player_opened_hero_select",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_hero_reset",
+  "keys": []
+ },
+ {
+  "name": "player_info_individual_updated",
+  "keys": [
+   {
+    "name": "account_id",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "persona_updated",
+  "keys": [
+   {
+    "name": "SteamID",
+    "type": 7
+   },
+   {
+    "name": "force_update",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "item_file_reloaded",
+  "keys": []
+ },
+ {
+  "name": "party_updated",
+  "keys": []
+ },
+ {
+  "name": "ability_cast_succeeded",
+  "keys": [
+   {
+    "name": "entindex_ability",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "ability_cast_failed",
+  "keys": [
+   {
+    "name": "entindex_ability",
+    "type": 3
+   },
+   {
+    "name": "reason",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "ability_cooldown_end_changed",
+  "keys": [
+   {
+    "name": "entindex_ability",
+    "type": 3
+   },
+   {
+    "name": "new_value",
+    "type": 2
+   }
+  ]
+ },
+ {
+  "name": "reload_failed_no_ammo",
+  "keys": []
+ },
+ {
+  "name": "broke_enemy_shield",
+  "keys": [
+   {
+    "name": "entindex_victim",
+    "type": 3
+   },
+   {
+    "name": "entindex_inflictor",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "ability_added",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "ability",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "ability_removed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "ability",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "ability_level_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "ability",
+    "type": 3
+   },
+   {
+    "name": "abilitylevel",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "player_level_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "new_player_level",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "player_stolen_ability_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "currency_missed",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   },
+   {
+    "name": "type",
+    "type": 4
+   },
+   {
+    "name": "amount",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "currency_denied",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   },
+   {
+    "name": "type",
+    "type": 4
+   },
+   {
+    "name": "amount",
+    "type": 3
+   },
+   {
+    "name": "is_denier",
+    "type": 6
+   },
+   {
+    "name": "pos_x",
+    "type": 2
+   },
+   {
+    "name": "pos_y",
+    "type": 2
+   },
+   {
+    "name": "pos_z",
+    "type": 2
+   },
+   {
+    "name": "entindex_orb",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "currency_claimed_display",
+  "keys": [
+   {
+    "name": "entindex_player",
+    "type": 3
+   },
+   {
+    "name": "type",
+    "type": 4
+   },
+   {
+    "name": "millisecondTime",
+    "type": 3
+   },
+   {
+    "name": "is_denier",
+    "type": 6
+   },
+   {
+    "name": "pos_x",
+    "type": 2
+   },
+   {
+    "name": "pos_y",
+    "type": 2
+   },
+   {
+    "name": "pos_z",
+    "type": 2
+   },
+   {
+    "name": "entindex_orb",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "local_player_shot_hit",
+  "keys": []
+ },
+ {
+  "name": "zipline_player_attached",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "zipline_player_detached",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "client_player_hero_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "crate_spawn",
+  "keys": [
+   {
+    "name": "spawn_time",
+    "type": 2
+   }
+  ]
+ },
+ {
+  "name": "crate_spawn_notification",
+  "keys": [
+   {
+    "name": "spawn_time",
+    "type": 2
+   }
+  ]
+ },
+ {
+  "name": "citadel_pause_event",
+  "keys": [
+   {
+    "name": "userid",
+    "type": 9
+   },
+   {
+    "name": "value",
+    "type": 4
+   },
+   {
+    "name": "message",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "citadel_pregame_timer",
+  "keys": [
+   {
+    "name": "value",
+    "type": 4
+   }
+  ]
+ },
+ {
+  "name": "break_piece_spawned",
+  "keys": [
+   {
+    "name": "entindex",
+    "type": 3
+   },
+   {
+    "name": "is_rigid",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "sandbox_player_moved",
+  "keys": []
+ },
+ {
+  "name": "lane_test_state_updated",
+  "keys": [
+   {
+    "name": "running",
+    "type": 6
+   }
+  ]
+ },
+ {
+  "name": "player_closed_item_shop",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "spectate_home_team_changed",
+  "keys": []
+ },
+ {
+  "name": "player_stats_changed",
+  "keys": [
+   {
+    "name": "userid_pawn",
+    "type": 8
+   }
+  ]
+ },
+ {
+  "name": "keybind_changed",
+  "keys": []
+ },
+ {
+  "name": "quick_cast_mode_changed",
+  "keys": []
+ },
+ {
+  "name": "midboss_respawn_pending",
+  "keys": [
+   {
+    "name": "spawn_time",
+    "type": 2
+   }
+  ]
+ },
+ {
+  "name": "midboss_respawned",
+  "keys": []
+ },
+ {
+  "name": "recalculate_ziplines",
+  "keys": []
+ },
+ {
+  "name": "internal_mode_state_changed",
+  "keys": [
+   {
+    "name": "state",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "internal_mode_event_trigger",
+  "keys": [
+   {
+    "name": "event",
+    "type": 3
+   }
+  ]
+ },
+ {
+  "name": "hideout_lobby_changed",
+  "keys": [
+   {
+    "name": "event",
+    "type": 3
+   }
+  ]
+ }
+]

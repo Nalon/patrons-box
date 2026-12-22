@@ -1,0 +1,19 @@
+node_modules/
+/data/
+
+# Matches never belong in the repository, wherever they are kept: replays, recorded broadcasts and their extracts
+*.dem
+*.dem.*
+*.jsonl.zst
+_replays/
+**/recording/fragments/
+# The small clips the tests use
+!/test/fixtures/*.dem
+
+/modules.lock.json
+/modules/.inspect-*/
+/modules/.retired/
+/modules/.logic/
+/modules/.test-output/
+/modules/.new-*/
+packages/server/public/app/

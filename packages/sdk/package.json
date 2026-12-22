@@ -1,0 +1,14 @@
+{
+  "name": "@patrons-box/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./module.js",
+    "./module.js": "./module.js",
+    "./ui.js": "./ui.js",
+    "./module.d.ts": "./module.d.ts",
+    "./data.d.ts": "./data.d.ts"
+  }
+}

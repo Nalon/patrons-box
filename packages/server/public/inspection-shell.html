@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b10">
+  <!--CONFIG-->
+  <title>Match reports</title>
+  <link rel="icon" href="/sdk/soul.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/control.css">
+  <link rel="stylesheet" href="/static/inspection-shell.css">
+</head>
+<body class="inspection-shell">
+  <a href="#shell-frame" class="skip-link">Skip to report</a>
+  <header class="shell-top">
+    <div class="shell-brand">
+      <a class="shell-back" href="/matches" id="shell-back">← Matches</a>
+      <div class="shell-titles">
+        <p class="shell-eyebrow">Match reports</p>
+        <h1 id="shell-title">Reports</h1>
+      </div>
+    </div>
+    <div class="shell-meta">
+      <span class="shell-match" id="shell-match"></span>
+    </div>
+  </header>
+  <div class="shell-layout">
+    <nav class="shell-nav" id="shell-nav" aria-label="Reports"></nav>
+    <main class="shell-main">
+      <iframe class="shell-frame" id="shell-frame" title="Report"></iframe>
+    </main>
+  </div>
+  <script type="module" src="/static/inspection-shell.js"></script>
+</body>
+</html>

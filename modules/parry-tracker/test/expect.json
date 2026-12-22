@@ -1,0 +1,26 @@
+{
+  "replay": {
+    "records": {
+      "match": [1, null],
+      "players": [1, null],
+      "modifiers": [1, null],
+      "damage": [1, null],
+      "kills": [1, null]
+    },
+    "events": {
+      "parry-tracker.parried": [1, null]
+    }
+  },
+  "cdn": {
+    "records": {
+      "match": [1, null],
+      "players": [1, null],
+      "modifiers": [1, null],
+      "damage": [1, null],
+      "kills": [1, null]
+    },
+    "events": {
+      "parry-tracker.parried": [1, null]
+    }
+  }
+}

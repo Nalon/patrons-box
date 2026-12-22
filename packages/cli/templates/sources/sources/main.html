@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>__MODULE_NAME__</title>
+    <!-- Pages are served at /m/<module>/<source>, so files in this folder are at ./files/sources/… -->
+    <link rel="stylesheet" href="./files/sources/main.css">
+</head>
+<body>
+    <main>
+        <header><h1>__MODULE_NAME__</h1><span id="clock" hidden></span></header>
+        <table>
+            <thead><tr><th>Hero</th><th>K / D / A</th><th>Souls</th></tr></thead>
+            <tbody id="players"></tbody>
+        </table>
+        <p id="last" aria-live="polite"></p>
+        <p id="status">Waiting for match data</p>
+    </main>
+    <script type="module" src="./files/sources/main.js"></script>
+</body>
+</html>

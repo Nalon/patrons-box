@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>__MODULE_NAME__ controls</title>
+    <style>
+        /* Shown in a frame on the producer's control page, which is light. */
+        body { margin: 0; padding: 8px; font: 14px system-ui, "Segoe UI", sans-serif; color: #1d1c19; background: transparent; }
+        button { font: inherit; padding: 4px 10px; }
+    </style>
+</head>
+<body>
+    <p><span id="summary">No data yet</span> <button type="button" id="reset">Reset tally</button></p>
+    <!-- Pages only run script files (inline scripts are blocked), served under ./files/ -->
+    <script type="module" src="./files/control/panel.js"></script>
+</body>
+</html>

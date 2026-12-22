@@ -1,0 +1,62 @@
+/* Map replay report: the broadcast sources' look (dark cards, team-colour bar) on a full page.
+   The page carries ?theme=archmother|hidden-king (the control panel's theme); both tint the background only. */
+:root {
+  color-scheme: dark;
+  --bg: #0e131b;
+  --panel: #171e29;
+  --panel-edge: rgba(255, 255, 255, 0.08);
+  --tile: rgba(255, 255, 255, 0.06);
+  --text: #f3f5f8;
+  --muted: #abb5c1;
+  --team2: #e8a33d;
+  --team3: #4f8fe6;
+  --accent: #9affd6;
+  --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  font: 14px/1.4 system-ui, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  accent-color: var(--accent);
+}
+:root[data-theme="hidden-king"] { --bg: #15100c; --panel: #221a14; --panel-edge: rgba(255, 226, 190, 0.09); --tile: rgba(255, 236, 214, 0.06); --muted: #c9b39b; --accent: #e8a33d; }
+
+body { margin: 0; }
+main { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; margin: 0 auto; padding: 16px; }
+.panel { box-sizing: border-box; padding: 14px 16px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); min-width: 0; }
+
+.head { display: flex; align-items: center; gap: 14px; }
+.bar { flex: none; width: 8px; height: 44px; border-radius: 4px; background: linear-gradient(var(--team2) 50%, var(--team3) 50%); }
+.about { flex: 1; min-width: 0; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.15; }
+.about p { margin: 2px 0 0; color: var(--muted); font-weight: 500; }
+.about .t2 { color: var(--team2); font-weight: 600; } .about .t3 { color: var(--team3); font-weight: 600; }
+.asof { color: var(--muted); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.asof b { margin-left: 4px; color: var(--text); font-size: 20px; font-weight: 600; }
+
+.layout { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.map { flex: 1 1 460px; max-width: 560px; }
+.canvas-wrap { position: relative; }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 1037 / 1147; background: #0a0d12; border-radius: 8px; }
+#status { position: absolute; left: 0; right: 0; top: 45%; margin: 0; color: var(--text); text-align: center; }
+
+.time { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.time input { flex: 1; min-width: 0; }
+.time output { min-width: 4.5em; text-align: right; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+button { font: inherit; font-weight: 600; padding: 6px 14px; border: 1px solid var(--panel-edge); border-radius: 999px; background: var(--tile); color: var(--muted); cursor: pointer; }
+button:hover { color: var(--text); }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+button[aria-pressed="true"]::before { content: "● "; }
+
+aside { flex: 1 1 260px; }
+h2 { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+select { display: block; width: 100%; margin-bottom: 16px; padding: 7px 10px; font: inherit; color: var(--text); background: var(--tile); border: 1px solid var(--panel-edge); border-radius: 8px; }
+select option { background: var(--panel); }
+fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
+legend { width: 100%; padding: 0; }
+/* layer toggles as pills: lit when shown */
+fieldset label { position: relative; padding: 5px 12px; border: 1px solid var(--panel-edge); border-radius: 999px; background: var(--tile); color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; }
+fieldset label:hover { color: var(--text); }
+fieldset input { position: absolute; opacity: 0; pointer-events: none; }
+fieldset label:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); }
+fieldset label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
+.hint b { color: var(--text); }

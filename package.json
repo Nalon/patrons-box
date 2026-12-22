@@ -1,0 +1,45 @@
+{
+  "name": "patrons-box",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Patron's Box — Deadlock broadcast and competitive analytics platform for OBS graphics and match review",
+  "author": "Nolan Edwards // Paintbrush (https://github.com/Nalon)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nalon/patrons-box.git"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "postinstall": "patch-package",
+    "start": "node packages/server/src/main.js",
+    "build": "npm run build -w @patrons-box/ui",
+    "dev:ui": "npm run dev -w @patrons-box/ui",
+    "test": "node --test \"test/**/*.test.js\"",
+    "test:full": "node --test test/integration/check-math.test.js test/integration/full-matches.js",
+    "lint": "eslint .",
+    "check-math": "node modules/soul-tracker/test/check-math.mjs",
+    "data:reference": "node packages/cli/data-reference.mjs",
+    "module": "node packages/cli/module.mjs",
+    "reextract": "node packages/cli/reextract.mjs",
+    "reprocess": "node packages/cli/reextract.mjs",
+    "data:items": "node packages/cli/item-names.mjs",
+    "data:protocol": "node packages/cli/proto-coverage.mjs"
+  },
+  "dependencies": {
+    "deadem": "4.0.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.0.0",
+    "globals": "^17.0.0",
+    "patch-package": "^8.0.0",
+    "typescript-eslint": "^8.0.0"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}

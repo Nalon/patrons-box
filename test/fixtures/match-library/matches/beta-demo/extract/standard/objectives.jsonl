@@ -1,0 +1,2 @@
+{"type":"objective","tick":9600,"clock":210,"name":"CNPC_TrooperBoss","entity":201,"team":3,"m_bDestroyed":true,"m_lifeState":2,"player":1}
+{"type":"objective","tick":18000,"clock":480,"name":"CNPC_MidBoss","entity":202,"team":0,"m_bDestroyed":false,"m_lifeState":0}

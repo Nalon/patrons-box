@@ -1,0 +1,191 @@
+import type { RosterPlayer } from '@/lib/players';
+
+export type ThemeName = 'hidden-king' | 'archmother';
+
+export type SourceTransform = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scale?: number;
+  opacity?: number;
+};
+
+export type NativeSize = { width: number; height: number };
+
+export type ModuleSource = {
+  id: string;
+  title: string;
+  page?: string;
+  size: [number, number];
+  options?: Array<{
+    key: string;
+    label: string;
+    hint?: string;
+    group?: string;
+    type?: string;
+    values?: Array<[string, string]>;
+    default?: string | number | boolean | null;
+  }>;
+  presets?: Array<[string, string]>;
+};
+
+export type ModuleInspection = {
+  title: string;
+  path: string;
+  enabled?: boolean;
+  /** The report can show several matches at once (`matches=`). */
+  compare?: boolean;
+};
+
+export type CatalogModule = {
+  id: string;
+  name: string;
+  description?: string;
+  kind: string;
+  purpose: 'broadcast' | 'analytics' | 'both';
+  sources: ModuleSource[];
+  control?: boolean;
+  inspections?: ModuleInspection[];
+  settings?: Array<{
+    key: string;
+    label: string;
+    type: string;
+    hint?: string;
+    group?: string;
+  }>;
+  exports?: Array<{ id: string; title: string }>;
+  inputs?: string[];
+  values?: Record<string, unknown>;
+};
+
+export type ManagerModule = {
+  id: string;
+  name: string;
+  version?: string;
+  kind: string;
+  purpose: 'broadcast' | 'analytics' | 'both';
+  enabled: boolean;
+  sources: Array<{ id: string; title: string; size: [number, number] }>;
+  control?: boolean;
+  requests?: number;
+  comms?: unknown;
+  commsApproved?: boolean;
+  backfill?: {
+    state: string;
+    done?: number;
+    total?: number;
+    failures?: string[];
+  } | null;
+};
+
+export type MatchRow = {
+  id: string;
+  folder: string;
+  kind?: string;
+  state?: string;
+  live?: boolean;
+  teamNames?: { 2?: string; 3?: string };
+  matchClock?: number | null;
+  tags?: string[];
+  series?: string | null;
+  opponent?: string | null;
+  notes?: string | null;
+  recording?: string | null;
+  updatedAt?: number;
+  startedAt?: number;
+};
+
+export type MatchSearchIndexRow = {
+  folder: string;
+  players: string[];
+  heroes: Array<number | string>;
+};
+
+export type ImportQueueItem = {
+  batchId: string;
+  matchId: string;
+  mode: string;
+  status: string;
+  error?: string | null;
+  enqueuedAt?: number;
+  updatedAt?: number;
+};
+
+export type SessionSync = {
+  mode?: string;
+  offsetSeconds?: number;
+  speed?: number;
+  displayTick?: number;
+  displayClock?: number;
+  paused?: boolean;
+  latestTick?: number;
+  leadSeconds?: number;
+  queued?: number;
+};
+
+export type SessionInfo = {
+  id?: string;
+  kind?: string;
+  url?: string;
+  dir?: string;
+  status?: {
+    state?: string;
+    id?: string;
+    at?: number;
+    reason?: string;
+    fragment?: string | number;
+  };
+  sync?: SessionSync;
+  teamNames?: { 2?: string; 3?: string };
+};
+
+export type AppSettings = {
+  broadcast?: string;
+  broadcastSources?: string[];
+  teamNames?: { 2?: string; 3?: string };
+  sourceOptions?: Record<string, Record<string, Record<string, string>>>;
+  sourcePositions?: Record<string, SourceTransform>;
+  modules?: Record<string, Record<string, unknown>>;
+  inspectionsOff?: Record<string, string[]>;
+  followConsole?: boolean;
+};
+
+export type Snapshot = {
+  settings: AppSettings;
+  program: string;
+  programs: string[];
+  sourceSizes?: Record<string, NativeSize>;
+  session: SessionInfo | null;
+  observer?: {
+    log?: string;
+    lastUrl?: string | null;
+    anchored?: boolean;
+    stopped?: boolean;
+    following?: boolean;
+  };
+  /** Players of the match graphics show (pinned past match, else live): fills player pickers. */
+  roster?: RosterPlayer[];
+  history: {
+    matches: MatchRow[];
+    live: string | null;
+    overlay: string | null;
+    importQueue?: ImportQueueItem[];
+  };
+  teamNamesCarried?: boolean;
+  fetching?: {
+    matchId?: string;
+    mode?: string;
+    stage?: string;
+    received?: number;
+    total?: number;
+    error?: string;
+  } | null;
+  importQueue?: ImportQueueItem[];
+};
+
+export type ModulesCatalog = {
+  modules: CatalogModule[];
+  errors: Array<{ id: string; error: string }>;
+  health: Array<{ id: string; disabled?: boolean; messages?: string[]; slow?: number }>;
+};

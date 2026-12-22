@@ -1,0 +1,169 @@
+{
+  "$schema": "/schema/module.schema.json",
+  "id": "parry-tracker",
+  "name": "Parry tracker",
+  "version": "0.1.0",
+  "author": "Nalon",
+  "github": "https://github.com/Nalon/patrons-box/tree/main/modules/parry-tracker",
+  "description": "How often each player got parried, who parried them, the damage they took while parried, how much of it was the +25% parry amplification, and how much came from Rebuttal.",
+  "license": "Apache-2.0",
+  "api": "^1.0.0",
+  "kind": "logic",
+  "data": {
+    "use": [
+      "match",
+      "players",
+      "modifiers",
+      "damage",
+      "kills",
+      "parry-tracker.parried",
+      "parry-tracker.parry_death"
+    ],
+    "request": [],
+    "inputs": ["cdn", "replay"]
+  },
+  "sources": [
+    {
+      "id": "player",
+      "title": "Parry tracker: one player",
+      "page": "sources/main.html",
+      "size": [480, 540],
+      "options": [
+        {
+          "key": "player",
+          "label": "Player",
+          "type": "player",
+          "values": [
+            ["", "From the module settings"]
+          ]
+        },
+        {
+          "key": "theme",
+          "label": "Theme",
+          "values": [
+            ["", "Dark"],
+            ["light", "Light"]
+          ]
+        },
+        {
+          "key": "clock",
+          "label": "\"Stats as of\" clock",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ]
+        }
+      ],
+      "presets": []
+    },
+    {
+      "id": "team",
+      "title": "Parry tracker: teams",
+      "page": "sources/main.html",
+      "size": [560, 668],
+      "options": [
+        {
+          "key": "team",
+          "label": "Team",
+          "values": [
+            ["", "From the module settings"],
+            ["both", "Both teams"],
+            ["2", "Team 2 (Hidden King side)"],
+            ["3", "Team 3 (Archmother side)"]
+          ]
+        },
+        {
+          "key": "bonus",
+          "label": "Parry bonus column",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ],
+          "hint": "The part of the damage that came from the parry’s damage bonus."
+        },
+        {
+          "key": "rebuttal",
+          "label": "Rebuttal column",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ],
+          "hint": "The part of the damage that came from the Rebuttal item."
+        },
+        {
+          "key": "theme",
+          "label": "Theme",
+          "values": [
+            ["", "Dark"],
+            ["light", "Light"]
+          ]
+        },
+        {
+          "key": "clock",
+          "label": "\"Stats as of\" clock",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ]
+        }
+      ],
+      "presets": [
+        ["", "Team from the module settings"],
+        ["?team=both", "Both teams"],
+        ["?team=2", "Team 2 only"],
+        ["?team=3", "Team 3 only"]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "player",
+      "label": "Player",
+      "type": "player",
+      "default": 1,
+      "group": "Who to show",
+      "hint": "For the one-player source, unless the source picks its own."
+    },
+    {
+      "key": "team",
+      "label": "Team",
+      "type": "team",
+      "default": null,
+      "group": "Who to show",
+      "hint": "For the teams source, unless the source picks its own. Any: both teams."
+    },
+    {
+      "key": "amplify",
+      "label": "Parry damage bonus (%)",
+      "type": "number",
+      "default": 25,
+      "group": "Damage model",
+      "hint": "The extra damage a parried hero takes."
+    },
+    {
+      "key": "rebuttal",
+      "label": "Rebuttal bonus (%)",
+      "type": "number",
+      "default": 30,
+      "group": "Damage model",
+      "hint": "The parrier’s damage buff after a parry with Rebuttal, multiplied with the parry bonus."
+    }
+  ],
+  "inspection": {
+    "title": "Parry report",
+    "page": "control/inspection.html"
+  },
+  "exports": [
+    {
+      "id": "parries",
+      "title": "Every parry (CSV)",
+      "extension": "csv"
+    }
+  ],
+  "control": null,
+  "server": "server/index.js",
+  "permissions": [
+    "logic"
+  ],
+  "demo": "assets/demo.json"
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "/schema/module.schema.json",
+  "id": "__MODULE_ID__",
+  "name": "__MODULE_NAME__",
+  "version": "0.1.0",
+  "author": "__MODULE_AUTHOR__",
+  "github": "__MODULE_GITHUB__",
+  "description": "Tallies each hero's kills, item purchases and souls spent on the server, and flags big purchases.",
+  "license": "MIT",
+  "api": "^1.0.0",
+  "kind": "logic",
+  "data": {
+    "use": ["match", "players", "kills", "items", "__MODULE_ID__.big_purchase"],
+    "request": [],
+    "inputs": ["cdn", "replay"]
+  },
+  "sources": [
+    {
+      "id": "main",
+      "title": "__MODULE_NAME__",
+      "page": "sources/main.html",
+      "size": [480, 520],
+      "options": [
+        { "key": "clock", "label": "\"Stats as of\" clock", "values": [["", "Shown"], ["0", "Hidden"]] },
+        { "key": "theme", "label": "Theme", "values": [["", "Dark"], ["light", "Light"]] }
+      ],
+      "presets": [["", "Default"]]
+    }
+  ],
+  "settings": [
+    { "key": "bigPurchase", "label": "Show big purchases from (souls)", "type": "number", "default": 3000 }
+  ],
+  "exports": [{ "id": "tally", "title": "Tally (CSV)", "extension": "csv" }],
+  "control": "control/panel.html",
+  "server": "server/index.js",
+  "permissions": ["logic"],
+  "demo": "assets/demo.json"
+}

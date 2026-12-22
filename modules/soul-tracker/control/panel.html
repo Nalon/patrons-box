@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Soul tracker controls</title><link rel="stylesheet" href="./files/control/panel.css"></head>
+<body>
+<form id="correct">
+    <label>Player <select name="player" required></select></label>
+    <label>Tally <select name="field">
+        <option value="picked">Picked Up</option><option value="pickedBags">Picked Up bag count</option>
+        <option value="dropped">Dropped</option><option value="droppedBags">Dropped bag count</option>
+        <option value="stolen">Stolen</option><option value="recovered">Recovered</option>
+        <option value="lostToEnemy">Lost to enemy</option><option value="expired">Expired</option>
+    </select></label>
+    <label>Change <input name="delta" type="number" required></label>
+    <button id="apply" type="button">Apply correction</button>
+</form>
+<button id="reset" type="button">Reset tallies</button>
+<button id="confirm-reset" type="button" hidden>Confirm reset</button>
+<p id="status" role="status"></p>
+<script type="module" src="./files/control/panel.js"></script>
+</body>
+</html>

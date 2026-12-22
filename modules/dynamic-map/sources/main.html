@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Dynamic map</title>
+    <link rel="stylesheet" href="./files/sources/main.css">
+</head>
+<body>
+    <main>
+        <canvas id="map" aria-label="Minimap of the match"></canvas>
+        <p id="as-of" hidden></p>
+        <form id="controls" hidden>
+            <button type="button" id="live">Live</button>
+            <input type="range" id="time" min="0" max="0" step="1" value="0" aria-label="Match time">
+            <output id="clock">--:--</output>
+        </form>
+        <p id="status" role="status">Waiting for match data</p>
+    </main>
+    <script type="module" src="./files/sources/main.js"></script>
+</body>
+</html>

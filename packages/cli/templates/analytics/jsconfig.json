@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2022", "dom"],
+    "types": [],
+    "paths": { "/sdk/module.js": ["../../packages/sdk/module.d.ts"] }
+  },
+  "include": ["control/**/*.js", "server/**/*.js"]
+}

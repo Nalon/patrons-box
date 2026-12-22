@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "status": "complete",
+  "input": "replay",
+  "items": {
+    "players": { "file": "standard/players.jsonl.zst", "records": 8, "bytes": 0 },
+    "kills": { "file": "standard/kills.jsonl.zst", "records": 3, "bytes": 0 },
+    "objectives": { "file": "standard/objectives.jsonl.zst", "records": 3, "bytes": 0 },
+    "damage": { "file": "standard/damage.jsonl.zst", "records": 3, "bytes": 0 },
+    "items": { "file": "standard/items.jsonl.zst", "records": 2, "bytes": 0 }
+  },
+  "requests": []
+}

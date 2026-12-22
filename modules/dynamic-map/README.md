@@ -1,0 +1,56 @@
+<p align="center">
+  <a href="https://github.com/Nalon"><img src="assets/author/paintbrush.png" alt="Nolan Edwards // Paintbrush on GitHub" width="120" height="120"></a>
+</p>
+<p align="center">
+  <a href="https://www.twitch.tv/paintbrush"><img src="assets/author/twitch.svg" alt="Paintbrush on Twitch" width="40" height="40"></a>
+  &nbsp;&nbsp;
+  <a href="https://x.com/paintbrush"><img src="assets/author/twitter.svg" alt="Paintbrush on X (Twitter)" width="40" height="40"></a>
+  &nbsp;&nbsp;
+  <a href="https://www.youtube.com/@Paintbrush"><img src="assets/author/youtube.svg" alt="Paintbrush on YouTube" width="40" height="40"></a>
+</p>
+
+# Dynamic map
+
+Dynamic map is a Patron’s Box Logic module for the Midtown base layer. The map follows the shared match clock for live CDN broadcasts and Valve replays. The **Map replay** report can scrub through the portion of a recording that Patron’s Box captured.
+
+## Browser source
+
+Add `http://127.0.0.1:8787/m/dynamic-map/map` as a 600 × 664 browser source. **Map as of** in the top right corner shows the match time of the map, including a time picked with the slider or **Map time**; `?clock=0` hides it. Add `?controls=1` for a time slider and a **Live** button. Add `?background=dark` for a dark panel. In Studio these are the source's **Time slider**, **Background** and **"Map as of" clock** options. `?demo=1` (or Studio's **Sample data**) previews a populated map without a match.
+
+In **Modules → Dynamic map**, the settings are grouped:
+
+- **View**: **Seen from** picks a team for the map colours and the ally and enemy layers; **Any** is the spectator view (amber and blue), which uses the Hidden King side for **Allied heroes**. **Map time** holds the source at a moment of the match; **Back to latest** follows the broadcast clock again. The browser source’s interactive controls override Map time until the producer changes it again.
+- **Objectives**, **Map** and **Units**: one checkbox per layer (hover one for what it covers).
+
+**Smooth movement.** Live, heroes, troopers and the urn glide between samples. The map shows the same moment as every other source: the server sends it the next 0.75 seconds in advance (`$ahead`), so it knows where everything is going. The code is in `sources/motion.js`.
+
+Each layer has its own switch. These cover both Patron phases, shrines, walkers, lane and base guardians, destroyed objectives, zip lines, lane shops and Curiosity shops, neutral camps, Sinner’s Sacrifices, bridge buffs, Mid Boss, Rejuvenator crystals, the Unstable Rift, troopers, Rift troopers, Rem-enhanced troopers, the urn, allies, and enemies. Objective markers fill according to their recorded health.
+
+Open a match in **Matches** and choose the **Map replay** tab. It shows the team names and the clock in a header card, the map with a time slider, and the perspective and layer toggles (pills that light up when shown). These controls change only that report. **Latest** returns to the end of the recording or to the current clock for a live match.
+
+## Data and coverage
+
+- Trooper positions and counts use the game’s minimap feed. Rift and Rem markers pair a once-per-second NPC sample with the nearest available same-team dot. Neither input includes the NPC identity in the minimap slot, so closely packed or stale NPC samples can make those associations ambiguous.
+- Rem’s markers are inferred from model scale. The core extractor currently filters `ActiveModifiers` to hero pawns, so the module cannot read the trooper’s `infest` modifier on either input.
+- Zip-line segments use the teams of their connected nodes. Segments between different teams appear neutral. Neutral camp markers group nearby NPC spawn positions and infer camp tiers from the NPC subclass or maximum health. The entity extractor reports a removal when an NPC leaves the input’s visibility, so a camp can disappear while its NPCs are still alive.
+- Bridge buff icons use the active pickup’s subclass at the spawner. The Curiosity shops are available on both inputs. The seasonal Broker has no verified entity mapping.
+- A CDN connection that starts mid-match has no timeline before the start of the captured data. Both inputs use the same match-clock keyframes and recorded game state.
+
+## Development
+
+```sh
+npm run module -- dev dynamic-map --replay <file.dem>
+npm run module -- test dynamic-map
+npm run module -- pack dynamic-map
+```
+
+The test runs your newest stored replay and live recording and saves screenshots under `modules/.test-output/dynamic-map/screenshots/`. Use `test dynamic-map --update` when intentionally changing the data requests or events.
+
+## Author
+
+Made by **Paintbrush** (Nolan Edwards), GitHub [@Nalon](https://github.com/Nalon). Find Paintbrush on [Twitch](https://www.twitch.tv/paintbrush), [X](https://x.com/paintbrush) and [YouTube](https://www.youtube.com/@Paintbrush).
+
+- Manifest: `"author": "Nalon"`, `"github": "https://github.com/Nalon/patrons-box/tree/main/modules/dynamic-map"`
+- Source: [github.com/Nalon/patrons-box/tree/main/modules/dynamic-map](https://github.com/Nalon/patrons-box/tree/main/modules/dynamic-map)
+- Questions, bugs and ideas: open an issue on [Nalon/patrons-box](https://github.com/Nalon/patrons-box/issues).
+- The images in `assets/author/` are the author's avatar and social icons, used only in this README.

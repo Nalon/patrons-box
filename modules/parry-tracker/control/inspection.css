@@ -1,0 +1,68 @@
+/* Parry report: the broadcast sources' look (dark cards, team-colour bar, tiles) on a full page.
+   The page carries ?theme=archmother|hidden-king (the control panel's theme); both tint the background only. */
+:root {
+  color-scheme: dark;
+  --bg: #0e131b;
+  --panel: #171e29;
+  --panel-edge: rgba(255, 255, 255, 0.08);
+  --tile: rgba(255, 255, 255, 0.06);
+  --text: #f3f5f8;
+  --muted: #abb5c1;
+  --team2: #e8a33d;
+  --team3: #4f8fe6;
+  --amp: #ff7a5c;
+  --death: #e8d36a;
+  --reb: #b58cff;
+  --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  font: 14px/1.4 system-ui, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--bg);
+}
+:root[data-theme="hidden-king"] { --bg: #15100c; --panel: #221a14; --panel-edge: rgba(255, 226, 190, 0.09); --tile: rgba(255, 236, 214, 0.06); --muted: #c9b39b; }
+
+body { margin: 0; }
+main { display: flex; flex-direction: column; gap: 14px; max-width: 1280px; margin: 0 auto; padding: 16px; }
+.panel { box-sizing: border-box; padding: 14px 16px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); min-width: 0; }
+#status { margin: 0; color: var(--muted); text-align: center; }
+#status:empty { display: none; }
+
+/* header */
+.head { display: flex; align-items: center; gap: 14px; }
+.bar { flex: none; width: 8px; height: 44px; border-radius: 4px; background: linear-gradient(var(--team2) 50%, var(--team3) 50%); }
+.about { flex: 1; min-width: 0; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.15; }
+.about p { margin: 2px 0 0; color: var(--muted); font-weight: 500; }
+.about .t2 { color: var(--team2); font-weight: 600; } .about .t3 { color: var(--team3); font-weight: 600; }
+.asof { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.asof b { margin-left: 4px; color: var(--text); font-size: 20px; font-weight: 600; }
+
+/* match totals */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.tiles:empty { display: none; }
+.tile { padding: 12px 14px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); border-top: 3px solid var(--accent, var(--panel-edge)); }
+.tile span { display: block; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.tile b { display: block; margin-top: 2px; color: var(--accent, var(--text)); font-size: 28px; font-weight: 800; line-height: 1.15; }
+.tile small { color: var(--muted); font-size: 12px; font-weight: 500; }
+
+h2 { margin: 0 0 10px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+th { padding: 0 10px 6px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+th.num { white-space: normal; min-width: 64px; }
+td { padding: 6px 10px; vertical-align: middle; border-top: 3px solid var(--panel); background: var(--tile) padding-box; font-weight: 600; }
+td:first-child { border-left: 4px solid var(--team, transparent); border-radius: 6px 0 0 6px; }
+td:last-child { border-radius: 0 6px 6px 0; }
+tr.team-row td { padding-top: 14px; background: none; color: var(--team); font-size: 16px; font-weight: 700; }
+tr.team-row td:first-child { border-left-color: transparent; }
+.num { text-align: right; }
+.amp { color: var(--amp); }
+.death { color: var(--death); }
+.reb { color: var(--reb); }
+.muted { color: var(--muted); font-weight: 500; }
+.who { display: inline-flex; align-items: center; gap: 7px; margin-right: 10px; white-space: nowrap; }
+td .who + .who { margin-top: 3px; }
+.who img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--ring, transparent); }
+#parries td:first-child { color: var(--muted); font-weight: 500; }
+#parries td.death { font-weight: 500; }
+.zero { color: var(--muted); opacity: 0.55; }

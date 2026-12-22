@@ -1,0 +1,121 @@
+diff --git a/node_modules/@deademx/engine/src/PacketCodec.js b/node_modules/@deademx/engine/src/PacketCodec.js
+index 3295de6..21aa764 100644
+--- a/node_modules/@deademx/engine/src/PacketCodec.js
++++ b/node_modules/@deademx/engine/src/PacketCodec.js
+@@ -144,16 +144,24 @@ class PacketCodec {
+      * @returns {MessagePacket|null}
+      */
+     parseMessagePacket(raw) {
++        // patched (soultracker): count every message that is dropped, by id and reason, instead of losing it silently.
++        const dropped = (reason) => {
++            const m = (globalThis.__droppedMessages ??= new Map());
++            const k = `${raw.type}:${reason}`;
++            m.set(k, (m.get(k) ?? 0) + 1);
++            return null;
++        };
++
+         const messagePacketType = this._registry.resolveMessageType(raw.type);
+ 
+         if (messagePacketType === null) {
+-            return null;
++            return dropped('unregistered');
+         }
+ 
+         const proto = this._registry.getMessageProto(messagePacketType);
+ 
+         if (proto === null) {
+-            return null;
++            return dropped('no proto');
+         }
+ 
+         let data;
+@@ -161,7 +169,7 @@ class PacketCodec {
+         try {
+             data = proto.decode(raw.payload);
+         } catch {
+-            return null;
++            return dropped('decode failed');
+         }
+ 
+         return new MessagePacket(messagePacketType, data);
+diff --git a/node_modules/@deademx/engine/src/handlers/DemoMessageHandler.js b/node_modules/@deademx/engine/src/handlers/DemoMessageHandler.js
+index f809bb3..18ed904 100644
+--- a/node_modules/@deademx/engine/src/handlers/DemoMessageHandler.js
++++ b/node_modules/@deademx/engine/src/handlers/DemoMessageHandler.js
+@@ -97,9 +97,7 @@ class DemoMessageHandler {
+     handleSvcPacketEntities(messagePacket, startPointer = 0, startLoop = 0, startIndex = -1, direct = false) {
+         const message = messagePacket.data;
+ 
+-        if (message.updateBaseline) {
+-            throw new Error('Unhandled CSVCMsg_PacketEntities.updateBaseline === true');
+-        }
++        // patched: client-recorded demos set updateBaseline; process the delta normally.
+ 
+         if (this._demo.server === null) {
+             throw new Error('CSVCMsg_PacketEntities found, but server data is missing');
+@@ -160,7 +158,7 @@ class DemoMessageHandler {
+                     }
+ 
+                     if (!entity.active) {
+-                        throw new Error(`Unable to leave entity with index [ ${index} ] - inactive`);
++                        break; // patched: tolerate leave of inactive entity
+                     }
+ 
+                     if (events === null || (hasFilter && !this._entityClassFilter(entity.class.name))) {
+@@ -231,11 +229,12 @@ class DemoMessageHandler {
+                     const entity = this._demo.getEntity(index);
+ 
+                     if (entity === null) {
+-                        throw new Error(`Unable to find an entity with index [ ${index} ]`);
++                        break; // patched: tolerate delete of unknown entity
+                     }
+ 
+                     if (!entity.active) {
+-                        throw new Error(`Unable to delete entity with index [ ${index} ] - inactive`);
++                        this._demo.deleteEntity(index); // patched
++                        break;
+                     }
+ 
+                     if (events === null || (hasFilter && !this._entityClassFilter(entity.class.name))) {
+diff --git a/node_modules/@deademx/engine/src/handlers/StringTableHandler.js b/node_modules/@deademx/engine/src/handlers/StringTableHandler.js
+index e85f0fa..6c6e633 100644
+--- a/node_modules/@deademx/engine/src/handlers/StringTableHandler.js
++++ b/node_modules/@deademx/engine/src/handlers/StringTableHandler.js
+@@ -56,6 +56,8 @@ class StringTableHandler {
+             createData.userDataFixedSize,
+             createData.usingVarintBitcounts
+         );
++        // patched: remember per-name instructions so tables rebuilt from CDemoStringTables keep them
++        (globalThis.__stInstr ??= new Map()).set(stringTableType.name, { instructions, flags: createData.flags });
+ 
+         const payload = createData.dataCompressed
+             ? SnappyDecompressor.decompress(createData.stringData)
+@@ -97,7 +99,8 @@ class StringTableHandler {
+                 stringTable = new StringTable(existing.id, stringTableType, existing.flags, existing.instructions,
+                     this._registry.getStringTableDecoder(stringTableType));
+             } else {
+-                stringTable = new StringTable(this._container.size, stringTableType, tableData.tableFlags, null,
++                const remembered = globalThis.__stInstr?.get(stringTableType.name) ?? null;
++                stringTable = new StringTable(this._container.size, stringTableType, remembered?.flags ?? tableData.tableFlags, remembered?.instructions ?? null,
+                     this._registry.getStringTableDecoder(stringTableType));
+             }
+ 
+@@ -166,10 +169,15 @@ class StringTableHandler {
+ 
+         const entries = [ ];
+ 
+-        for (const entry of entryExtractor.retrieve()) {
+-            stringTable.registerEntry(entry);
++        try {
++            for (const entry of entryExtractor.retrieve()) {
++                stringTable.registerEntry(entry);
+ 
+-            entries.push(entry);
++                entries.push(entry);
++            }
++        } catch (e) {
++            this._logger.warn(`Skipping StringTable update [ ${stringTable.type.name} ]: ${e.message}`);
++            return;
+         }
+ 
+         this._container.markUpdated(stringTable, entries);

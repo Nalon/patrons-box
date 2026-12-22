@@ -1,0 +1,39 @@
+/* Transparent OBS Browser Source: 16:9 stage, percentage-positioned layers. */
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color-scheme: only light;
+}
+
+#stage {
+  /* Largest 16:9 box that fits, centered: a window of another shape gets empty space, not stretched layers. */
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  overflow: hidden;
+  background: transparent;
+}
+
+.layer {
+  position: absolute;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+
+.layer.on {
+  opacity: 1;
+}
+
+.layer iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  background: transparent;
+  transform-origin: top left;
+}

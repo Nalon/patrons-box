@@ -1,0 +1,18 @@
+{
+  "replay": {
+    "records": {
+      "match": [1, null],
+      "players": [1, null],
+      "kills": [1, null],
+      "soul_bags": [1, null]
+    }
+  },
+  "cdn": {
+    "records": {
+      "match": [1, null],
+      "players": [1, null],
+      "kills": [1, null],
+      "soul_bags": [1, null]
+    }
+  }
+}

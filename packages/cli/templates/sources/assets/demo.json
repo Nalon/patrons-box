@@ -1,0 +1,198 @@
+{
+  "match": {
+    "id": "demo",
+    "displayClock": 1325,
+    "state": "live",
+    "input": "replay",
+    "teamNames": {
+      "2": "Hidden King",
+      "3": "Archmother"
+    }
+  },
+  "players": [
+    {
+      "player": 1,
+      "name": "Rook",
+      "team": 3,
+      "hero": 19,
+      "m_iGoldNetWorth": 20586,
+      "m_iPlayerKills": 6,
+      "m_iDeaths": 3,
+      "m_iPlayerAssists": 5,
+      "m_iLevel": 25,
+      "m_bAlive": true
+    },
+    {
+      "player": 2,
+      "name": "Vesper",
+      "team": 3,
+      "hero": 17,
+      "m_iGoldNetWorth": 25516,
+      "m_iPlayerKills": 8,
+      "m_iDeaths": 2,
+      "m_iPlayerAssists": 10,
+      "m_iLevel": 28,
+      "m_bAlive": true
+    },
+    {
+      "player": 3,
+      "name": "Marlow",
+      "team": 2,
+      "hero": 15,
+      "m_iGoldNetWorth": 18781,
+      "m_iPlayerKills": 5,
+      "m_iDeaths": 5,
+      "m_iPlayerAssists": 8,
+      "m_iLevel": 24,
+      "m_bAlive": true
+    },
+    {
+      "player": 4,
+      "name": "Juniper",
+      "team": 3,
+      "hero": 87,
+      "m_iGoldNetWorth": 17846,
+      "m_iPlayerKills": 0,
+      "m_iDeaths": 7,
+      "m_iPlayerAssists": 15,
+      "m_iLevel": 23,
+      "m_bAlive": true
+    },
+    {
+      "player": 5,
+      "name": "Tamsin",
+      "team": 2,
+      "hero": 77,
+      "m_iGoldNetWorth": 20691,
+      "m_iPlayerKills": 4,
+      "m_iDeaths": 4,
+      "m_iPlayerAssists": 9,
+      "m_iLevel": 25,
+      "m_bAlive": false
+    },
+    {
+      "player": 6,
+      "name": "Oberon",
+      "team": 3,
+      "hero": 2,
+      "m_iGoldNetWorth": 23315,
+      "m_iPlayerKills": 5,
+      "m_iDeaths": 6,
+      "m_iPlayerAssists": 7,
+      "m_iLevel": 27,
+      "m_bAlive": false
+    },
+    {
+      "player": 7,
+      "name": "Saffi",
+      "team": 2,
+      "hero": 8,
+      "m_iGoldNetWorth": 25610,
+      "m_iPlayerKills": 3,
+      "m_iDeaths": 4,
+      "m_iPlayerAssists": 4,
+      "m_iLevel": 28,
+      "m_bAlive": true
+    },
+    {
+      "player": 8,
+      "name": "Corvin",
+      "team": 2,
+      "hero": 3,
+      "m_iGoldNetWorth": 18722,
+      "m_iPlayerKills": 3,
+      "m_iDeaths": 7,
+      "m_iPlayerAssists": 7,
+      "m_iLevel": 24,
+      "m_bAlive": true
+    },
+    {
+      "player": 9,
+      "name": "Liesel",
+      "team": 2,
+      "hero": 50,
+      "m_iGoldNetWorth": 31437,
+      "m_iPlayerKills": 7,
+      "m_iDeaths": 2,
+      "m_iPlayerAssists": 5,
+      "m_iLevel": 30,
+      "m_bAlive": true
+    },
+    {
+      "player": 10,
+      "name": "Bram",
+      "team": 2,
+      "hero": 20,
+      "m_iGoldNetWorth": 20906,
+      "m_iPlayerKills": 1,
+      "m_iDeaths": 7,
+      "m_iPlayerAssists": 8,
+      "m_iLevel": 25,
+      "m_bAlive": false
+    },
+    {
+      "player": 11,
+      "name": "Odette",
+      "team": 3,
+      "hero": 7,
+      "m_iGoldNetWorth": 22682,
+      "m_iPlayerKills": 2,
+      "m_iDeaths": 3,
+      "m_iPlayerAssists": 2,
+      "m_iLevel": 26,
+      "m_bAlive": true
+    },
+    {
+      "player": 12,
+      "name": "Fennick",
+      "team": 3,
+      "hero": 6,
+      "m_iGoldNetWorth": 26635,
+      "m_iPlayerKills": 8,
+      "m_iDeaths": 2,
+      "m_iPlayerAssists": 13,
+      "m_iLevel": 28,
+      "m_bAlive": true
+    }
+  ],
+  "events": {
+    "kills": [
+      {
+        "type": "kill",
+        "tick": 87238,
+        "clock": 1295.515625,
+        "killer": 2,
+        "victim": 10,
+        "assisters": [
+          1,
+          4,
+          12
+        ],
+        "souls": 896
+      },
+      {
+        "type": "kill",
+        "tick": 88072,
+        "clock": 1308.546875,
+        "killer": 2,
+        "victim": 5,
+        "assisters": [
+          1,
+          4
+        ],
+        "souls": 1096
+      },
+      {
+        "type": "kill",
+        "tick": 89105,
+        "clock": 1324.6875,
+        "killer": 7,
+        "victim": 6,
+        "assisters": [
+          9
+        ],
+        "souls": 1641
+      }
+    ]
+  }
+}

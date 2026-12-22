@@ -1,0 +1,218 @@
+# Patron’s Box operator guide
+
+Patron’s Box reads Valve's live Deadlock broadcast (the Watch-tab stream) and Valve replays, turns them into structured match events, and serves OBS graphics and match reports from installed modules. See the [broadcast-stream notes](broadcast-stream.md) and the [match data catalog](data-catalog.md).
+
+**Documentation:** PR authors update operator and module docs in their change’s scope; QA gates doc completeness before merge.
+
+## Setup
+
+Run these commands from the repository root with Node.js 24.
+
+```sh
+npm install
+npm start
+```
+
+The install applies the [deadem 4.0.2 patches](../patches/), which bring its protocol schema up to the current game (see [deadem protocol coverage](data-catalog.md#deadem-protocol-coverage)). The server defaults to port 8787 and stores matches and settings in `data/` at the repository root. Use `--data <dir>` to choose another location.
+
+Observer PC: add `-condebug` to Deadlock's launch options, then open the match from the **Watch tab** (not by joining the lobby). Then turn on **Following** in the app (off by default): it reads the broadcast URL and the client's playback clock from `console.log` automatically.
+
+In OBS, add `http://127.0.0.1:8787/broadcast` as a Browser Source at the size of your scene, for example 1920 × 1080. The producer UI uses a shared left rail with three pages: **Studio**, **Matches**, and **Modules**. Develop the React SPA with `npm run build` / `npm run dev:ui` (`packages/ui` → `packages/server/public/app/`). Click the top-left **logo icon** to toggle **Hidden King** (default) and **Archmother** themes (saved in the browser) — there is no separate Theme dropdown. Click the **Patron’s Box / Deadlock Studio** title next to it to go to the Studio home (`/`) without changing the theme. The **Following / Observer** indicator at the bottom of the left rail is a switch: click it from any page to turn live match following (reading the observer’s `console.log`) on or off. A fresh install starts with Following off, and `console.log` is only read while it is on (automatic clock sync needs it too); the server saves each change to `data/settings.json` (`followConsole`) and restores it on the next start, so it stays the way you left it across restarts. Amber and Sapphire team colors stay true amber and sapphire in both themes; elsewhere Hidden King uses only warm colors.
+
+At the top of **Studio**, the match banner is always there, with or without a match. It shows what is **on air**, the **Active match** (the loaded live or recorded match), and the match **Pinned to overlay** (or **Not pinned** when graphics follow the active match). Pick a recorded match and select **Pin**, or select **Unpin**. **Add match** opens the import dialog without leaving Studio.
+
+**Clear match** unloads the active match. While the match is still being read, it asks first, because clearing early means:
+
+- Reading stops. Everything read so far is saved, and the match stays in **Matches** as a partial recording.
+- Graphics lose their match data straight away, unless a stored match is pinned. Program layers stay where they are.
+- **Following** turns off until you turn it on again or restart the app, so the same match isn't reopened.
+- To carry on with a live broadcast, open it from **Matches** and select **Reconnect**. The CDN keeps about 6.5 minutes, so a longer break leaves a gap. For a replay, select **Read final stats** or **Follow along** to read it again.
+
+In **Studio**, **Preview** shows every Program layer plus the source you stage from the source list, each at its Preview position (and with demo data when **Sample data** is on). Select any Preview layer to drag or resize it. One layer is selected at a time, on Preview or on Program, and its position card is under the boards; click beside the layers to deselect it. A **Preview edits not on Program** tag counts pending changes. **Send to Program** makes Program match Preview: its layers, their positions and their order. To change which graphic is in front, use **▲** / **▼** in the **Layers** list, which has the front layer at the top; the new order shows in Preview and goes on air with **Send to Program**. **Remove** in that list takes a live layer off Program right away. You can also toggle **LIVE** on several sources. The selection outline matches the graphic itself: every broadcast source fills its declared `size` edge to edge, so resizing scales the visible graphic 1:1. Drag the selected layer to move it; use the **8 resize handles** (every handle keeps the graphic's shape, **Shift** stretches it freely; **Alt** bypasses 8px snap guides). Each layer is a percentage box in 1920×1080 canvas space; the iframe stays at the module’s native size and CSS-scales into that box (same math as `/broadcast`). Typing **W** or **H** adjusts the other to match, and **Fix shape** appears under the position of a layer that is stretched. The **Opacity** slider under the position fades the whole layer, text included, from 100% (solid) down to 10%; it shows on the canvas while you move it and applies when you let go. Arrow keys nudge the selected layer by 1 px (**Shift**: 10 px). Numeric **X / Y / W / H** inputs apply on Enter or when you leave the field, and Esc drops the edit; **Reset** returns to the source's native size and default position. Select a staged source again to unstage it, or **Discard Preview changes** to match Program again. **Lock On-Air** blocks accidental Program drag/resize while Preview stays editable. Use **Sample data** to check layout without a match. **Clear Program** clears every layer. **Clock sync** and **Team names** are cards under the source list. Open **Import queue** in the top bar for batch download progress without blocking navigation.
+
+`/broadcast` layers every active route in `settings.broadcastSources[]`, each transformed by `settings.sourcePositions[route]` (`x`, `y`, `width`, `height`, optional `scale` and `opacity`). The page keeps a 16:9 shape in any window: other shapes, such as a browser tab, leave empty space around it instead of stretching the layers. Each layer is positioned in 1920×1080 canvas coordinates. A source with no saved transform uses its declared native size from `module.json` (so a lower-third stays at that size instead of stretching to the full canvas). Studio `scale` grows the layer with the zoom. The iframe keeps the native size and is scaled to fit the layer and the OBS canvas resolution. Setting `broadcast` keeps `broadcastSources` as a single-element array (or empty when cleared); setting `broadcastSources` keeps `broadcast` synced to the first entry. Older single-source setups keep working unchanged.
+
+To look back at a match, open **Matches** and click it: every module’s **reports** for that match appear as tabs (see [Matches and reports](#matches-and-reports)).
+
+For dedicated OBS sources, select the source in **Studio** and copy its **Dedicated OBS URL**, or use the addresses below.
+
+| URL | Shows |
+|---|---|
+| `http://127.0.0.1:8787/m/soul-tracker/table` | per-player table: Picked Up, Dropped, Stolen, Recovered, Lost (every own drop, unless the own team picks it back up: to the enemy, expired or still on the ground), Net, with team total rows |
+| `http://127.0.0.1:8787/m/soul-tracker/teams` | team totals: the same card and columns as the table, with one row per team |
+| `http://127.0.0.1:8787/m/soul-tracker/biggest` | the biggest bag drop of the match so far: souls, who dropped it (hero icon, team colour), when, and what became of it (stolen by / recovered by; expired; or still on the ground). Beside the dropper and the picker, the bag's own net-worth swing, e.g. `(9.1k → 8.1k)`. A red "Mugged by" line shows the hero icons of everyone credited with the kill (final blow first, then assists; name on hover) and the kill's value as the in-game kill feed shows it. Flashes when a bigger drop replaces it |
+
+### Overlay URL options
+
+In **Studio**, select a Soul tracker source, then use its options panel to edit the saved options or start from a preset. Unsaved options show in Preview only. Select **Save options** to use them in the global broadcast. **Copy** under Dedicated OBS URL gives you a URL with the saved options. A dedicated OBS source keeps the options in the URL you pasted into OBS, so copy it again after making changes. From **Modules**, each source also has **Configure in Studio →**. Player pickers, here and under **Modules**, list the players of the match the graphics show (the live match, or the past match pinned to graphics) by name and team.
+
+You can also add query parameters directly to a specific page, for example `/m/soul-tracker/table?bags=2&team=3`. Leaving an option out uses the page default.
+
+| Option | Values | Default | Views | Effect |
+|---|---|---|---|---|
+| `team` | `2`, `3` | both teams | table, biggest | show one team only (2 = Amber / Hidden King side, 3 = Sapphire / Archmother side); in `biggest`, that team's biggest drop |
+| `totals` | `0` | shown | table | `0` hides the team total rows |
+| `bags` | `1`, `2` | off | table, teams | bag count after a sum, small and dimmed in parentheses: `726 (3)` = 726 souls from 3 bags. No count after a zero. `1` = Picked Up and Dropped; `2` = also Stolen, Recovered and Lost. Net never gets one. Any other value = off |
+| `ground` | `1` | hidden | table, teams | adds an **On Ground** column: the part of Lost still lying there (not picked up, not expired; could still be recovered). **Expired** only counts bags that timed out (about 3 minutes after the drop); a bag the game removes sooner, e.g. when the match ends, stays On ground (it never timed out). Each team's Dropped = Lost + Recovered, and Net = Stolen − Lost. Always shown on the control page and in the CSV |
+| `swing` | `0` | shown | table, teams | **Total Soul Swing**, bottom left: the gap between the two teams' Net totals and the team it favours, e.g. "Archmother +14,117" (Archmother net +6,894, Hidden King net −7,223); "Even" when equal. `0` hides it |
+| `legend` | `0` | shown | table, teams | a line under the stats, both teams together: **Unclaimed** (souls in bags still on the ground, can still be picked up) and **Expired** (souls in bags that timed out), each left out when it is 0, e.g. "Unclaimed: 826 · Expired: 314". With bag counts on, each also gets its bag count and the line ends with the key: "Unclaimed: 826 (2) · Expired: 314 (1) · (3) = 3 soul bags". `0` hides it |
+| `worth` | `0` | shown | biggest | the bag's net-worth swing beside the dropper and the picker, e.g. `(9.1k → 8.1k)`: their net worth just before the drop / the pickup, then minus / plus the bag. Exact numbers when rounding would make both look the same; left out when unknown. `0` hides it (older `worth=1` URLs still show it) |
+| `clock` | `0` | shown | table, teams, biggest | `0` hides the "Stats as of 7:01" stamp |
+| `since` | `0` | shown | table, teams, biggest | `0` hides the "Tracking since 12:34" note, which is shown only when tracking started after 1:00 (late join) |
+| `theme` | `light` | dark panels | all | colour theme; add new ones as `body.theme-<name>` in [overlay.css](../modules/soul-tracker/sources/overlay.css) |
+| `fit` | `0` | on | table, teams, biggest | by default the graphic fills the Browser Source, less a few pixels at the edges for its drop shadow, scaled to its width × height (long content shrinks so nothing is cut off). Use the declared size (table 780 × 726, teams 720 × 210, biggest 480 × 270) or a multiple of it for a sharp picture. `0` shows the natural size at the top left, so set the source large enough yourself |
+| `demo` | `1` | live data | all | a fixed sample match instead of live data, to try options without a game, e.g. `?bags=2&demo=1`. Not listed in Studio, which has **Sample data** for this |
+
+Use **Studio → Team names** to name the two teams for the active match (or defaults). All modules share these names. To name teams for a saved match, open it in **Matches** and choose **More → Edit team names, tags and notes**, or select **Edit details** in the list. Names are saved in the match metadata and reused across its CDN and replay recordings.
+
+**Modules → Soul tracker** holds the clock label (the text before the time in the stamp).
+
+**Adding an option.** Handle it in [overlay.js](../modules/soul-tracker/sources/overlay.js), declare it in the [module manifest](../modules/soul-tracker/module.json), and document it in the table above.
+
+The overlay table shows minimap icons beside player names. The app downloads each icon from the community Deadlock API (`api.deadlock-api.com`) the first time a hero appears and caches it in `data/_hero-icons/`. Icons are Valve's game art. The biggest-drop page uses the game's HUD soul icon. [Bundled soul icon](../packages/sdk/soul.svg)
+
+Select **Details** on a module under **Modules** to enable or disable it, change module-level settings, show or hide its reports, open its control page, or prepare past matches. Use **Configure in Studio →** on a source to stage it in Studio with its options open. The Studio **Sources** bank shows only the source pages declared by enabled modules. Analytics-only modules (`purpose: "analytics"`, empty `sources`) show a **Reports** label instead of a source count: they keep report toggles, settings, control panels and exports, and do not appear in the Sources bank or OBS program pickers. In **Soul tracker**, use **Control page** for player corrections and tally resets, or select **Export CSV** to download active match tallies.
+
+### Importing and sharing modules
+
+1. Unpack the module and copy its folder into `modules/` with its manifest at `modules/<id>/module.json`. Use folders you trust because Logic modules run as part of the app.
+2. The app discovers the module while running and turns it on. Open it under **Modules** (**Details**) to configure it, turn it off, or prepare past matches. To route a graphic to OBS, select it in **Studio** and choose **Send to Program**.
+3. Move the folder out of `modules/` or delete it to remove the module. Its settings and match data stay on disk. Removing or disabling a module takes its layers off Program. Adding, enabling or editing a module while a match is loaded replays the match so far through it, so its tallies are complete.
+
+**Disable** stops the module’s sources and requests while keeping its folder in place. The optional CLI package commands below support reviewed imports, packing and team communications approval.
+
+```sh
+npm run module -- pack <id>
+npm run module -- inspect <zip-folder-or-url>
+npm run module -- add <zip-folder-or-url>
+npm run module -- list
+npm run module -- disable <id>
+npm run module -- enable <id>
+npm run module -- remove <id>
+npm run module -- prepare <id> --back-fill
+```
+
+Use `--yes` for explicit CLI install confirmation in scripts. `--approve-comms` records organizer approval for the reviewed checksum. Add `--back-fill` to explicitly back up and prepare retained matches during a CLI install. Close the app before running CLI back-fill on its active data directory. The local `modules.lock.json` records version, checksum and enablement. It can help reproduce the installed setup. A checksum identifies the reviewed files.
+
+**Making a module.** Run `npm run module -- new <id>` to scaffold a Sources module in `modules/`. Add `--kind logic` for server-side tallies, or `--kind analytics` for analytics-only modules (`sources: []`, a report, no OBS sources). Then use `dev` and `test`. Every module needs a complete, non-empty `README.md`. See the [module guide](module-guide.md).
+
+**Re-extracting stored matches.** `npm run reextract` rebuilds the standard data and soul-tracker tallies from the retained recordings. Matches extracted before the `items` and `positions` standard items existed gain them this way. Use `npm run reextract -- <folder> ...` for specific matches and `--data <dir>` for another data directory. It keeps team names, times and producer corrections and backs up previous derived files to `data/_reextract-backup/`. Close the app using that data directory before running it.
+
+**Checking the numbers:** `npm run check-math -- data/<match>` (several folders allowed) replays a match's event log and checks that it all adds up: every player's Picked Up = Stolen + Recovered, one team's Stolen = the souls the other team lost to it, Lost = lost to enemy + expired + on ground, each team's Dropped = Lost + Recovered, Net = Stolen − Lost, and the saved tallies match the log. It also reports bags whose dropper could not be identified.
+
+## Run modes
+
+```
+npm start                                         start the app (with Following on: follow the observer's console.log)
+npm start -- --url <url | matchId_key>             connect directly (pasted URL)
+npm start -- --url <...> --no-backfill             start at the live edge instead of backfilling (backfill is on by default:
+                                                  a late start still gets the last ~6.5 min the CDN keeps)
+npm start -- --match 151783842                    a finished match: download Valve's replay and extract at final speed (default)
+npm start -- --match 151783842 --final            same as the default for --match (all at once, final stats)
+npm start -- --match 151783842 --speed 1          ...or play at real time (follow mode)
+npm start -- --demo test/fixtures/livetest_partial.dem --speed 4    replay a .dem (plain or compressed; --final works too)
+npm start -- --archive data/<matchId_key> --speed 4                 replay an archived broadcast
+```
+Other options: `--port 8787`, `--data ./data`, `--log <console.log>`, `--no-log`, `--cdn <base>`.
+
+## Adding and reopening matches
+
+**Matches → Add match** opens a dialog with three tabs: **Match IDs**, **Manual CDN Stream**, and **Local Replay File**. Use the arrow keys to move between tabs. Each tab keeps what you entered while you switch between them. Esc closes the dialog, except while a replay is uploading.
+
+Use **Match IDs** to download one or many replays. Paste comma-, space-, or newline-separated Match IDs (URLs that embed an ID work too). The dialog previews valid IDs, skips duplicates, and blocks the import until invalid entries are fixed or removed. Pick a mode (**Read final stats**, the default, **Follow along**, or **Download only**). A single ID starts with `POST /api/finished-match` (`{ match, mode }`). Two or more queue as one batch through `POST /api/matches/import-batch` (`{ matches, mode }`). The non-blocking **Import queue** drawer (top bar) hydrates from `GET /api/matches/import-queue` and live-updates on WebSocket `import-queue` / `fetch` events, with **Retry** for failed jobs and **Clear completed**. **Remove** takes one waiting match off the queue and **Remove waiting** takes them all off (`POST /api/import-remove`); a match that has started downloading finishes. The queue floats over the page with its own scrollbar, so you can keep working while it's open.
+
+- **Download and follow along** (`mode: "follow"`) plays the replay at real time, up to the end of the match (the file itself is read in under a minute). Play it in the game client and enter the HUD clock under **Studio → Clock sync** after starting, pausing or seeking to keep graphics aligned with the picture.
+- **Download and read to final stats** (`mode: "final"`, the default) processes the full recording for a recap.
+- **Download only** (`mode: "download"`) puts the replay in **Matches** without switching the current match.
+
+On a match, **More → Re-extract data** runs `POST /api/matches/<folder>/reextract` (rebuild from the retained recording, clear that folder’s caches, reload the report). In **Matches**, **More → Refresh report data** runs `POST /api/cache/refresh`. Reports can also pass `forceRefresh` / `?refresh=1`.
+
+The app looks up the replay with the Deadlock API and downloads the recording from Valve into `data/_replays/<id>.dem.compressed`. Download progress appears in **Matches**. If the lookup fails or the replay is unavailable, download it in the game client. Under **Add match → Local Replay File**, drop a `.dem` or `.dem.bz2` file on the dropzone or click it to browse (`.dem.zst` and `.dem.compressed` work too, up to 4 GB). The dialog shows the file name and size, with **Replace** and **Clear**. Choose **Read final stats** (default) or **Follow along**, then select **Upload replay**. The file streams to `POST /api/replay-upload?name=<file>&mode=<final|follow>` as `application/octet-stream`. A progress bar tracks the upload and switches to **Ingesting replay…** once every byte is sent. **Cancel upload** stops an upload in flight. When the replay is ready, **Open match** opens the new match. The dialog explains each rejection: the file isn't a Deadlock demo (`400`), another upload is already running (`409`), the file is over 4 GB (`413`), the page isn't the local producer page (`403`), or the connection dropped. The app keeps a copy with the match. The game client usually saves replays in `Steam\steamapps\common\Deadlock\game\citadel\replays\`. Older bzip2 recordings require the `bzip2` program, which comes with Git for Windows.
+
+Local replays are sent to `POST /api/replay-upload`, which streams the file straight to disk (it is never held in memory) and opens it as the next match:
+
+- **Formats:** `.dem`, `.dem.bz2`, `.dem.zst`, or `.dem.compressed` (any letter case). The file's first bytes must be a Deadlock demo, a Zstandard stream, or a bzip2 stream; anything else is rejected with `400`.
+- **Body:** either a raw `application/octet-stream` body with `?name=<file>` (or an `X-Filename` header) or `multipart/form-data` with the file in a `file` or `replay` field (the first file part is used otherwise). Chunked uploads without `Content-Length` are fine.
+- **Mode:** `?mode=` or a `mode` form field: `final` (default, read to final stats) or `follow` (real time).
+- **Limits:** 8 bytes to 4 GB, enforced while the bytes arrive (`413` past 4 GB). One upload at a time: a second one gets `409 Another local replay is uploading`.
+- **Names:** directories and unsafe characters are stripped from the file name before use (`../../x.dem` → `x.dem`). Temporary files under `data/_upload-*` are removed whether the upload succeeds or fails.
+- **Reply:** `{ ok: true, match: { id, folder, filename, mode, size } }`, and control pages receive the updated match library.
+
+```
+curl -X POST -H 'content-type: application/octet-stream' --data-binary @151783842.dem 'http://127.0.0.1:8787/api/replay-upload?name=151783842.dem'
+curl -X POST -F mode=follow -F file=@151783842.dem.bz2 http://127.0.0.1:8787/api/replay-upload
+```
+
+Use **Add match → Manual CDN Stream** with a full `http(s)://…/<matchId>_<key>` broadcast URL or the `matchId_key` shorthand. The field confirms the parsed match before you connect. **Backfill** (on by default) reads the last ~6.5 minutes the CDN keeps. Turn it off to start at the live edge. **Advanced options** hold an optional custom CDN base URL and an optional Match ID override. Blank fields are left out of the request. **Start Stream** sends `POST /api/connect` (`{ url, cdn?, matchId?, backfill }`). On success the dialog shows the session (match, kind, session ID, URL) with **Open Studio**. Rejected input (`400`), a non-local page (`403`), and network failures appear inline. Turn on **Following** in the left rail to connect automatically from the observer's Watch tab. Turning it off stops automatic match switching while the current match and its clock sync continue. The app remembers your choice across restarts.
+
+A manual CDN stream is started with `POST /api/connect` and a JSON body:
+
+- `url` or `input` (required): a full `http://` / `https://` broadcast URL ending in `/<matchId_key>`, or a bare `matchId_key`. Other schemes (`file:`, `javascript:` …) and malformed URLs are rejected with `400`.
+- `cdn` (optional): CDN base used to resolve a bare `matchId_key` instead of the server's `--cdn` (trailing slashes are removed; must be `http(s)`).
+- `matchId` (optional): the public match ID. It must equal the number before `_` in the `matchId_key`, and is saved in the match's `meta.json`.
+- `backfill` (optional boolean, default `true`): `false` starts at the live edge, like `--no-backfill`.
+
+The reply is `{ ok: true, session: { id, kind: "broadcast", url, matchId } }`, where `url` is the resolved broadcast URL and `matchId` is `null` when not sent. Errors reply `400 { error }`.
+
+### Matches and reports
+
+A **report** is a page a module makes about one match, such as the soul report, the parry report or the map replay. Click a match in **Matches** to open it at `/matches/<folder>` (`/control?match=<folder>` links still work). It shows the teams, match ID, state and length, with one tab for each report. **Open in new tab ↗** gives the report the whole window.
+
+- **Pin to graphics** makes your stream graphics show this match instead of the active one; **Unpin from graphics** goes back.
+- **More** holds the rest: edit team names, tags and notes; load the recording as the active match; play it in real time; reconnect to its broadcast; re-extract its data; and download module exports such as CSV files. Only what applies to the match is offered.
+- A replay that is downloaded but not read yet has no reports. The page offers to read it.
+- To hide a report, open the module under **Modules** and untick it under **Reports**.
+
+**Comparing matches.** If an enabled module has a report that can compare matches, each match in **Matches** gets a checkbox. Tick two or more and select **Compare**. None of the bundled modules has one yet, so the checkboxes don't appear until you add a module that does.
+
+In **Modules**, cards group into **Graphics** and **Reports only** (enabled above disabled within each group), with **All / Graphics / Reports** filters.
+
+Reports and control pages show a **Loading** spinner while they read a match, with a note when it takes more than a few seconds. A match takes longest the first time you open it in a module, and again after you restart the app, edit that module or select **Refresh report data**. Stored matches load in the background, so Studio and the on-air graphics keep working meanwhile. The spinner never appears on broadcast sources.
+
+**Matches** shows stored recordings as a grid of cards, newest first; click anywhere on a card to open the match. The search bar filters as you type by match ID, folder, team names, player names, hero ID (`hero #12`), tags, series, opponent and notes; every word must match, and **×** or **Esc** clears it. The **Tag**, **Series** and **Opponent** menus narrow the list further; each appears once a stored match has something to choose. **Edit details** sets a match’s team names, tags, series, opponent and notes, saved in its `meta.json`. **Pin / Unpin** pins the graphics to that match in one click (the pinned match is highlighted, and the Studio banner updates straight away). The live match and download-only matches can’t be pinned. **Modules** has a search bar too (name, description, ID, category, source and report titles) that works together with its filters.
+
+When you switch matches or stop the app with Ctrl+C, the current match is saved after it releases events held by clock sync. On a new match, check any team names carried over from the previous game. If the sides changed, select **Swap sides**, then **Save names**. Reopening a saved match restores its team names and producer corrections.
+
+## Data written (`data/<matchId_key>/`)
+
+- `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. All recordings are kept.
+- `extract/index.json` lists the extracted items, row counts, sizes, game build when available, tool version and extraction status.
+- `extract/standard/<item>.jsonl.zst` contains the standard data and `extract/requested/` contains data requested by modules. [Generated data reference](data-reference.md)
+- `modules/soul-tracker/` contains the soul tracker’s tallies and producer corrections. The match event journal lives at `events.jsonl` (not under a module folder).
+- `meta.json` contains times, status, last clock, team names, team totals, and optional operator annotations (`tags`, `series`, `opponent`, `notes`).
+
+`data/_hero-icons/` holds the cached hero minimap icons and hero list. The match library includes replay files from `data/_replays/` as soon as they finish downloading.
+
+## Architecture
+
+```
+packages/core/src/input/observer-log.js             console.log follower and clock anchors
+packages/core/src/input/cdn.js                      CDN reader, fragment archive and backfill
+packages/core/src/engine/engine.js                  deadem parser, detector context and events
+packages/core/src/engine/scheduler.js               releases events in sync with the observer's clock
+packages/core/src/extract/                          roster, soul-bag and kill detectors
+packages/core/src/config.js                         game class/field names and tuning constants
+packages/core/src/storage/event-log.js              events.jsonl writer
+packages/server/src/session.js                     connects the parser, scheduler and soul tracker
+modules/soul-tracker/server/bag-stats.js             soul-bag tallies and biggest-drop calculations
+packages/server/src/http.js                         HTTP and WebSocket updates for the browser pages
+packages/server/public/live.js                     WebSocket client shared by overlays and control
+```
+
+**Adding a feature** (e.g. an objective tracker): write a detector with `onMessage(mp, ctx)` and/or `onPacket(ctx)` that calls `ctx.emit('my_event', {...})`, register it in [create-detectors.js](../packages/core/src/extract/create-detectors.js), then add a consumer and an overlay view that read the released events. Events reach `events.jsonl` automatically.
+
+**Every feature must work for both inputs:** live CDN broadcasts and finished-match replays (`.dem`). Test each one on a replay (`--match <id> --final`) and on a recorded CDN match (`--archive data/<matchId_key> --final`, the same code path as a live stream). If a feature can't work for one of them, flag it in its documentation and tell the producer, instead of letting it fail quietly.
+
+## Clock sync
+
+Clock sync is part of the platform, not of a module: one release point per match, which every installed module's graphics follow.
+
+**The match clock is the game's own HUD clock.** It stops while the game is paused: the app rebuilds it from the clock anchors the game replicates (`m_nMatchClockUpdateTick`, `m_flMatchClockAtLastUpdate`, `m_bGamePaused`), so event times, "as of" and "Tracking since", history ranges and the time you type under **Sync** all match the HUD, before and after a pause. (Matches stored before this change keep elapsed-time clocks, which run on through pauses, until `npm run reextract`.)
+
+**Live edge** (no sync yet): the graphics follow the newest data. A broadcast arrives in 3-second pieces, so the app plays it evenly about 4 to 5 seconds behind the newest piece (up to 9 seconds for the first minute after joining, while it catches up); every clock and graphic moves together. Use **Auto** or **Manual** to line them up with the picture.
+
+**Auto** (while Following is on): the observer's client logs the tick it's playing (`Stream State … -> Delta Frames`); the app predicts the client's position from it (64 ticks/s) and releases events when the picture reaches them. Fallback **manual**: type the HUD clock under **Studio → Clock sync** and press **Sync**, or nudge ±0.5/1 s. The **Clock sync** readout is the clock the overlay is displaying; compare it with the HUD. A **Paused** tag under it means the game is paused at that moment (the match clock is held, as on the HUD). Syncing **forward** releases the held events at once. Syncing **backward** rebuilds the tallies from the event history up to the new time and re-queues later events, so the numbers always match the "as of" clock. Manual corrections and resets are stored as events (`tally_correction`, `tally_reset` in `events.jsonl`) and survive a rebuild.
+
+## Status
+
+Verified end to end on a live broadcast and on replays: observer-log following, waiting for a broadcast to start, clock anchor and stop handling, overlay and control pages, and the update stream.

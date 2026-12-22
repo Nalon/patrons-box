@@ -1,0 +1,84 @@
+:root { color-scheme: dark; --text: #f3f5f8; --muted: #abb5c1; --panel: #191d23; --tile: rgb(255 255 255 / 6%); --edge: rgb(255 255 255 / 10%); --amp: #ff6b4a; --base: #6f7c8c; --death: #e8d36a; --reb: #b58cff; }
+body.theme-light { color-scheme: light; --text: #14181d; --muted: #59636e; --panel: #f0f2f5; --tile: rgb(0 0 0 / 5%); --edge: rgb(0 0 0 / 14%); --amp: #d8401f; --base: #9aa4b0; --death: #8a6d00; --reb: #7442d6; }
+html, body { margin: 0; background: transparent; }
+body { font: 600 16px/1.3 system-ui, "Segoe UI", sans-serif; color: var(--text); }
+main { width: 480px; min-height: 540px; padding: 12px 18px 14px; box-sizing: border-box; position: relative; isolation: isolate; }
+/* The card, inset from the source's edges to leave room for its shadow (the same as the soul tracker's cards). */
+main::before { content: ""; position: absolute; inset: 4px 6px 8px; z-index: -1; background: var(--panel); border-radius: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+body.view-team main { width: 560px; min-height: 668px; }
+
+header { display: flex; align-items: center; gap: 12px; height: 52px; margin-bottom: 10px; }
+#badge { flex: none; width: 48px; height: 48px; border-radius: 50%; box-sizing: border-box; border: 3px solid var(--team, #888); background: #222 center / cover no-repeat; }
+#badge.bar { width: 8px; height: 44px; border: 0; border-radius: 4px; }
+#badge[hidden] { display: block; visibility: hidden; }
+.title { flex: 1; min-width: 0; }
+h1 { margin: 0; font-size: 24px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#subtitle { margin: 1px 0 0; color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#clock { color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#clock b { margin-left: 4px; font-size: 20px; font-weight: 600; }
+#live { padding: 3px 9px; border-radius: 5px; background: var(--amp); color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; animation: pulse 0.8s ease-in-out infinite alternate; }
+#live[hidden] { display: none; }
+@keyframes pulse { from { opacity: 1; } to { opacity: 0.55; } }
+#status { margin: 8px 0 0; text-align: center; color: var(--muted); font-size: 15px; }
+#status[hidden] { display: none; }
+
+.hero { width: 30px; height: 30px; border-radius: 50%; flex: none; object-fit: cover; box-shadow: 0 0 0 2px var(--team, transparent); }
+.hero.small { width: 22px; height: 22px; box-shadow: none; }
+.hero.blank { display: inline-block; background: rgb(127 127 127 / 30%); }
+small { font-size: 0.75em; color: var(--muted); font-weight: 500; }
+.amp, .amp b { color: var(--amp); }
+.death b, .deaths, .count.death { color: var(--death); }
+.reb, .reb b, .team-head .total.reb b { color: var(--reb); }
+h2 { margin: 14px 0 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.empty { margin: 0; color: var(--muted); font-weight: 500; }
+
+/* Player view */
+.stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.stats .stat { grid-column: span 2; }
+.stats .stat.amp, .stats .stat.reb { grid-column: span 3; }
+.stat { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--tile); }
+.stat b { font-size: 30px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1.2; }
+.split { display: flex; height: 10px; margin-top: 10px; border-radius: 5px; overflow: hidden; background: var(--tile); }
+.split i { display: block; height: 100%; }
+.split .base, .split-legend .base { background: var(--base); }
+.split .extra, .split-legend .extra { background: var(--amp); }
+.split .reb, .split-legend .reb { background: var(--reb); }
+.split-legend { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.split-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; }
+ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+ol li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; background: var(--tile); font-variant-numeric: tabular-nums; }
+ol .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ol .when { width: 44px; color: var(--muted); }
+ol .deaths { width: 14px; text-align: right; }
+ol .dmg { width: 70px; text-align: right; }
+ol .dmg.amp, ol .dmg.reb { width: 46px; }
+.earlier { margin: 4px 0 -4px; text-align: center; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1.2; }
+li.now { box-shadow: inset 0 0 0 2px var(--amp); }
+
+/* Team view */
+section { margin-bottom: 12px; }
+section:last-child { margin-bottom: 0; }
+.team-head { display: flex; align-items: baseline; gap: 9px; padding: 4px 8px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.team-head .name { flex: 1; font-size: 18px; color: var(--team); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-head .total { color: var(--muted); font-weight: 500; }
+.team-head .total b { color: var(--text); font-weight: 700; }
+.team-head .total.amp b { color: var(--amp); }
+.team-head .total.death b { color: var(--death); }
+.cols, .row { display: grid; grid-template-columns: 30px 1fr 50px 46px 84px 54px var(--bonus-col, 46px) var(--rebuttal-col, 60px); align-items: center; gap: 8px; }
+/* Hidden optional columns: the player names get their room. */
+.no-bonus :is(.cols, .row) { --bonus-col: ; }
+.no-rebuttal :is(.cols, .row) { --rebuttal-col: ; }
+.cols { margin: 4px 0 2px; padding: 0 8px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.cols span:nth-child(n+3) { text-align: right; }
+.cols span:nth-child(5) { text-align: left; }
+/* fixed height, so every player row is equally tall and equally spaced whatever is in it */
+.row { box-sizing: border-box; height: 36px; white-space: nowrap; padding: 3px 8px; margin-top: 3px; border-radius: 6px; background: var(--tile); font-variant-numeric: tabular-nums; }
+.row .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .count { text-align: right; font-size: 18px; }
+.row .dmg { text-align: right; }
+.row.none { color: var(--muted); }
+.row.none .count, .row.none .dmg { opacity: 0.6; }
+.row.now { box-shadow: inset 0 0 0 2px var(--amp); }
+.row .by { display: flex; align-items: center; gap: 4px; }
+.who { display: inline-flex; align-items: center; gap: 1px; }

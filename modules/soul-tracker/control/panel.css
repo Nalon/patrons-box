@@ -1,0 +1,8 @@
+:root { color-scheme: dark; }
+body { margin: 0; padding: 12px; color: #f1e6da; background: #17110f; font: 14px/1.4 system-ui, sans-serif; }
+form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 8px; }
+label { display: grid; gap: 3px; }
+select, input, button { font: inherit; padding: 4px 8px; }
+input { width: 80px; }
+a { margin-left: 8px; }
+#status { margin: 5px 0; }

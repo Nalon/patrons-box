@@ -1,0 +1,20 @@
+{
+  "$schema": "/schema/module.schema.json",
+  "id": "input-lab",
+  "name": "Input Lab",
+  "author": "Nalon",
+  "github": "https://github.com/Nalon/patrons-box",
+  "version": "1.0.0",
+  "api": "^1.0.0",
+  "kind": "sources",
+  "data": {
+    "use": ["match", "inputs", "aim"],
+    "inputs": ["cdn", "replay"],
+    "request": [
+      { "as": "inputs", "group": "player_inputs" },
+      { "as": "aim", "entity": "CCitadelPlayerPawn", "fields": ["m_angEyeAngles"], "rate": "8/s" }
+    ]
+  },
+  "sources": [{ "id": "monitor", "title": "Input monitor", "page": "sources/monitor.html", "size": [420, 140], "options": [{ "key": "clock", "label": "\"Stats as of\" clock", "values": [["", "Shown"], ["0", "Hidden"]] }] }],
+  "demo": "demo.json"
+}

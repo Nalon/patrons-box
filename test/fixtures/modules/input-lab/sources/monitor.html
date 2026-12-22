@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Input monitor</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; margin: 12px; color: #faf4e6; background: #221c28; }
+    h1 { font-size: 20px; margin: 0 0 12px; }
+    small { font-size: 13px; font-weight: normal; }
+    p { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <h1>Input monitor <small id="clock" hidden></small></h1>
+  <p id="match">Waiting for a match</p>
+  <p id="inputs">Waiting for player input</p>
+  <p id="aim">Waiting for hero aim</p>
+  <script type="module" src="./files/sources/monitor.js"></script>
+</body>
+</html>

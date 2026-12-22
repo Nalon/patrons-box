@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Map replay</title>
+    <link rel="stylesheet" href="./files/control/inspection.css">
+</head>
+<body>
+    <main>
+        <header class="panel head">
+            <i class="bar"></i>
+            <div class="about"><h1>Map Replay</h1><p id="teams">Scrub through the whole match</p></div>
+            <span class="asof">Map as of <b id="headClock">--:--</b></span>
+        </header>
+        <div class="layout">
+            <section class="panel map">
+                <div class="canvas-wrap">
+                    <canvas id="map" aria-label="Minimap of the match"></canvas>
+                    <p id="status" role="status"></p>
+                </div>
+                <div class="time">
+                    <button type="button" id="live">Latest</button>
+                    <input type="range" id="time" min="0" max="0" step="1" value="0" aria-label="Match time">
+                    <output id="clock">--:--</output>
+                </div>
+            </section>
+            <aside class="panel">
+                <h2>Seen from</h2>
+                <select id="perspective" aria-label="Seen from">
+                    <option value="">Spectator (amber and blue)</option>
+                    <option value="2">Hidden King side</option>
+                    <option value="3">Archmother side</option>
+                </select>
+                <fieldset id="layers"><legend><h2>Show</h2></legend></fieldset>
+                <p class="hint">These choices only change this page. The broadcast source follows <b>Modules</b>.</p>
+            </aside>
+        </div>
+    </main>
+    <script type="module" src="./files/control/inspection.js"></script>
+</body>
+</html>

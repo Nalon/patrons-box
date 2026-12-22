@@ -1,0 +1,92 @@
+# Patron’s Box module creation
+
+When asked to create a graphic, overlay, tally, or match report, implement it in a module. Keep the control panel generic. Let the module manifest declare its browser sources, settings, control page, reports, and exports as applicable.
+
+Reports matter: a **report** is a page that shows what a module worked out for a recorded match. Producers open a match from **Matches** (`/matches/<folder>`) and get one tab per report. Give a module that computes or collects results at least one. Reports are declared in the manifest as `inspection`: one `{ title, page }` or a list of `{ id, title, page }`; see "Match reports" in the [module guide](docs/module-guide.md). Add `"compare": true` to a report that can show several matches at once; Matches then lets producers tick matches and compare them in it.
+
+**Documentation:** PR authors keep documentation in their change’s scope up to date (module READMEs, guides, and related operator docs). QA gates doc completeness before merge.
+
+1. Read the [module guide](docs/module-guide.md), then check the [data reference](docs/data-reference.md) and [SDK types](packages/sdk/module.d.ts) for the match data and APIs you need.
+2. Choose a lowercase, hyphenated ID and run `npm run module -- new <id>` from this directory. Use the default Sources template for browser-only graphics. Add `--kind logic` when the module needs server-side state, producer commands, or exports. Add `--kind analytics` for analytics-only modules (`sources: []`, a report, no OBS sources). Read the scaffold's generated prompt. Every module needs `author` (the author's GitHub username) and `github` (the GitHub URL where it is hosted) in `module.json`; pass `--author` / `--github` if the defaults (`git config github.user`, the checkout's GitHub origin) don't apply.
+3. Build the feature inside `modules/<id>/`. Declare its data needs and public pages in `module.json`, and update the scaffold's description, demo data, and test expectations to reflect the feature. Keep a complete, non-empty `README.md` up to date for humans and AI agents: purpose/surface (broadcast / analytics / both), routes/options/exports, data requirements (`data.use` / `data.request` / `data.inputs`), and develop/test commands. `module test` rejects a missing or empty README. Use the shared match clock and team names from the SDK.
+4. Preview with `npm run module -- dev <id>`. Run `npm run module -- test <id>` and review the output and screenshots. Update expectations with `--update` when deliberately changing the module’s declared data, then rerun the test. Use `npm run module -- pack <id>` when a distributable ZIP is requested.
+
+## Repo Map & Commands
+
+Requires **Node.js 24** (see `.nvmrc` and `package.json` `engines`). From the repository root, `npm install` installs workspaces and runs `postinstall` → `patch-package` (patches in `patches/`).
+
+| Path | Role |
+|---|---|
+| `packages/core/` | Parsing, extraction, storage (no HTTP/UI) |
+| `packages/server/` | App process: HTTP/WebSocket, module loader, control, broadcast, and report pages |
+| `packages/ui/` | Producer SPA (`@patrons-box/ui`): React 19 + Vite 6 + TypeScript; builds to `packages/server/public/app/` |
+| `packages/sdk/` | Browser module SDK served at `/sdk` (`module.js`, `ui.js`, type defs) |
+| `packages/cli/` | CLI scripts: module authoring (`module.mjs`), re-extraction and data reference generation |
+| `modules/` | Bundled modules: `dynamic-map`, `parry-tracker`, `soul-tracker` |
+| `docs/` | Guides and generated data reference |
+| `test/` | Root smoke and integration tests (`test/**/*.test.js`); `test/fixtures/match-library/` holds two small committed match extracts |
+| `patches/` | `patch-package` patches for `deadem` / `@deademx/engine` |
+
+| Command | Purpose |
+|---|---|
+| `npm run lint` | `eslint .` |
+| `npm run build` | Build `@patrons-box/ui` into `packages/server/public/app/` |
+| `npm run dev:ui` | Vite dev server for the producer SPA (proxies `/api`, `/ws`, `/m`, `/sdk`, `/broadcast`, `/static`, `/hero`, `/events` to `:8787`) |
+| `npm test` | `node --test "test/**/*.test.js"` |
+| `npm run test:full` | Integration tests that need reference replay/CDN data under `data/` |
+| `npm run data:reference` | Regenerate `docs/data-reference.md`, `docs/data-reference.json.zst`, and `packages/sdk/data.d.ts` |
+| `npm run module -- …` | Module scaffold / dev / test / pack (`packages/cli/module.mjs`) |
+| `npm run reextract` | Rebuild standard extracts via core `reextractMatch` (atomic `extract/` swap; keeps meta annotations) |
+| `npm start` | Run the server (`packages/server/src/main.js`) |
+
+Producer UI: React SPA (`packages/ui` → `packages/server/public/app/`). Develop with `npm run build` / `npm run dev:ui` against `npm start`. Routes (default port 8787): Studio (`/`, `/control`, `/studio`), Matches (`/matches`), a match and its reports (`/matches/:folder`, deep-link compatible with `/control?match=`), Compare (`/matches/compare?matches=`), Modules (`/modules`, `/modules/:id`), plus `/app/*` assets (hashed `/app/assets/*` immutable-cached). Theme toggles only via the top-left brand logo (Hidden King default ↔ Archmother). Studio uses dual Preview/Program canvases with one Send to Program button, a layer-order list, multi-source LIVE layers, and native-size iframe scaling matching `/broadcast` / `broadcast-layout.js` (`sourceSizes` on `snapshot()` / WS `hello`; omitted width/height default to native size; Studio `scale` expands the layer wrapper). Finished-match imports default to `final` speed and share a FIFO import queue (`POST /api/matches/import-batch`, `GET /api/matches/import-queue`). `/analytics` redirects to Matches. Multi-match reads use an mtime-keyed LRU + on-disk `.summary-cache.json` (`POST /api/cache/refresh`, SDK `forceRefresh` / `?refresh=1`).
+
+Authoring references (verified paths):
+
+- Manifest schema: `packages/server/src/modules/module.schema.json` (also served as `/schema/module.schema.json`)
+- Data reference: `docs/data-reference.md` and `docs/data-reference.json.zst`
+- SDK types: `packages/sdk/module.d.ts` (data shapes in `packages/sdk/data.d.ts`)
+- Module guide: `docs/module-guide.md`
+
+## Module Authoring
+
+Two complementary surfaces share one module folder and one `module.json`. Prefer the Sources template unless you need saved state, producer commands, or file exports (`--kind logic`). Use `--kind analytics` for match-review modules with no OBS sources.
+
+### OBS browser-source modules
+
+Use when the deliverable is an on-air graphic. Declare pages under `sources/` in the manifest (`sources[].page`, `size`, `options`, `presets`). Pages are served at `/m/<id>/<source id>` and load the SDK from `/sdk/module.js` — plain ES modules, no npm or build step, no inline `<script>`.
+
+- Kind **`sources`** (default): compute everything in the browser from declared `data.use` / `data.request`. `data.use: ["*"]` means every standard stream for selective extraction / missing-stream detection. Example: the scaffold template in `packages/cli/templates/sources/`.
+- Kind **`logic`**: add `server/index.js` and `"permissions": ["logic"]` when results must be computed once, saved with the match, or corrected via `m.command()` from a control page. Example: `modules/soul-tracker/` (multiple OBS sources plus control panel).
+
+**Required for every browser source:** show the shared "Stats as of" clock with `ui.statsAsOf(m, element)` and declare the `clock` option that hides it (both are in the templates). `module test` rejects a source without the clock.
+
+Always handle `$reset`, load history on start, escape user-facing strings with `ui.escape`, and keep layout inside the declared `size` (`ui.fit`). List both `cdn` and `replay` in `data.inputs`.
+
+### Reports and analytics-only modules
+
+Use when the deliverable is a producer review surface rather than (or in addition to) an OBS source. Declare **`inspection`** pages under `control/` — one `{ title, page }` or a list of `{ id, title, page }`. The app calls them **reports**: producers open a match in **Matches** and pick a tab (they are never broadcast sources). Titles are the tab labels, so keep them short ("Soul report"). For a module with no OBS sources, use `npm run module -- new <id> --kind analytics` (`sources: []`, `purpose: "analytics"`).
+
+- Same SDK `connect()` as overlays, but `m.options` is empty, `?demo=1` does not apply, and `m.command()` is forbidden. For a saved recording, `history` covers the whole match and `m.state` is that match’s Logic state. A report with `"compare": true` is also opened with `?matches=<folder>,<folder>` and no `?match=`; it reads those matches with the multi-match APIs (`m.listMatches`, `m.matchSummary`, `m.historyFor`, `m.stateFor`). Those APIs accept `forceRefresh` (wired to `?refresh=1`) so pages can bypass the analytics stream/summary caches after a re-extract.
+- Prefer **`logic`** when you accumulate tallies or exports: persist with `mod.setState` (pass a function, `mod.setState(() => state)`, when the state is costly to build), declare `exports` for CSV/JSON/TXT downloads. Examples: `modules/parry-tracker/`, `modules/soul-tracker/control/inspection.*`.
+- A Sources-only module may still ship a report built from `history` when nothing needs server state.
+
+Done means `npm run module -- test <id>` prints `PASSED`, the screenshots (including `*-inspect*.png` when you declare inspection) look right, and `README.md` is complete and non-empty (purpose/surface, routes/options/exports, data requirements, develop/test commands).
+
+## Game context
+
+When a module depends on how Deadlock plays (heroes, items, objectives, the map, timings or terms), read [game context](docs/game-context.md). It points to the [Deadlock Wiki](https://deadlock.wiki/), the user's local game install (ask the user for its path and treat it as read-only), the [gameplay philosophies](docs/gameplay-philosophies.md) collected from high-level players, and the [competitive glossary](docs/competitive-glossary.md).
+
+## Working rules for agents
+
+Follow the [project rules](CONTRIBUTING.md#project-rules), and also:
+
+- Leave the user's running app (port 8787 by default) alone. Test on ports 8792–8794 with a scratch `--data` folder, and stop only processes you started.
+- Ask before deleting, moving, overwriting or back-filling anything in the user's `data/`, and verify a backup first. Recorded live broadcasts cannot be fetched again.
+- Treat user information as private. Send no personal details to outside services.
+- If a feature works on only one input (live broadcast or replay), tell the user.
+- When a change needs a restart, tell the user: stop the app with Ctrl+C, then run `npm install`, `npm run build` and `npm start` from the repository root.
+
+## Notes
+
+The app discovers module folders in `modules/` while running. Module creation, installation, and removal belong to the CLI or filesystem. The control panel configures modules and routes their declared sources. On Windows, use `npm.cmd` if PowerShell blocks the npm script shim.

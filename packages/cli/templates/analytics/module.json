@@ -1,0 +1,28 @@
+{
+  "$schema": "/schema/module.schema.json",
+  "id": "__MODULE_ID__",
+  "name": "__MODULE_NAME__",
+  "version": "0.1.0",
+  "author": "__MODULE_AUTHOR__",
+  "github": "__MODULE_GITHUB__",
+  "description": "Tallies each hero's kills, item purchases and souls spent on the server for match review. No OBS browser sources.",
+  "license": "MIT",
+  "api": "^1.0.0",
+  "kind": "logic",
+  "purpose": "analytics",
+  "data": {
+    "use": ["match", "players", "kills", "items", "__MODULE_ID__.big_purchase"],
+    "request": [],
+    "inputs": ["cdn", "replay"]
+  },
+  "sources": [],
+  "settings": [
+    { "key": "bigPurchase", "label": "Flag big purchases from (souls)", "type": "number", "default": 3000 }
+  ],
+  "exports": [{ "id": "tally", "title": "Tally (CSV)", "extension": "csv" }],
+  "inspection": { "title": "__MODULE_NAME__", "page": "control/inspection.html" },
+  "control": "control/panel.html",
+  "server": "server/index.js",
+  "permissions": ["logic"],
+  "demo": "assets/demo.json"
+}

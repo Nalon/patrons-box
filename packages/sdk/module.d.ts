@@ -1,0 +1,264 @@
+// Types for the Patron's Box module SDK, served at /sdk/module.d.ts.
+// Browser pages:   import { connect, ui } from '/sdk/module.js';
+// Logic scripts:   export default function setup(mod) { ... }   with   /** @param {import('/sdk/module.js').LogicApi} mod */
+// Data record types (KillsRecord, ItemsRecord, PositionsRecord, ...) are generated from the data reference in ./data.d.ts.
+import type { PlayerSnapshot, StandardItems } from './data.js';
+
+export type * from './data.js';
+
+/** A record of any data item: a standard item, a module event ("<module>.<event>") or one of the module's requests. */
+export interface AnyRecord {
+    /** Record kind within the item. */
+    type: string;
+    /** Server tick, 64 per second. */
+    tick: number;
+    /** Match clock in seconds; null before the game start is known. */
+    clock: number | null;
+    [field: string]: unknown;
+}
+
+/** A record of a data request (`data.request` in module.json), named by its `as`. */
+export interface RequestRecord extends AnyRecord {
+    type: 'entity_change' | 'entity_sample' | 'entity_removed' | 'message' | 'game_event' | 'player_input';
+    /** Entity class or message name. */
+    name?: string;
+    /** Entity index (entity requests). */
+    entity?: number;
+    /** The selected fields (entity requests: `position` is `[x, y, z]` in world units) or the message's fields. */
+    data?: Record<string, unknown>;
+    /** Player number (player_inputs group). */
+    player?: number;
+}
+
+/** The match a page is showing. */
+export interface MatchInfo {
+    /** Match ID. */
+    id: string | number;
+    /** The match clock the producer's picture shows, in seconds (live), or the last clock (past matches). */
+    displayClock: number | null;
+    /** The tick shown (live matches). */
+    tick?: number | null;
+    /** How fast the match plays: 1 is real time (live matches). */
+    speed?: number;
+    /** Session state, e.g. 'replaying', 'streaming', 'finished'. */
+    state?: string;
+    /** Which input the data came from. */
+    input?: 'cdn' | 'replay';
+    /** Operator team names by team number (2 = Hidden King side, 3 = Archmother side). */
+    teamNames: Record<string, string>;
+    /** True when the producer pinned a past match. */
+    pinned?: boolean;
+}
+
+/** A source page's option values from its URL, defaulted from the manifest. Numbers, booleans and player slots (`type: "player"`, 1-12) are parsed when the option declares `type`. */
+export type Options = Record<string, string | number | boolean>;
+
+/** Producer settings (manifest `settings`), as currently saved. */
+export type Settings = Record<string, string | number | boolean | null>;
+
+type Unsubscribe = () => boolean;
+type ItemName<T> = Extract<keyof T, string>;
+
+export interface ModuleClient {
+    /** This module's ID, e.g. for its own events: `${m.id}.big_purchase`. */
+    readonly id: string;
+    /** This page's source ID (`control` for the control panel). */
+    readonly source: string;
+    /** The match being shown; null until a match is known, or when `match` is not in `data.use`. */
+    readonly match: MatchInfo | null;
+    readonly settings: Settings;
+    /** The module's server state (Logic modules); null for Sources modules. */
+    readonly state: any;
+    /** A message when the module cannot show this match (e.g. it does not support the input). */
+    readonly error: string | null;
+    /** A transient notice, e.g. "Preparing past matches". */
+    readonly notice: string | null;
+    /** True with ?demo=1: data comes from the module's demo file (manifest `demo`), nothing updates live. */
+    readonly demo: boolean;
+    readonly options: Options;
+    /** Roster and latest statistics. Requires `players` in `data.use`. */
+    readonly players: {
+        get(player: number | string): PlayerSnapshot | undefined;
+        all(): PlayerSnapshot[];
+        team(team: 2 | 3 | number | string): PlayerSnapshot[];
+    };
+
+    /** New records of a standard item, in match order, live and while a past match plays. Returns a function that unsubscribes. */
+    on<K extends ItemName<StandardItems>>(item: K, fn: (record: StandardItems[K]) => void): Unsubscribe;
+    /** The timeline changed (match switched, past match pinned, rewind): redraw from `history()`. */
+    on(item: '$reset', fn: (client: ModuleClient) => void): Unsubscribe;
+    on(item: '$state' | '$settings' | '$match' | '$error' | '$notice', fn: (value: any) => void): Unsubscribe;
+    /** The tool stopped or started answering. */
+    on(item: '$online' | '$offline', fn: () => void): Unsubscribe;
+    /**
+     * The next moments of the active match (up to 0.75 s after `m.match.displayClock`), sent with every update, to
+     * draw smooth movement between samples. Never show them early: the same records arrive again as normal events
+     * when their moment comes. `tick` is how far they reach; at the newest data that is the moment shown itself.
+     */
+    on(item: '$ahead', fn: (ahead: { tick: number; records: Array<{ item: string; record: any }> }) => void): Unsubscribe;
+    /** Module events ("<module>.<event>") and requested data (the request's `as`). */
+    on(item: string, fn: (record: AnyRecord & RequestRecord) => void): Unsubscribe;
+
+    /**
+     * Earlier records of a declared item, oldest first, up to the shown moment. `from`/`to` are match-clock seconds.
+     * `limit` keeps the latest N (default 250, at most 2000).
+     */
+    history<K extends ItemName<StandardItems>>(item: K, range?: { from?: number; to?: number; limit?: number }): Promise<StandardItems[K][]>;
+    history(item: string, range?: { from?: number; to?: number; limit?: number }): Promise<Array<AnyRecord & RequestRecord>>;
+
+    /**
+     * Read-only multi-match APIs for **reports only** (a module's `inspection` pages, not OBS broadcast sources).
+     * They read stored matches and never touch the live broadcast session. Scope is this module's
+     * declared `data.use` / `data.request` items. Annotation / player filters use
+     * `@patrons-box/core` `filterStoredMatches` (`tags` / `series` / `opponent`, and `player`
+     * by account id or name). `team` filters roster / team names locally.
+     * Matches that lack a filtered field are omitted.
+     */
+    listMatches(filter?: LibraryMatchFilter & { forceRefresh?: boolean }, options?: { forceRefresh?: boolean }): Promise<LibraryMatch[]>;
+
+    /** Core `meta` + roster for one stored match folder / id. Pass `{ forceRefresh: true }` to bypass caches. */
+    matchSummary(id: string, options?: { forceRefresh?: boolean }): Promise<MatchSummary>;
+
+    /**
+     * Cursor-paged records of a declared item for another stored match, oldest first within `from`/`to`
+     * (match-clock seconds). `limit` defaults to 250 and caps at 2000 per page — pass the returned
+     * `nextCursor` to continue past that page. `truncated` is true when more records remain.
+     * `forceRefresh: true` bypasses stream caches (`?refresh=1`).
+     */
+    historyFor<K extends ItemName<StandardItems>>(id: string, item: K, range?: HistoryForRange): Promise<HistoryPage<StandardItems[K]>>;
+    historyFor(id: string, item: string, range?: HistoryForRange): Promise<HistoryPage<AnyRecord & RequestRecord>>;
+
+    /**
+     * This Logic module's saved state for another stored match (`modules/<this module id>/state.json`).
+     * Returns `null` when absent, the match is unavailable, or this is not a Logic module.
+     * Never reads another module's state.
+     */
+    stateFor(id: string): Promise<any | null>;
+
+    /** Run a server command (Logic `mod.command`). Only the control panel page may call it. */
+    command(name: string, data?: unknown): Promise<{ ok: true }>;
+    /** Stop updating. */
+    close(): void;
+}
+
+/** One stored match from `listMatches` (newest first). Optional annotation fields appear only when set. */
+export interface LibraryMatch {
+    id: string | number;
+    folder: string;
+    state?: string | null;
+    kind?: string | null;
+    teamNames: Record<string, string>;
+    startedAt?: number | null;
+    matchClock?: number | null;
+    tags?: string[];
+    series?: string;
+    opponent?: string;
+    notes?: string;
+}
+
+/** Result of `matchSummary(id)`. */
+export interface MatchSummary {
+    id: string | number;
+    folder: string;
+    meta: {
+        id?: string | number;
+        kind?: string | null;
+        state?: string | null;
+        startedAt?: number | null;
+        matchClock?: number | null;
+        gameStart?: number | null;
+        teamNames?: Record<string, string>;
+        tags?: string[];
+        series?: string;
+        opponent?: string;
+        [field: string]: unknown;
+    };
+    teamNames: Record<string, string>;
+    roster: PlayerSnapshot[];
+}
+
+export interface LibraryMatchFilter {
+    tags?: string[];
+    series?: string;
+    opponent?: string;
+    /** Account id, player name, or controller slot. */
+    player?: string;
+    team?: string;
+}
+
+export interface HistoryForRange {
+    from?: number;
+    to?: number;
+    /** Opaque cursor from a previous `historyFor` page (`nextCursor`). */
+    cursor?: string;
+    /** Page size (default 250, at most 2000). */
+    limit?: number;
+    /** Bypass analytics stream / summary caches (`?refresh=1`). */
+    forceRefresh?: boolean;
+}
+
+/** One page from `historyFor`. Walk with `nextCursor` until it is null. */
+export interface HistoryPage<T = AnyRecord> {
+    records: T[];
+    /** Pass as `range.cursor` to fetch the next page; `null` when this is the last page. */
+    nextCursor: string | null;
+    /** True when more records exist beyond this page (same condition as `nextCursor != null`). */
+    truncated: boolean;
+    /** Index of the first record of this page within the filtered set. */
+    offset?: number;
+    /** Total filtered records for this match/item/range. */
+    total?: number;
+}
+
+/** Connect this page to its module's data. The module and page come from the page's address. */
+export function connect(): Promise<ModuleClient>;
+
+/** Shared look and formatting helpers. */
+export namespace ui {
+    /** Escape text for innerHTML. */
+    function escape(value: unknown): string;
+    /** 27500 → "27,500". */
+    function number(value: number): string;
+    /** 27500 → "27.5k"; under 1000 as `number`. */
+    function compactNumber(value: number): string;
+    /** 1015 → "16:55"; negative → "Pre-game"; null → "--:--". */
+    function clock(seconds: number | null | undefined): string;
+    /** URL of a hero's portrait (from `hero` in players), or '' if unknown. */
+    function heroIcon(hero: number | null | undefined): string;
+    /** URL of the soul icon. */
+    function soulIcon(): string;
+    /** The team's colour: 2 amber, 3 blue. */
+    function teamColor(team: number | string | null | undefined): string;
+    /** The operator's team name, or the side name (Hidden King / Archmother). */
+    function teamName(team: number | string, match?: MatchInfo | null): string;
+    /** Adds the class `theme-<name>` to <body> (from ?theme= by default). */
+    function theme(value?: string | number | boolean | null): void;
+    /**
+     * Keeps "Stats as of 22:05" up to date in an element. Required on every browser source. Hidden with ?clock=0 and while
+     * no match clock is known. `at` gives another moment than the match clock; call the returned function when it changes.
+     * `label` replaces "Stats as of", e.g. "Map as of".
+     */
+    function statsAsOf(client: ModuleClient, element: HTMLElement, options?: { at?: () => number | null | undefined, label?: string }): () => void;
+    /** Scales an element down to fit the OBS source size (?fit=0 turns it off). Returns a function that stops. */
+    function fit(element?: Element): () => void;
+}
+
+/** What a Logic script's `setup(mod)` receives. Callbacks must be synchronous; they run in match order. */
+export interface LogicApi {
+    /** Records of a declared item (standard item, module event or request), in match order. */
+    on<K extends ItemName<StandardItems>>(item: K, fn: (record: StandardItems[K]) => void): void;
+    on(item: string, fn: (record: AnyRecord & RequestRecord) => void): void;
+    /** Save a module event with the match. Other pages and modules read it as "<module id>.<name>". `type`, `tick` and `clock` are set for you. */
+    emit(name: string, data?: Record<string, unknown>, tick?: number): void;
+    /**
+     * Replace the state sent to the module's pages (`m.state`) and saved with the match. Must be JSON.
+     * Pass a function when the state takes work to build: it runs only when the state is next read, not on every call.
+     */
+    setState(state: unknown | (() => unknown)): void;
+    /** Called before the match is rebuilt (past matches, rewinds, reloads): clear everything here. */
+    reset(fn: () => void): void;
+    /** A producer command from the control panel. `validate` may normalize or throw; valid commands are saved and replayed. */
+    command(name: string, run: (data: any, event: AnyRecord) => void, validate?: (data: unknown) => unknown): void;
+    /** A file the producer can download (manifest `exports`): return its text from the saved state. */
+    export(name: string, run: (state: any, teamNames: Record<string, string>) => string): void;
+}

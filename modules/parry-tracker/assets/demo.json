@@ -1,0 +1,855 @@
+{
+ "match": {
+  "id": "demo",
+  "displayClock": 1325,
+  "state": "live",
+  "input": "replay",
+  "teamNames": {
+   "2": "Hidden King",
+   "3": "Archmother"
+  }
+ },
+ "players": [
+  {
+   "player": 1,
+   "name": "Rook",
+   "team": 3,
+   "hero": 19,
+   "m_iGoldNetWorth": 20586,
+   "m_iPlayerKills": 6,
+   "m_iDeaths": 3,
+   "m_iPlayerAssists": 5,
+   "m_iLevel": 25,
+   "m_bAlive": true
+  },
+  {
+   "player": 2,
+   "name": "Vesper",
+   "team": 3,
+   "hero": 17,
+   "m_iGoldNetWorth": 25516,
+   "m_iPlayerKills": 8,
+   "m_iDeaths": 2,
+   "m_iPlayerAssists": 10,
+   "m_iLevel": 28,
+   "m_bAlive": true
+  },
+  {
+   "player": 3,
+   "name": "Marlow",
+   "team": 2,
+   "hero": 15,
+   "m_iGoldNetWorth": 18781,
+   "m_iPlayerKills": 5,
+   "m_iDeaths": 5,
+   "m_iPlayerAssists": 8,
+   "m_iLevel": 24,
+   "m_bAlive": true
+  },
+  {
+   "player": 4,
+   "name": "Juniper",
+   "team": 3,
+   "hero": 87,
+   "m_iGoldNetWorth": 17846,
+   "m_iPlayerKills": 0,
+   "m_iDeaths": 7,
+   "m_iPlayerAssists": 15,
+   "m_iLevel": 23,
+   "m_bAlive": true
+  },
+  {
+   "player": 5,
+   "name": "Tamsin",
+   "team": 2,
+   "hero": 77,
+   "m_iGoldNetWorth": 20691,
+   "m_iPlayerKills": 4,
+   "m_iDeaths": 4,
+   "m_iPlayerAssists": 9,
+   "m_iLevel": 25,
+   "m_bAlive": false
+  },
+  {
+   "player": 6,
+   "name": "Oberon",
+   "team": 3,
+   "hero": 2,
+   "m_iGoldNetWorth": 23315,
+   "m_iPlayerKills": 5,
+   "m_iDeaths": 6,
+   "m_iPlayerAssists": 7,
+   "m_iLevel": 27,
+   "m_bAlive": false
+  },
+  {
+   "player": 7,
+   "name": "Saffi",
+   "team": 2,
+   "hero": 8,
+   "m_iGoldNetWorth": 25610,
+   "m_iPlayerKills": 3,
+   "m_iDeaths": 4,
+   "m_iPlayerAssists": 4,
+   "m_iLevel": 28,
+   "m_bAlive": true
+  },
+  {
+   "player": 8,
+   "name": "Corvin",
+   "team": 2,
+   "hero": 3,
+   "m_iGoldNetWorth": 18722,
+   "m_iPlayerKills": 3,
+   "m_iDeaths": 7,
+   "m_iPlayerAssists": 7,
+   "m_iLevel": 24,
+   "m_bAlive": true
+  },
+  {
+   "player": 9,
+   "name": "Liesel",
+   "team": 2,
+   "hero": 50,
+   "m_iGoldNetWorth": 31437,
+   "m_iPlayerKills": 7,
+   "m_iDeaths": 2,
+   "m_iPlayerAssists": 5,
+   "m_iLevel": 30,
+   "m_bAlive": true
+  },
+  {
+   "player": 10,
+   "name": "Bram",
+   "team": 2,
+   "hero": 20,
+   "m_iGoldNetWorth": 20906,
+   "m_iPlayerKills": 1,
+   "m_iDeaths": 7,
+   "m_iPlayerAssists": 8,
+   "m_iLevel": 25,
+   "m_bAlive": false
+  },
+  {
+   "player": 11,
+   "name": "Odette",
+   "team": 3,
+   "hero": 7,
+   "m_iGoldNetWorth": 22682,
+   "m_iPlayerKills": 2,
+   "m_iDeaths": 3,
+   "m_iPlayerAssists": 2,
+   "m_iLevel": 26,
+   "m_bAlive": true
+  },
+  {
+   "player": 12,
+   "name": "Fennick",
+   "team": 3,
+   "hero": 6,
+   "m_iGoldNetWorth": 26635,
+   "m_iPlayerKills": 8,
+   "m_iDeaths": 2,
+   "m_iPlayerAssists": 13,
+   "m_iLevel": 28,
+   "m_bAlive": true
+  }
+ ],
+ "state": {
+  "players": {
+   "1": {
+    "count": 2,
+    "damage": 835,
+    "landed": 3,
+    "by": {
+     "3": {
+      "count": 1,
+      "damage": 234,
+      "deaths": 1,
+      "reflect": 0,
+      "buffed": 0
+     },
+     "9": {
+      "count": 1,
+      "damage": 601,
+      "deaths": 1,
+      "reflect": 0,
+      "buffed": 0
+     }
+    },
+    "deaths": 2,
+    "caused": 2,
+    "reflect": 0,
+    "buffed": 0
+   },
+   "2": {
+    "count": 2,
+    "damage": 918,
+    "landed": 2,
+    "by": {
+     "3": {
+      "count": 1,
+      "damage": 688,
+      "deaths": 0,
+      "reflect": 0,
+      "buffed": 0
+     },
+     "9": {
+      "count": 1,
+      "damage": 230,
+      "deaths": 0,
+      "reflect": 0,
+      "buffed": 0
+     }
+    },
+    "deaths": 0,
+    "caused": 1,
+    "reflect": 0,
+    "buffed": 0
+   },
+   "3": {
+    "count": 1,
+    "damage": 390,
+    "landed": 2,
+    "by": {
+     "4": {
+      "count": 1,
+      "damage": 390,
+      "deaths": 0,
+      "reflect": 0,
+      "buffed": 0
+     }
+    },
+    "deaths": 0,
+    "caused": 1,
+    "reflect": 0,
+    "buffed": 0
+   },
+   "4": {
+    "count": 1,
+    "damage": 710,
+    "landed": 2,
+    "by": {
+     "8": {
+      "count": 1,
+      "damage": 710,
+      "deaths": 0,
+      "reflect": 0,
+      "buffed": 0
+     }
+    },
+    "deaths": 0,
+    "caused": 1,
+    "reflect": 0,
+    "buffed": 0
+   },
+   "5": {
+    "count": 1,
+    "damage": 0,
+    "landed": 1,
+    "by": {
+     "11": {
+      "count": 1,
+      "damage": 0,
+      "deaths": 0,
+      "reflect": 0,
+      "buffed": 0
+     }
+    },
+    "deaths": 0,
+    "caused": 0,
+    "reflect": 0,
+    "buffed": 0
+   },
+   "6": {
+    "count": 1,
+    "damage": 312,
+    "landed": 3,
+    "by": {
+     "5": {
+      "count": 1,
+      "damage": 312,
+      "deaths": 0,
+      "reflect": 0,
+      "buffed": 0
+     }
+    },
+    "deaths": 0,
+    "caused": 1,
+    "reflect": 0,
+    "buffed": 0
+   },
+   "7": {
+    "count": 2,
+    "damage": 1118,
+    "landed": 0,
+    "by": {
+     "6": {
+      "count": 2,
+      "damage": 1118,
+      "deaths": 1,
+      "reflect": 0,
+      "buffed": 0
+     }
+    },
+    "deaths": 1,
+    "caused": 0,
+    "reflect": 0,
+    "buffed": 0
+   },
+   "8": {
+    "count": 1,
+    "damage": 455,
+    "landed": 1,
+    "by": {
+     "2": {
+      "count": 1,
+      "damage": 455,
+      "deaths": 0,
+      "reflect": 0,
+      "buffed": 0
+     }
+    },
+    "deaths": 0,
+    "caused": 0,
+    "reflect": 0,
+    "buffed": 0
+   },
+   "9": {
+    "count": 2,
+    "damage": 1002,
+    "landed": 2,
+    "by": {
+     "4": {
+      "count": 1,
+      "damage": 1002,
+      "deaths": 1,
+      "reflect": 0,
+      "buffed": 0
+     },
+     "6": {
+      "count": 1,
+      "damage": 0,
+      "deaths": 0,
+      "reflect": 0,
+      "buffed": 0
+     }
+    },
+    "deaths": 1,
+    "caused": 1,
+    "reflect": 0,
+    "buffed": 0
+   },
+   "10": {
+    "count": 4,
+    "damage": 2562,
+    "landed": 1,
+    "by": {
+     "1": {
+      "count": 3,
+      "damage": 1702,
+      "deaths": 2,
+      "reflect": 180,
+      "buffed": 420
+     },
+     "2": {
+      "count": 1,
+      "damage": 860,
+      "deaths": 1,
+      "reflect": 150,
+      "buffed": 0
+     }
+    },
+    "deaths": 3,
+    "caused": 1,
+    "reflect": 330,
+    "buffed": 420
+   },
+   "11": {
+    "count": 0,
+    "damage": 0,
+    "landed": 1,
+    "by": {},
+    "deaths": 0,
+    "caused": 0,
+    "reflect": 0,
+    "buffed": 0
+   },
+   "12": {
+    "count": 1,
+    "damage": 782,
+    "landed": 0,
+    "by": {
+     "10": {
+      "count": 1,
+      "damage": 782,
+      "deaths": 1,
+      "reflect": 0,
+      "buffed": 0
+     }
+    },
+    "deaths": 1,
+    "caused": 0,
+    "reflect": 0,
+    "buffed": 0
+   }
+  },
+  "parries": [
+   {
+    "clock": 95,
+    "tick": 10080,
+    "victim": 10,
+    "parrier": 1,
+    "seconds": 2.75,
+    "damage": 0,
+    "hits": 0,
+    "death": null,
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 188,
+    "tick": 16032,
+    "victim": 7,
+    "parrier": 6,
+    "seconds": 2.75,
+    "damage": 540,
+    "hits": 14,
+    "death": {
+     "clock": 190.75,
+     "killer": 6,
+     "after": 0
+    },
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 262,
+    "tick": 20768,
+    "victim": 4,
+    "parrier": 8,
+    "seconds": 1.4,
+    "damage": 710,
+    "hits": 19,
+    "death": null,
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 341,
+    "tick": 25824,
+    "victim": 1,
+    "parrier": 3,
+    "seconds": 2.75,
+    "damage": 234,
+    "hits": 6,
+    "death": {
+     "clock": 350.55,
+     "killer": 3,
+     "after": 6.8
+    },
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 418,
+    "tick": 30752,
+    "victim": 10,
+    "parrier": 2,
+    "seconds": 2.75,
+    "damage": 860,
+    "hits": 23,
+    "death": {
+     "clock": 420.75,
+     "killer": 1,
+     "after": 0
+    },
+    "reflect": 150,
+    "buffed": 0
+   },
+   {
+    "clock": 466,
+    "tick": 33824,
+    "victim": 5,
+    "parrier": 11,
+    "seconds": 2.75,
+    "damage": 0,
+    "hits": 0,
+    "death": null,
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 530,
+    "tick": 37920,
+    "victim": 7,
+    "parrier": 6,
+    "seconds": 1.2,
+    "damage": 578,
+    "hits": 15,
+    "death": null,
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 583,
+    "tick": 41312,
+    "victim": 2,
+    "parrier": 9,
+    "seconds": 0.6,
+    "damage": 230,
+    "hits": 6,
+    "death": null,
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 655,
+    "tick": 45920,
+    "victim": 12,
+    "parrier": 10,
+    "seconds": 2.75,
+    "damage": 782,
+    "hits": 21,
+    "death": {
+     "clock": 659.25,
+     "killer": 9,
+     "after": 1.5
+    },
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 724,
+    "tick": 50336,
+    "victim": 9,
+    "parrier": 4,
+    "seconds": 2.2,
+    "damage": 1002,
+    "hits": 26,
+    "death": {
+     "clock": 726.2,
+     "killer": 1,
+     "after": 0
+    },
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 801,
+    "tick": 55264,
+    "victim": 1,
+    "parrier": 9,
+    "seconds": 2.75,
+    "damage": 601,
+    "hits": 16,
+    "death": {
+     "clock": 803.75,
+     "killer": 9,
+     "after": 0
+    },
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 866,
+    "tick": 59424,
+    "victim": 8,
+    "parrier": 2,
+    "seconds": 2.75,
+    "damage": 455,
+    "hits": 12,
+    "death": null,
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 940,
+    "tick": 64160,
+    "victim": 10,
+    "parrier": 1,
+    "seconds": 2.75,
+    "damage": 1126,
+    "hits": 30,
+    "death": {
+     "clock": 946.15,
+     "killer": 1,
+     "after": 3.4
+    },
+    "reflect": 180,
+    "buffed": 420
+   },
+   {
+    "clock": 1012,
+    "tick": 68768,
+    "victim": 3,
+    "parrier": 4,
+    "seconds": 1.9,
+    "damage": 390,
+    "hits": 10,
+    "death": null,
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 1088,
+    "tick": 73632,
+    "victim": 6,
+    "parrier": 5,
+    "seconds": 2.75,
+    "damage": 312,
+    "hits": 8,
+    "death": null,
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 1154,
+    "tick": 77856,
+    "victim": 9,
+    "parrier": 6,
+    "seconds": 2.75,
+    "damage": 0,
+    "hits": 0,
+    "death": null,
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 1230,
+    "tick": 82720,
+    "victim": 10,
+    "parrier": 1,
+    "seconds": 1.7,
+    "damage": 576,
+    "hits": 15,
+    "death": {
+     "clock": 1231.7,
+     "killer": 1,
+     "after": 0
+    },
+    "reflect": 0,
+    "buffed": 0
+   },
+   {
+    "clock": 1290,
+    "tick": 86560,
+    "victim": 2,
+    "parrier": 3,
+    "seconds": 2.75,
+    "damage": 688,
+    "hits": 18,
+    "death": null,
+    "reflect": 0,
+    "buffed": 0
+   }
+  ],
+  "active": {},
+  "seconds": 2.75,
+  "deathSeconds": 8
+ },
+ "events": {
+  "parry-tracker.parried": [
+   {
+    "type": "parry-tracker.parried",
+    "tick": 10080,
+    "clock": 95,
+    "victim": 10,
+    "parrier": 1
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 16032,
+    "clock": 188,
+    "victim": 7,
+    "parrier": 6
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 20768,
+    "clock": 262,
+    "victim": 4,
+    "parrier": 8
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 25824,
+    "clock": 341,
+    "victim": 1,
+    "parrier": 3
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 30752,
+    "clock": 418,
+    "victim": 10,
+    "parrier": 2
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 33824,
+    "clock": 466,
+    "victim": 5,
+    "parrier": 11
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 37920,
+    "clock": 530,
+    "victim": 7,
+    "parrier": 6
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 41312,
+    "clock": 583,
+    "victim": 2,
+    "parrier": 9
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 45920,
+    "clock": 655,
+    "victim": 12,
+    "parrier": 10
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 50336,
+    "clock": 724,
+    "victim": 9,
+    "parrier": 4
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 55264,
+    "clock": 801,
+    "victim": 1,
+    "parrier": 9
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 59424,
+    "clock": 866,
+    "victim": 8,
+    "parrier": 2
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 64160,
+    "clock": 940,
+    "victim": 10,
+    "parrier": 1
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 68768,
+    "clock": 1012,
+    "victim": 3,
+    "parrier": 4
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 73632,
+    "clock": 1088,
+    "victim": 6,
+    "parrier": 5
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 77856,
+    "clock": 1154,
+    "victim": 9,
+    "parrier": 6
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 82720,
+    "clock": 1230,
+    "victim": 10,
+    "parrier": 1
+   },
+   {
+    "type": "parry-tracker.parried",
+    "tick": 86560,
+    "clock": 1290,
+    "victim": 2,
+    "parrier": 3
+   }
+  ],
+  "parry-tracker.parry_death": [
+   {
+    "type": "parry-tracker.parry_death",
+    "tick": 16332,
+    "clock": 190.75,
+    "victim": 7,
+    "parrier": 6,
+    "killer": 6,
+    "after": 0
+   },
+   {
+    "type": "parry-tracker.parry_death",
+    "tick": 26124,
+    "clock": 350.55,
+    "victim": 1,
+    "parrier": 3,
+    "killer": 3,
+    "after": 6.8
+   },
+   {
+    "type": "parry-tracker.parry_death",
+    "tick": 31052,
+    "clock": 420.75,
+    "victim": 10,
+    "parrier": 2,
+    "killer": 1,
+    "after": 0
+   },
+   {
+    "type": "parry-tracker.parry_death",
+    "tick": 46220,
+    "clock": 659.25,
+    "victim": 12,
+    "parrier": 10,
+    "killer": 9,
+    "after": 1.5
+   },
+   {
+    "type": "parry-tracker.parry_death",
+    "tick": 50636,
+    "clock": 726.2,
+    "victim": 9,
+    "parrier": 4,
+    "killer": 1,
+    "after": 0
+   },
+   {
+    "type": "parry-tracker.parry_death",
+    "tick": 55564,
+    "clock": 803.75,
+    "victim": 1,
+    "parrier": 9,
+    "killer": 9,
+    "after": 0
+   },
+   {
+    "type": "parry-tracker.parry_death",
+    "tick": 64460,
+    "clock": 946.15,
+    "victim": 10,
+    "parrier": 1,
+    "killer": 1,
+    "after": 3.4
+   },
+   {
+    "type": "parry-tracker.parry_death",
+    "tick": 83020,
+    "clock": 1231.7,
+    "victim": 10,
+    "parrier": 1,
+    "killer": 1,
+    "after": 0
+   }
+  ]
+ }
+}

@@ -1,0 +1,332 @@
+{
+ "kind": "archive",
+ "input": "157091040_2056395330",
+ "seconds": 8,
+ "clock": {
+  "first": "5:10",
+  "last": "33:22"
+ },
+ "messages": {
+  "svc_UserCmds": 1293671,
+  "UM_ParticleManager": 540224,
+  "GE_SosStartSoundEvent": 144032,
+  "svc_UpdateStringTable": 118104,
+  "net_Tick": 108290,
+  "svc_PacketEntities": 108289,
+  "GE_SosSetSoundEventParams": 101665,
+  "k_EUserMsg_ParticipantStartSoundEvent": 70135,
+  "k_EUserMsg_TriggerDamageFlash": 66853,
+  "k_EUserMsg_Damage": 64224,
+  "GE_FireBullets": 50679,
+  "k_EUserMsg_CameraController": 36949,
+  "k_EUserMsg_CurrencyChanged": 26933,
+  "GE_SosStopSoundEvent": 4471,
+  "k_EEntityMsg_BreakablePropSpawnDebris": 3393,
+  "k_EUserMsg_ImportantAbilityUsed": 1545,
+  "TE_EffectDispatch": 1149,
+  "UM_PlayResponseConditional": 765,
+  "GE_SosStopSoundEventHash": 549,
+  "GE_Source1LegacyGameEvent": 358,
+  "k_EUserMsg_AbilitiesChanged": 286,
+  "k_EUserMsg_AbilityNotify": 244,
+  "k_EUserMsg_ItemPurchaseNotification": 226,
+  "svc_HLTVStatus": 210,
+  "k_EUserMsg_BossDamaged": 186,
+  "k_EUserMsg_ParticipantStopSoundEvent": 99,
+  "k_EUserMsg_KillStreak": 94,
+  "k_EUserMsg_PostProcessingAnim": 79,
+  "k_EUserMsg_MapPing": 77,
+  "k_EUserMsg_PlayerRespawned": 75,
+  "k_EUserMsg_HeroKilled": 73,
+  "k_EUserMsg_ChatWheel": 31,
+  "k_EUserMsg_BossKilled": 25,
+  "k_EUserMsg_RejuvStatus": 21,
+  "svc_CreateStringTable": 15,
+  "k_EUserMsg_TeamMsg": 14,
+  "k_EUserMsg_ChatMsg": 7,
+  "k_EUserMsg_FlexSlotUnlocked": 6,
+  "k_EUserMsg_ChatEvent": 5,
+  "k_EUserMsg_HudGameAnnouncement": 4,
+  "net_SignonState": 3,
+  "k_EUserMsg_MidBossSpawned": 2,
+  "svc_ClearAllStringTables": 1,
+  "svc_ServerInfo": 1,
+  "net_SetConVar": 1,
+  "svc_ClassInfo": 1,
+  "svc_VoiceInit": 1,
+  "GE_Source1LegacyGameEventList": 1,
+  "svc_UserCmdKeyframe": 1,
+  "k_EUserMsg_GameOver": 1,
+  "k_EUserMsg_PostMatchDetails": 1
+ },
+ "gameEvents": {
+  "citadeltv_chase_hero": 282,
+  "player_death": 73,
+  "match_clock": 3
+ },
+ "currency": {
+  "3:8": {
+   "n": 11799,
+   "gain": 0,
+   "loss": -81501,
+   "users": 12,
+   "withVictim": 11799
+  },
+  "0:39": {
+   "n": 6706,
+   "gain": 22077,
+   "loss": 0,
+   "users": 12,
+   "withVictim": 6706
+  },
+  "0:24": {
+   "n": 1770,
+   "gain": 76856,
+   "loss": 0,
+   "users": 13,
+   "withVictim": 1770
+  },
+  "0:14": {
+   "n": 1684,
+   "gain": 78578,
+   "loss": 0,
+   "users": 13,
+   "withVictim": 1684
+  },
+  "3:15": {
+   "n": 725,
+   "gain": 64205,
+   "loss": 0,
+   "users": 12,
+   "withVictim": 725
+  },
+  "0:15": {
+   "n": 725,
+   "gain": 64205,
+   "loss": 0,
+   "users": 12,
+   "withVictim": 725
+  },
+  "3:37": {
+   "n": 632,
+   "gain": 43871,
+   "loss": 0,
+   "users": 12,
+   "withVictim": 632
+  },
+  "0:37": {
+   "n": 632,
+   "gain": 43871,
+   "loss": 0,
+   "users": 12,
+   "withVictim": 632
+  },
+  "0:31": {
+   "n": 440,
+   "gain": 5226,
+   "loss": 0,
+   "users": 13,
+   "withVictim": 440
+  },
+  "0:35": {
+   "n": 306,
+   "gain": 2670,
+   "loss": 0,
+   "users": 12,
+   "withVictim": 306
+  },
+  "1:6": {
+   "n": 304,
+   "gain": 304,
+   "loss": 0,
+   "users": 13,
+   "withVictim": 304
+  },
+  "0:0": {
+   "n": 198,
+   "gain": 0,
+   "loss": -462400,
+   "users": 13,
+   "withVictim": 198
+  },
+  "0:13": {
+   "n": 167,
+   "gain": 44499,
+   "loss": 0,
+   "users": 13,
+   "withVictim": 167
+  },
+  "0:12": {
+   "n": 155,
+   "gain": 27680,
+   "loss": 0,
+   "users": 13,
+   "withVictim": 155
+  },
+  "0:38": {
+   "n": 145,
+   "gain": 4766,
+   "loss": 0,
+   "users": 13,
+   "withVictim": 145
+  },
+  "1:4": {
+   "n": 114,
+   "gain": 6,
+   "loss": -292,
+   "users": 13,
+   "withVictim": 114
+  },
+  "0:11": {
+   "n": 72,
+   "gain": 41153,
+   "loss": 0,
+   "users": 11,
+   "withVictim": 72
+  },
+  "0:16": {
+   "n": 72,
+   "gain": 12764,
+   "loss": 0,
+   "users": 11,
+   "withVictim": 72
+  },
+  "3:0": {
+   "n": 60,
+   "gain": 0,
+   "loss": -38467,
+   "users": 12,
+   "withVictim": 60
+  },
+  "0:33": {
+   "n": 50,
+   "gain": 8022,
+   "loss": 0,
+   "users": 3,
+   "withVictim": 50
+  },
+  "0:9": {
+   "n": 34,
+   "gain": 0,
+   "loss": -12801,
+   "users": 11,
+   "withVictim": 34
+  },
+  "0:2": {
+   "n": 28,
+   "gain": 35200,
+   "loss": 0,
+   "users": 9,
+   "withVictim": 28
+  },
+  "0:23": {
+   "n": 23,
+   "gain": 1026,
+   "loss": 0,
+   "users": 9,
+   "withVictim": 23
+  },
+  "3:36": {
+   "n": 23,
+   "gain": 12141,
+   "loss": 0,
+   "users": 9,
+   "withVictim": 23
+  },
+  "0:36": {
+   "n": 23,
+   "gain": 12141,
+   "loss": 0,
+   "users": 9,
+   "withVictim": 23
+  },
+  "0:3": {
+   "n": 18,
+   "gain": 10067,
+   "loss": 0,
+   "users": 12,
+   "withVictim": 18
+  },
+  "2:4": {
+   "n": 10,
+   "gain": 0,
+   "loss": -10,
+   "users": 10,
+   "withVictim": 10
+  },
+  "2:6": {
+   "n": 9,
+   "gain": 9,
+   "loss": 0,
+   "users": 9,
+   "withVictim": 9
+  },
+  "0:20": {
+   "n": 9,
+   "gain": 3480,
+   "loss": 0,
+   "users": 2,
+   "withVictim": 9
+  }
+ },
+ "playerSlots": {
+  "AbilitiesChanged.purchaserPlayerSlot": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "ItemPurchaseNotification.userid": [
+   -1,
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ]
+ },
+ "controllerStatsChanged": {
+  "m_iGold": 12,
+  "m_iGoldNetWorth": 12,
+  "m_iLevel": 12,
+  "m_iPlayerKills": 11,
+  "m_iDeaths": 12,
+  "m_iPlayerAssists": 12,
+  "m_iLastHits": 12,
+  "m_iDenies": 5,
+  "m_iHeroDamage": 12,
+  "m_iHeroHealing": 12,
+  "m_iObjectiveDamage": 12,
+  "m_iHealth": 12,
+  "m_bAlive": 12,
+  "m_iCreepGold": 0
+ },
+ "gameRulesAtEnd": {
+  "gameState": [
+   7,
+   8,
+   11
+  ],
+  "m_iWinningTeam": 3,
+  "m_nAmberGold": -1,
+  "m_nSapphireGold": -1,
+  "m_iMidbossKillCount": 3,
+  "m_unMatchID": 157091040
+ },
+ "liveEntityClassesAtEnd": 174
+}

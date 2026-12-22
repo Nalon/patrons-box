@@ -1,0 +1,54 @@
+{
+  "replay": {
+    "records": {
+      "match": [1, null],
+      "players": [1, null],
+      "positions": [1, null],
+      "guardians": [1, null],
+      "base_guardians": [1, null],
+      "walkers": [1, null],
+      "patrons": [1, null],
+      "shrines": [1, null],
+      "mid_boss": [1, null],
+      "zip_nodes": [1, null],
+      "trooper_map_0": [1, null],
+      "trooper_map_1": [1, null],
+      "trooper_map_2": [1, null],
+      "trooper_map_3": [1, null],
+      "trooper_map_4": [1, null],
+      "troopers": [1, null],
+      "camps": [1, null],
+      "shops": [1, null],
+      "buff_spawners": [1, null]
+    },
+    "events": {
+      "dynamic-map.keyframe": [1, null]
+    }
+  },
+  "cdn": {
+    "records": {
+      "match": [1, null],
+      "players": [1, null],
+      "positions": [1, null],
+      "guardians": [1, null],
+      "base_guardians": [1, null],
+      "walkers": [1, null],
+      "patrons": [1, null],
+      "shrines": [1, null],
+      "mid_boss": [1, null],
+      "zip_nodes": [1, null],
+      "trooper_map_0": [1, null],
+      "trooper_map_1": [1, null],
+      "trooper_map_2": [1, null],
+      "trooper_map_3": [1, null],
+      "trooper_map_4": [1, null],
+      "troopers": [1, null],
+      "camps": [1, null],
+      "shops": [1, null],
+      "buff_spawners": [1, null]
+    },
+    "events": {
+      "dynamic-map.keyframe": [1, null]
+    }
+  }
+}

@@ -1,0 +1,402 @@
+{
+ "kind": "archive",
+ "input": "157091040_2056395330",
+ "seconds": 13,
+ "messages": 64224,
+ "ticksWithDamage": 39723,
+ "maxPerTick": 46,
+ "idsAboveIndexRange": 0,
+ "heroVictimHits": 16668,
+ "heroVictimHitsWithHealth": 16668,
+ "heroHealthMatchesPawn": 14539,
+ "fields": {
+  "damage": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 0,
+   "max": 2028,
+   "examples": [
+    16,
+    14,
+    37
+   ]
+  },
+  "type": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 33554432,
+   "max": 50331648,
+   "examples": [
+    33554434,
+    36700162,
+    33554432
+   ]
+  },
+  "citadelType": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 0,
+   "max": 8,
+   "examples": [
+    1,
+    3,
+    2
+   ]
+  },
+  "origin": {
+   "present": 64224,
+   "nonzero": 64224,
+   "examples": [
+    {
+     "x": -7603.7861328125,
+     "y": 772.821044921875,
+     "z": 157.73385620117188
+    },
+    {
+     "x": -7232.927734375,
+     "y": 1072.9642333984375,
+     "z": 242.7747802734375
+    },
+    {
+     "x": -6768.9619140625,
+     "y": 967.7493896484375,
+     "z": 192.4261474609375
+    }
+   ]
+  },
+  "entindexVictim": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 76,
+   "max": 4095,
+   "examples": [
+    80,
+    3294,
+    3198
+   ]
+  },
+  "entindexInflictor": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 76,
+   "max": 4095,
+   "examples": [
+    3156,
+    80,
+    78
+   ]
+  },
+  "entindexAttacker": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 76,
+   "max": 4072,
+   "examples": [
+    3156,
+    80,
+    78
+   ]
+  },
+  "victimHealthMax": {
+   "present": 16668,
+   "nonzero": 16668,
+   "min": 865,
+   "max": 5048,
+   "examples": [
+    1079,
+    1023,
+    880
+   ]
+  },
+  "victimHealthNew": {
+   "present": 16668,
+   "nonzero": 16668,
+   "min": 0,
+   "max": 5048,
+   "examples": [
+    1035,
+    977,
+    972
+   ]
+  },
+  "flags": {
+   "present": 64224,
+   "nonzero": 64224,
+   "examples": [
+    {
+     "low": 2,
+     "high": 0,
+     "unsigned": true
+    },
+    {
+     "low": 268435458,
+     "high": 0,
+     "unsigned": true
+    },
+    {
+     "low": 2,
+     "high": 67108864,
+     "unsigned": true
+    }
+   ]
+  },
+  "attackerClass": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 1,
+   "max": 99,
+   "examples": [
+    4,
+    1,
+    6
+   ]
+  },
+  "victimClass": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 1,
+   "max": 101,
+   "examples": [
+    1,
+    4,
+    6
+   ]
+  },
+  "healthLost": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 0,
+   "max": 2027,
+   "examples": [
+    16,
+    14,
+    37
+   ]
+  },
+  "hitgroupId": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": -1,
+   "max": 16,
+   "examples": [
+    5,
+    1,
+    3
+   ]
+  },
+  "damageDirection": {
+   "present": 64224,
+   "nonzero": 60824,
+   "examples": [
+    {
+     "x": -0.6335211992263794,
+     "y": -0.7721877694129944,
+     "z": -0.04875306412577629
+    },
+    {
+     "x": 0.750084638595581,
+     "y": 0.6502841711044312,
+     "z": 0.12043087929487228
+    },
+    {
+     "x": 0.7146058082580566,
+     "y": 0.6995259523391724,
+     "z": 0.0014638578286394477
+    }
+   ]
+  },
+  "effectiveness": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 0.10000002384185791,
+   "max": 1,
+   "examples": [
+    1,
+    0.9847667813301086,
+    0.8530468940734863
+   ]
+  },
+  "critDamage": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 0,
+   "max": 67.73368835449219,
+   "examples": [
+    0,
+    4.378530025482178,
+    11.70151138305664
+   ]
+  },
+  "preDamage": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 0,
+   "max": 2119.26025390625,
+   "examples": [
+    33,
+    11.114729881286621,
+    29.70383644104004
+   ]
+  },
+  "damageAbsorbed": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 0,
+   "max": 517.319580078125,
+   "examples": [
+    0,
+    54.23545837402344,
+    2.1394717693328857
+   ]
+  },
+  "serverTick": {
+   "present": 64224,
+   "nonzero": 64224,
+   "min": 23627,
+   "max": 131890,
+   "examples": [
+    23627,
+    23628,
+    23629
+   ]
+  },
+  "entindexAbility": {
+   "present": 45247,
+   "nonzero": 45247,
+   "min": 2851,
+   "max": 17150,
+   "examples": [
+    2931,
+    2916,
+    3026
+   ]
+  },
+  "abilityId": {
+   "present": 45247,
+   "nonzero": 45247,
+   "min": 10116178,
+   "max": 4180982524,
+   "examples": [
+    556186193,
+    3510968490,
+    4111222521
+   ]
+  },
+  "isSecondaryStat": {
+   "present": 45247,
+   "nonzero": 45247,
+   "examples": [
+    false,
+    true
+   ]
+  },
+  "entindexAttackingObject": {
+   "present": 1495,
+   "nonzero": 1495,
+   "min": 1990,
+   "max": 4094,
+   "examples": [
+    3403,
+    3369,
+    3581
+   ]
+  },
+  "victimShieldMax": {
+   "present": 1273,
+   "nonzero": 1273,
+   "min": 0,
+   "max": 1619,
+   "examples": [
+    136,
+    200,
+    0
+   ]
+  },
+  "victimShieldNew": {
+   "present": 1273,
+   "nonzero": 1273,
+   "min": 0,
+   "max": 1607,
+   "examples": [
+    82,
+    80,
+    77
+   ]
+  }
+ },
+ "citadelType": {
+  "0": {
+   "hits": 2600,
+   "damage": 15861,
+   "heroToHero": 0,
+   "withAbility": 0,
+   "withHitgroup": 0,
+   "withCrit": 0
+  },
+  "1": {
+   "hits": 36007,
+   "damage": 830453,
+   "heroToHero": 5430,
+   "withAbility": 22111,
+   "withHitgroup": 30508,
+   "withCrit": 10137
+  },
+  "2": {
+   "hits": 21318,
+   "damage": 533644,
+   "heroToHero": 5828,
+   "withAbility": 21128,
+   "withHitgroup": 2,
+   "withCrit": 0
+  },
+  "3": {
+   "hits": 3059,
+   "damage": 193180,
+   "heroToHero": 102,
+   "withAbility": 908,
+   "withHitgroup": 0,
+   "withCrit": 0
+  },
+  "4": {
+   "hits": 140,
+   "damage": 14013,
+   "heroToHero": 0,
+   "withAbility": 0,
+   "withHitgroup": 0,
+   "withCrit": 0
+  },
+  "7": {
+   "hits": 707,
+   "damage": 3148,
+   "heroToHero": 707,
+   "withAbility": 707,
+   "withHitgroup": 0,
+   "withCrit": 0
+  },
+  "8": {
+   "hits": 393,
+   "damage": 0,
+   "heroToHero": 393,
+   "withAbility": 393,
+   "withHitgroup": 393,
+   "withCrit": 0
+  }
+ },
+ "topPairs": {
+  "CCitadelPlayerPawn -> CNPC_TrooperNeutral": 16647,
+  "CCitadelPlayerPawn -> CCitadelPlayerPawn": 12460,
+  "CNPC_Trooper -> CNPC_Trooper": 9199,
+  "CCitadelPlayerPawn -> CNPC_Trooper": 8154,
+  "CNPC_TrooperNeutral -> CCitadelPlayerPawn": 2451,
+  "CCitadelPlayerPawn -> CNPC_NecroSkele": 1767,
+  "CNPC_BarrackBoss -> CNPC_Trooper": 1676,
+  "CCitadelPlayerPawn -> CNPC_MidBoss": 1431,
+  "CCitadelPlayerPawn -> CNPC_Boss_Tier2": 1182,
+  "CNPC_Boss_Tier2 -> CNPC_Trooper": 1105,
+  "CNPC_Trooper -> CCitadelPlayerPawn": 850,
+  "CCitadelPlayerPawn -> CCitadel_Destroyable_Building": 810,
+  "CNPC_TrooperBoss -> CNPC_Trooper": 743,
+  "CCitadelPlayerPawn -> CNPC_TrooperBoss": 691,
+  "CCitadelPlayerPawn -> CNPC_ShieldedSentry": 657
+ }
+}

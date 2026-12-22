@@ -1,0 +1,188 @@
+/* Patron's Box producer SPA — theme tokens.
+   Hidden King: warm gold / amber / crimson / bone / charcoal — zero blue in general chrome
+   (semantic Sapphire team tokens are the only exception).
+   Archmother: cool slate / sapphire / violet-ink palette. */
+
+:root,
+[data-theme="hidden-king"] {
+  --bg: #100b08;
+  --bg-elevated: #16100c;
+  --rail: #130e0a;
+  --panel: #1a130f;
+  --panel-2: #221912;
+  --field: #17100c;
+  --line: #553e2c;
+  --line-soft: #39291e;
+  --line-strong: #7a5632;
+  --text: #f3ebe2;
+  --muted: #ccbaa9;
+  --accent: #ffab40;
+  --accent-hover: #ffc078;
+  --ink: #241204;
+  --danger: #e07060;
+  --danger-soft: #3a1c18;
+  --good: #c4a35a;
+  --good-soft: #2a2214;
+  --warning: #e0a060;
+  --highlight-text: #ffca94;
+  --highlight-surface: #382514;
+  --highlight-border: #8a5928;
+  --highlight-hover: #ffc078;
+  --badge-bg: #2d2119;
+  --badge-text: #ffca94;
+  --scrollbar-track: #130e0a;
+  --scrollbar-thumb: #624631;
+  --scrollbar-thumb-hover: #ae793f;
+  --focus-ring: #ffab40;
+  --selection-fill: color-mix(in srgb, #ffab40 18%, transparent);
+  --selection-border: #ffab40;
+  --handle: #ffca94;
+  --guide: #ffab40;
+  --overlay-scrim: color-mix(in srgb, #100b08 72%, transparent);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --font: "Segoe UI", "Trebuchet MS", sans-serif;
+  --mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
+  --shadow: 0 12px 40px color-mix(in srgb, #000 45%, transparent);
+
+  /* Semantic Deadlock team colors stay true Amber / Sapphire in every theme.
+     They are the only blue allowed in Hidden King; general chrome stays warm. */
+  --team-amber: #ffab40;
+  --team-amber-text: #ffca94;
+  --team-amber-surface: #43280f;
+  --team-amber-field: #23180f;
+  --team-amber-border: #946027;
+  --team-sapphire: #70bfff;
+  --team-sapphire-text: #b4ddff;
+  --team-sapphire-surface: #173852;
+  --team-sapphire-field: #101d2b;
+  --team-sapphire-border: #346c96;
+}
+
+[data-theme="archmother"] {
+  --bg: #080b10;
+  --bg-elevated: #0c1018;
+  --rail: #0a0e16;
+  --panel: #101721;
+  --panel-2: #152032;
+  --field: #0a1019;
+  --line: #29384c;
+  --line-soft: #202c3c;
+  --line-strong: #3a5472;
+  --text: #f4f8ff;
+  --muted: #a8b8cd;
+  --accent: #58baff;
+  --accent-hover: #9fd8ff;
+  --ink: #061627;
+  --danger: #ff9990;
+  --danger-soft: #3a1c22;
+  --good: #7dcea0;
+  --good-soft: #143024;
+  --warning: #ffc078;
+  --highlight-text: #a0d9ff;
+  --highlight-surface: #142e47;
+  --highlight-border: #346c96;
+  --highlight-hover: #9fd8ff;
+  --badge-bg: #142e47;
+  --badge-text: #a0d9ff;
+  --scrollbar-track: #0a0e16;
+  --scrollbar-thumb: #346c96;
+  --scrollbar-thumb-hover: #58baff;
+  --focus-ring: #58baff;
+  --selection-fill: color-mix(in srgb, #58baff 18%, transparent);
+  --selection-border: #58baff;
+  --handle: #a0d9ff;
+  --guide: #58baff;
+  --overlay-scrim: color-mix(in srgb, #080b10 72%, transparent);
+
+  --team-amber: #ffab40;
+  --team-amber-text: #ffca94;
+  --team-amber-surface: #43280f;
+  --team-amber-field: #23180f;
+  --team-amber-border: #946027;
+  --team-sapphire: #70bfff;
+  --team-sapphire-text: #b4ddff;
+  --team-sapphire-surface: #173852;
+  --team-sapphire-field: #101d2b;
+  --team-sapphire-border: #346c96;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  background:
+    radial-gradient(1200px 600px at 12% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, color-mix(in srgb, var(--highlight-border) 14%, transparent), transparent 55%),
+    var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--selection-fill);
+  color: var(--text);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+  border: 2px solid var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}

@@ -1,0 +1,322 @@
+{
+  "$schema": "/schema/module.schema.json",
+  "id": "soul-tracker",
+  "name": "Soul tracker",
+  "version": "1.0.0",
+  "author": "Nalon",
+  "github": "https://github.com/Nalon/patrons-box/tree/main/modules/soul-tracker",
+  "license": "Apache-2.0",
+  "api": "^1.0.0",
+  "kind": "logic",
+  "data": {
+    "use": [
+      "match",
+      "players",
+      "kills",
+      "soul_bags"
+    ],
+    "inputs": ["cdn", "replay"]
+  },
+  "sources": [
+    {
+      "id": "table",
+      "title": "Soul-bag table",
+      "page": "sources/overlay.html",
+      "size": [780, 726],
+      "options": [
+        {
+          "key": "team",
+          "label": "Team",
+          "group": "Content",
+          "values": [
+            ["", "Both teams"],
+            ["2", "Team 2 (Hidden King side)"],
+            ["3", "Team 3 (Archmother side)"]
+          ]
+        },
+        {
+          "key": "totals",
+          "label": "Team total rows",
+          "group": "Content",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ]
+        },
+        {
+          "key": "bags",
+          "label": "Bag counts",
+          "group": "Content",
+          "values": [
+            ["", "Off"],
+            ["1", "Picked Up and Dropped"],
+            ["2", "Every column"]
+          ],
+          "hint": "The number of bags after a total: 726 (3) is 726 souls from 3 bags."
+        },
+        {
+          "key": "ground",
+          "label": "On Ground column",
+          "group": "Content",
+          "values": [
+            ["", "Hidden"],
+            ["1", "Shown"]
+          ],
+          "hint": "The part of Lost still on the ground, which the team can still recover."
+        },
+        {
+          "key": "swing",
+          "label": "Total Soul Swing",
+          "group": "Content",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ],
+          "hint": "The gap between the teams’ Net totals and the team it favours."
+        },
+        {
+          "key": "legend",
+          "label": "Unclaimed and Expired",
+          "group": "Content",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ],
+          "hint": "A line under the stats: souls still on the ground and souls that timed out."
+        },
+        {
+          "key": "theme",
+          "label": "Theme",
+          "group": "Display",
+          "values": [
+            ["", "Dark"],
+            ["light", "Light"]
+          ]
+        },
+        {
+          "key": "fit",
+          "label": "Size",
+          "group": "Display",
+          "values": [
+            ["", "Fill the source"],
+            ["0", "Natural size"]
+          ],
+          "hint": "Natural size keeps the card at its own size, top left. Both shrink rather than cut anything off."
+        },
+        {
+          "key": "clock",
+          "label": "\"Stats as of\" clock",
+          "group": "Display",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ]
+        },
+        {
+          "key": "since",
+          "label": "\"Tracking since\" note",
+          "group": "Display",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ],
+          "hint": "Shown only when tracking started after 1:00, e.g. after a late join."
+        }
+      ],
+      "presets": [
+        ["", "Scoreboard: souls only"],
+        ["?bags=2", "Recap: every bag count"],
+        ["?team=2", "Team 2 only"],
+        ["?team=3", "Team 3 only"]
+      ]
+    },
+    {
+      "id": "teams",
+      "title": "Soul-bag team totals",
+      "page": "sources/overlay.html",
+      "size": [720, 210],
+      "options": [
+        {
+          "key": "bags",
+          "label": "Bag counts",
+          "group": "Content",
+          "values": [
+            ["", "Off"],
+            ["1", "Picked Up and Dropped"],
+            ["2", "Every column"]
+          ],
+          "hint": "The number of bags after a total: 726 (3) is 726 souls from 3 bags."
+        },
+        {
+          "key": "ground",
+          "label": "On Ground column",
+          "group": "Content",
+          "values": [
+            ["", "Hidden"],
+            ["1", "Shown"]
+          ],
+          "hint": "The part of Lost still on the ground, which the team can still recover."
+        },
+        {
+          "key": "swing",
+          "label": "Total Soul Swing",
+          "group": "Content",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ],
+          "hint": "The gap between the teams’ Net totals and the team it favours."
+        },
+        {
+          "key": "legend",
+          "label": "Unclaimed and Expired",
+          "group": "Content",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ],
+          "hint": "A line under the stats: souls still on the ground and souls that timed out."
+        },
+        {
+          "key": "theme",
+          "label": "Theme",
+          "group": "Display",
+          "values": [
+            ["", "Dark"],
+            ["light", "Light"]
+          ]
+        },
+        {
+          "key": "fit",
+          "label": "Size",
+          "group": "Display",
+          "values": [
+            ["", "Fill the source"],
+            ["0", "Natural size"]
+          ],
+          "hint": "Natural size keeps the card at its own size, top left. Both shrink rather than cut anything off."
+        },
+        {
+          "key": "clock",
+          "label": "\"Stats as of\" clock",
+          "group": "Display",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ]
+        },
+        {
+          "key": "since",
+          "label": "\"Tracking since\" note",
+          "group": "Display",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ],
+          "hint": "Shown only when tracking started after 1:00, e.g. after a late join."
+        }
+      ],
+      "presets": [
+        ["", "Souls only"],
+        ["?bags=1", "With bag counts"]
+      ]
+    },
+    {
+      "id": "biggest",
+      "title": "Biggest bag drop",
+      "page": "sources/overlay.html",
+      "size": [480, 270],
+      "options": [
+        {
+          "key": "team",
+          "label": "Team",
+          "group": "Content",
+          "values": [
+            ["", "Both teams"],
+            ["2", "Team 2 (Hidden King side)"],
+            ["3", "Team 3 (Archmother side)"]
+          ],
+          "hint": "Only drops by that team’s players."
+        },
+        {
+          "key": "worth",
+          "label": "Net worth change",
+          "group": "Content",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ],
+          "hint": "The dropper’s and picker’s souls before and after the bag, e.g. 9.1k → 8.1k."
+        },
+        {
+          "key": "theme",
+          "label": "Theme",
+          "group": "Display",
+          "values": [
+            ["", "Dark"],
+            ["light", "Light"]
+          ]
+        },
+        {
+          "key": "fit",
+          "label": "Size",
+          "group": "Display",
+          "values": [
+            ["", "Fill the source"],
+            ["0", "Natural size"]
+          ],
+          "hint": "Natural size keeps the card at its own size, top left. Both shrink rather than cut anything off."
+        },
+        {
+          "key": "clock",
+          "label": "\"Stats as of\" clock",
+          "group": "Display",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ]
+        },
+        {
+          "key": "since",
+          "label": "\"Tracking since\" note",
+          "group": "Display",
+          "values": [
+            ["", "Shown"],
+            ["0", "Hidden"]
+          ],
+          "hint": "Shown only when tracking started after 1:00, e.g. after a late join."
+        }
+      ],
+      "presets": [
+        ["", "With net worth change"],
+        ["?worth=0", "Without net worth change"]
+      ]
+    }
+  ],
+  "control": "control/panel.html",
+  "inspection": {
+    "title": "Soul report",
+    "page": "control/inspection.html"
+  },
+  "server": "server/index.js",
+  "demo": "assets/demo.json",
+  "permissions": [
+    "logic"
+  ],
+  "settings": [
+    {
+      "key": "clockLabel",
+      "label": "Clock label",
+      "type": "text",
+      "default": "Stats as of",
+      "hint": "The text before the time on every soul tracker source."
+    }
+  ],
+  "exports": [
+    {
+      "id": "tallies",
+      "title": "Export CSV",
+      "extension": "csv"
+    }
+  ]
+}

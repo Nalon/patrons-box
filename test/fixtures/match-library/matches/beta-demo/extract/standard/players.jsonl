@@ -1,0 +1,8 @@
+{"type":"player","tick":0,"clock":0,"player":1,"name":"ACarry_alt","team":2,"hero":1,"originalLane":1}
+{"type":"player","tick":0,"clock":0,"player":2,"name":"Alpha Support","team":2,"hero":2,"originalLane":4}
+{"type":"player","tick":0,"clock":0,"player":3,"name":"Beta Mid","team":3,"hero":3,"originalLane":1}
+{"type":"player","tick":0,"clock":0,"player":4,"name":"Beta Flex","team":3,"hero":4,"originalLane":4}
+{"type":"player_stats","tick":21120,"clock":660,"player":1,"m_iPlayerKills":1,"m_iDeaths":0,"m_iPlayerAssists":2,"m_iGoldNetWorth":13200,"m_iGold":13000,"m_iLevel":11,"m_iHeroDamage":3100,"m_iObjectiveDamage":600,"m_iLastHits":78,"m_iDenies":9}
+{"type":"player_stats","tick":21120,"clock":660,"player":2,"m_iPlayerKills":1,"m_iDeaths":1,"m_iPlayerAssists":1,"m_iGoldNetWorth":7800,"m_iGold":7600,"m_iLevel":8,"m_iHeroDamage":900,"m_iObjectiveDamage":100,"m_iLastHits":28,"m_iDenies":6}
+{"type":"player_stats","tick":21120,"clock":660,"player":3,"m_iPlayerKills":0,"m_iDeaths":2,"m_iPlayerAssists":0,"m_iGoldNetWorth":12000,"m_iGold":11800,"m_iLevel":10,"m_iHeroDamage":2800,"m_iObjectiveDamage":400,"m_iLastHits":70,"m_iDenies":7}
+{"type":"player_stats","tick":21120,"clock":660,"player":4,"m_iPlayerKills":1,"m_iDeaths":1,"m_iPlayerAssists":0,"m_iGoldNetWorth":8600,"m_iGold":8400,"m_iLevel":8,"m_iHeroDamage":1400,"m_iObjectiveDamage":120,"m_iLastHits":35,"m_iDenies":4}

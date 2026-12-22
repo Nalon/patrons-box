@@ -1,0 +1,17 @@
+{
+  "id": "alpha",
+  "kind": "demo",
+  "state": "finished",
+  "teamNames": {
+    "2": "Team Alpha",
+    "3": "Team Beta"
+  },
+  "players": 4,
+  "matchClock": 720,
+  "gameStart": 100,
+  "startedAt": 1700000001000,
+  "tags": ["scrim", "bo3"],
+  "series": "Series Block",
+  "opponent": "Team Beta",
+  "notes": "match library fixture — alpha"
+}

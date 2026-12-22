@@ -1,0 +1,36 @@
+import type { AppSettings, ThemeName } from '@/api/types';
+
+export function sourcePath(moduleId: string, sourceId: string): string {
+  return `/m/${moduleId}/${sourceId}`;
+}
+
+export function routeKey(choice: string | null | undefined): string {
+  return String(choice ?? '').split('?')[0];
+}
+
+export function sourceUrl(path: string, settings: AppSettings, program: string): string {
+  const [, , moduleId, sourceId] = path.split('/');
+  const saved = settings.sourceOptions?.[moduleId]?.[sourceId];
+  if (!saved && routeKey(program) === path) return program;
+  const options = new URLSearchParams(saved as Record<string, string> | undefined);
+  return options.size ? `${path}?${options}` : path;
+}
+
+export function withTheme(path: string, theme: ThemeName): string {
+  const url = new URL(path, typeof location !== 'undefined' ? location.origin : 'http://127.0.0.1');
+  url.searchParams.set('theme', theme);
+  return url.pathname + url.search;
+}
+
+export function matchPath(folder: string): string {
+  return `/matches/${encodeURIComponent(folder)}`;
+}
+
+/** The match folders listed in a `matches=` parameter. */
+export function folderList(params: URLSearchParams): string[] {
+  return [...new Set((params.get('matches') ?? '').split(',').filter(Boolean))];
+}
+
+export function comparePath(folders: string[]): string {
+  return `/matches/compare?matches=${encodeURIComponent(folders.join(','))}`;
+}

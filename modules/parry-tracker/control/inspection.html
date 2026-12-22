@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parry report</title>
+  <link rel="stylesheet" href="./files/control/inspection.css">
+</head>
+<body>
+  <main>
+    <header class="panel head">
+      <i class="bar"></i>
+      <div class="about"><h1>Parries</h1><p id="teams">Parry report</p></div>
+      <span id="clock" class="asof"></span>
+    </header>
+    <p id="status" role="status">Loading parries…</p>
+    <section id="summary" class="tiles" aria-label="Match totals"></section>
+    <section class="panel">
+      <h2>Players</h2>
+      <div class="scroll">
+        <table id="players">
+          <thead><tr><th>Player</th><th class="num">Parried</th><th class="num" id="deathHead" title="Died while parried or soon after">Parry deaths</th><th>Parried by</th><th class="num" title="Damage taken while parried">Damage taken</th><th class="num" id="ampHead">+25% part</th><th class="num" title="Rebuttal's returned hits plus its damage buff">Rebuttal</th><th class="num" title="Times this player parried someone">Parries landed</th><th class="num" title="Enemies who died after this player parried them">Deaths caused</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Every parry</h2>
+      <div class="scroll">
+        <table id="parries">
+          <thead><tr><th>Clock</th><th>Parried</th><th>By</th><th class="num">Seconds</th><th class="num">Hits taken</th><th class="num">Damage taken</th><th class="num" id="ampHead2">+25% part</th><th class="num" title="Rebuttal's returned hit plus its damage buff">Rebuttal</th><th>Death</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./files/control/inspection.js"></script>
+</body>
+</html>

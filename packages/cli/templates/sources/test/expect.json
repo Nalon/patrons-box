@@ -1,0 +1,4 @@
+{
+  "replay": { "records": { "players": [1000, null], "kills": [1, null] } },
+  "cdn": { "records": { "players": [1000, null], "kills": [1, null] } }
+}

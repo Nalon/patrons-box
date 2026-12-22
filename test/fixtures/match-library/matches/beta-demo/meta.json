@@ -1,0 +1,17 @@
+{
+  "id": "beta",
+  "kind": "demo",
+  "state": "finished",
+  "teamNames": {
+    "2": "Team Alpha",
+    "3": "Team Beta"
+  },
+  "players": 4,
+  "matchClock": 660,
+  "gameStart": 100,
+  "startedAt": 1700000002000,
+  "tags": ["scrim"],
+  "series": "Series Block",
+  "opponent": "Team Beta",
+  "notes": "match library fixture — beta (renamed carry)"
+}

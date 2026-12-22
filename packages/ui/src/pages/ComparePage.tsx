@@ -1,0 +1,41 @@
+import { Link, useSearchParams } from 'react-router-dom';
+import { ReportTabs } from '@/components/ReportTabs';
+import { teamsLabel } from '@/lib/match';
+import { compareReports } from '@/lib/reports';
+import { folderList, matchPath, withTheme } from '@/lib/urls';
+import { useLive } from '@/state/LiveStore';
+import { useTheme } from '@/theme/ThemeProvider';
+
+/** Several matches in one report, for modules that declare `"compare": true`. */
+export function ComparePage() {
+  const { modules, snapshot } = useLive();
+  const { theme } = useTheme();
+  const [searchParams] = useSearchParams();
+  const folders = folderList(searchParams);
+  const query = `matches=${encodeURIComponent(folders.join(','))}`;
+  const reports = compareReports(modules);
+  const rows = snapshot?.history?.matches ?? [];
+
+  return (
+    <div className="match-layout">
+      <div className="page-header">
+        <div>
+          <p className="muted"><Link to={folders.length ? `/matches?${query}` : '/matches'}>← Matches</Link></p>
+          <h1>Compare {folders.length} matches<span>.</span></h1>
+          <div className="chip-row">
+            {folders.map((folder) => {
+              const row = rows.find((match) => match.folder === folder);
+              return <Link className="chip" key={folder} to={matchPath(folder)}>{row ? `${row.id} · ${teamsLabel(row.teamNames)}` : folder}</Link>;
+            })}
+          </div>
+        </div>
+      </div>
+      {folders.length < 2 || !reports.length ? (
+        <div className="empty-state">
+          <strong>{folders.length < 2 ? 'Tick at least two matches to compare.' : 'No module can compare matches.'}</strong>
+          <p className="muted">{folders.length < 2 ? 'Go back to Matches and tick the ones you want.' : 'Install or enable a module with a comparison report.'}</p>
+        </div>
+      ) : <ReportTabs reports={reports} hrefFor={(path) => `${withTheme(path, theme)}&${query}`} />}
+    </div>
+  );
+}
