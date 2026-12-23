@@ -16,6 +16,11 @@ export function sourceUrl(path: string, settings: AppSettings, program: string):
   return options.size ? `${path}?${options}` : path;
 }
 
+/** The address of a source page that keeps following the options saved in Studio. */
+export function followingUrl(path: string): string {
+  return `${path}?options=saved`;
+}
+
 export function withTheme(path: string, theme: ThemeName): string {
   const url = new URL(path, typeof location !== 'undefined' ? location.origin : 'http://127.0.0.1');
   url.searchParams.set('theme', theme);

@@ -242,7 +242,7 @@ Every source and control page loads one script:
 | `m.on(item, fn)` / `m.history(item, {from, to})` | New records / earlier ones. When a past match is pinned, history is that match's |
 | `m.state` | The module's server state (Logic), kept up to date |
 | `m.settings` | Producer settings, updated live |
-| `m.options` | This source's URL options, parsed and defaulted from the manifest |
+| `m.options` | This source's URL options, parsed and defaulted from the manifest. With `?options=saved` the server redirects to the options saved in Studio, and the SDK reloads the page when they change |
 | `m.command(name, data)` | Calls a server command (Logic), e.g. a correction from the control panel |
 | `ui.*` | Shared look and helpers: hero icon URL, soul icon, team colours and names, number and clock formatting (`27.5k`, `16:55`), theme, fit-to-size, safe HTML escaping |
 | `m.demo` | `true` with `&demo=1`: the SDK serves the module's sample data or a built-in sample match, so graphics can be designed without a game |

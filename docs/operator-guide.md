@@ -44,9 +44,9 @@ For dedicated OBS sources, select the source in **Studio** and copy its **Dedica
 
 ### Overlay URL options
 
-In **Studio**, select a Soul tracker source, then use its options panel to edit the saved options or start from a preset. Unsaved options show in Preview only. Select **Save options** to use them in the global broadcast. **Copy** under Dedicated OBS URL gives you a URL with the saved options. A dedicated OBS source keeps the options in the URL you pasted into OBS, so copy it again after making changes. From **Modules**, each source also has **Configure in Studio →**. Player pickers, here and under **Modules**, list the players of the match the graphics show (the live match, or the past match pinned to graphics) by name and team.
+In **Studio**, select a Soul tracker source, then use its options panel to edit the saved options or start from a preset. Unsaved options show in Preview only. Select **Save options** to use them in the global broadcast and in dedicated OBS sources that follow Studio. **Copy** under Dedicated OBS URL gives you a URL ending in `?options=saved`: paste it into OBS once, and each **Save options** reloads that graphic with the new options straight away, on air included. Tick **Keep these options fixed in the URL** before copying for a URL that carries the options saved now and ignores later changes, for example to show the same graphic twice with different options. URLs copied before this was added are fixed too; copy the source again to make it follow Studio. From **Modules**, each source also has **Configure in Studio →**. Player pickers, here and under **Modules**, list the players of the match the graphics show (the live match, or the past match pinned to graphics) by name and team.
 
-You can also add query parameters directly to a specific page, for example `/m/soul-tracker/table?bags=2&team=3`. Leaving an option out uses the page default.
+You can also add query parameters directly to a specific page, for example `/m/soul-tracker/table?bags=2&team=3`. Leaving an option out uses the page default. With `options=saved`, the options saved in Studio replace any given in the URL, and a page with `demo=1` picks up changes only when it is refreshed.
 
 | Option | Values | Default | Views | Effect |
 |---|---|---|---|---|

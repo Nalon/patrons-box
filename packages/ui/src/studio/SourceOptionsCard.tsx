@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AppSettings, CatalogModule, ModuleSource } from '@/api/types';
 import { playerChoices } from '@/lib/players';
 import { byGroup, optionField, presetValues, sameValues } from '@/lib/sourceOptions';
-import { sourceUrl } from '@/lib/urls';
+import { followingUrl, sourceUrl } from '@/lib/urls';
 import { useLive } from '@/state/LiveStore';
 
 type Values = Record<string, string>;
@@ -43,6 +43,7 @@ function SourceForm({ path, mod, source, onDraft }: {
   const saved = settings.sourceOptions?.[mod.id]?.[source.id] ?? {};
   const [draft, setDraft] = useState<Values | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fixed, setFixed] = useState(false);
   const values = draft ?? saved;
   const dirty = draft !== null && !sameValues(draft, saved);
   const options = source.options ?? [];
@@ -56,7 +57,7 @@ function SourceForm({ path, mod, source, onDraft }: {
   }, [path, draft, dirty, onDraft]);
   useEffect(() => () => onDraft(path, null), [path, onDraft]);
 
-  const relative = sourceUrl(path, settings, snapshot?.program ?? '');
+  const relative = fixed || !options.length ? sourceUrl(path, settings, snapshot?.program ?? '') : followingUrl(path);
   const full = `${window.location.origin}${relative}`;
 
   const save = async () => {
@@ -154,6 +155,19 @@ function SourceForm({ path, mod, source, onDraft }: {
           <a className="button-link" href={relative} target="_blank" rel="noopener noreferrer">Open ↗</a>
         </span>
       </label>
+      {options.length ? (
+        <>
+          <label className="source-url-fixed">
+            <input type="checkbox" checked={fixed} onChange={(event) => setFixed(event.target.checked)} />
+            Keep these options fixed in the URL
+          </label>
+          <small className="muted">
+            {fixed
+              ? 'Uses the options saved now. Later changes in Studio don’t reach it.'
+              : 'Follows Studio: Save options changes this graphic in OBS straight away.'}
+          </small>
+        </>
+      ) : null}
     </section>
   );
 }

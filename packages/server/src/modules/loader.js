@@ -106,6 +106,8 @@ export function readManifest(directory, { requireDirectoryId = true } = {}) {
     for (const source of manifest.sources) {
         if (reserved.has(source.id)) throw new Error('reserved source ID');
         unique(source.options ?? [], 'key');
+        // ?options=saved makes a page follow the options saved in Studio.
+        if (source.options?.some(({ key }) => key === 'options')) throw new Error('reserved option key "options"');
     }
     for (const setting of manifest.settings ?? []) if (!settingValue(setting, setting.default)) throw new Error(`invalid default for ${setting.key}`);
     for (const page of [...manifest.sources.map((source) => source.page), manifest.control, ...inspections.map(({ page }) => page)].filter(Boolean)) {
