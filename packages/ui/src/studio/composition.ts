@@ -26,6 +26,41 @@ export function moveLayer(routes: readonly string[], route: string, step: 1 | -1
   return next;
 }
 
+/** Take a layer out of the stack and put it back in at `index`. */
+export function moveLayerTo(routes: readonly string[], route: string, index: number): string[] {
+  if (!routes.includes(route)) return [...routes];
+  const next = routes.filter((other) => other !== route);
+  next.splice(Math.max(0, index), 0, route);
+  return next;
+}
+
+/** A row of the Layers list, measured before a drag moves anything. */
+export type RowBox = { top: number; height: number };
+
+/**
+ * Where a row dragged `dy` px would land: the slot it takes, that slot's top, and how far each row moves to make room.
+ * It passes a neighbour once its leading edge is over the neighbour's middle.
+ */
+export function rowDrag(rows: readonly RowBox[], from: number, dy: number): { to: number; slotTop: number; shifts: number[] } {
+  const dragged = rows[from];
+  const top = dragged.top + dy;
+  const bottom = top + dragged.height;
+  const middle = (row: RowBox) => row.top + row.height / 2;
+  let to = from;
+  while (to < rows.length - 1 && bottom > middle(rows[to + 1])) to += 1;
+  while (to > 0 && top < middle(rows[to - 1])) to -= 1;
+
+  const gap = rows.length > 1 ? rows[1].top - rows[0].top - rows[0].height : 0;
+  const room = dragged.height + gap;
+  const shifts = rows.map((_, index) => {
+    if (index > from && index <= to) return -room;
+    if (index < from && index >= to) return room;
+    return 0;
+  });
+  const slotTop = to > from ? rows[to].top + rows[to].height - dragged.height : rows[to].top;
+  return { to, slotTop, shifts };
+}
+
 export type TransitionPlan = {
   broadcastSources: string[];
   positions: Array<{ route: string; position: Position }>;

@@ -13,11 +13,12 @@ import {
   type Transform,
 } from '@/studio/geometry';
 import { MonitorCanvas, type LayerSpec } from '@/studio/MonitorCanvas';
+import { LayerList } from '@/studio/LayerList';
 import { MatchBanner } from '@/studio/MatchBanner';
 import { MatchControls } from '@/studio/MatchControls';
 import { PositionCard } from '@/studio/PositionCard';
 import { SourceOptionsCard } from '@/studio/SourceOptionsCard';
-import { moveLayer, previewRoutes, transitionPlan } from '@/studio/composition';
+import { previewRoutes, transitionPlan } from '@/studio/composition';
 import { post } from '@/api/client';
 import type { AppSettings } from '@/api/types';
 
@@ -458,62 +459,22 @@ export function StudioPage() {
             <header className="card-head card-head-spaced">
               <div>
                 <h2>Layers</h2>
-                <p>Front layer first. A new order shows in Preview until you send it to Program.</p>
+                <p>Front layer first. Drag to reorder. A new order shows in Preview until you send it to Program.</p>
               </div>
               <span className="nav-count">{previewLayers.length || ''}</span>
             </header>
-            <div id="active-layers-list" role="list">
-              {previewLayers.length === 0 ? <p className="muted" id="active-layers-empty">No layers yet.</p> : null}
-              {[...previewLayers].reverse().map(({ route: path }, index) => {
-                const entry = sourceEntries.get(path);
-                const label = entry ? `${entry.module} / ${entry.title}` : path;
-                const selected = path === selection?.route;
-                const liveOn = liveRoutes.includes(path);
-                const move = (step: 1 | -1) => setPreviewOrder(moveLayer(plan.broadcastSources, path, step));
-                return (
-                  <div className={`active-layer${selected ? ' selected' : ''}`} key={path} role="listitem">
-                    <button
-                      type="button"
-                      className="active-layer-select"
-                      aria-pressed={selected}
-                      onClick={() => select('preview', path)}
-                    >
-                      {label}
-                      {liveOn ? null : <span className="tag">Staged</span>}
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      aria-label={`Bring ${label} forward`}
-                      title="Bring forward"
-                      disabled={busy || index === 0}
-                      onClick={() => move(1)}
-                    >
-                      ▲
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      aria-label={`Send ${label} back`}
-                      title="Send back"
-                      disabled={busy || index === previewLayers.length - 1}
-                      onClick={() => move(-1)}
-                    >
-                      ▼
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={busy}
-                      title={liveOn ? 'Take it off Program now' : 'Take it off Preview'}
-                      onClick={() => (liveOn ? void toggleLive(path, false) : setStaged(''))}
-                    >
-                      {liveOn ? 'Remove' : 'Unstage'}
-                    </button>
-                  </div>
-                );
+            <LayerList
+              id="active-layers-list"
+              layers={[...previewLayers].reverse().map(({ route }) => {
+                const entry = sourceEntries.get(route);
+                return { route, label: entry ? `${entry.module} / ${entry.title}` : route, live: liveRoutes.includes(route) };
               })}
-            </div>
+              selectedRoute={selection?.route ?? ''}
+              busy={busy}
+              onSelect={(route) => select('preview', route)}
+              onReorder={(routes) => setPreviewOrder([...routes].reverse())}
+              onRemove={(route) => (liveRoutes.includes(route) ? void toggleLive(route, false) : setStaged(''))}
+            />
           </section>
           <MatchControls />
         </div>
