@@ -143,7 +143,11 @@ function activeRoutes(snapshot) {
 }
 
 live('overlay', {
-    hello: (d) => showAll(activeRoutes(d), d.settings?.sourcePositions ?? {}, d.sourceSizes ?? {}),
+    hello: (d) => {
+        // Only hidden: the layers stay loaded and keep updating, so they come back at once.
+        stage.classList.toggle('blank', d.settings?.broadcastBlank === true);
+        showAll(activeRoutes(d), d.settings?.sourcePositions ?? {}, d.sourceSizes ?? {});
+    },
 });
 
 if (typeof ResizeObserver === 'function') {

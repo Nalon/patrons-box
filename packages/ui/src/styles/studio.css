@@ -68,6 +68,15 @@
   outline: none;
 }
 
+/* Blank broadcast: still editable here, dimmed because OBS shows none of it. */
+.monitor-screen.blank .monitor-stage {
+  opacity: 0.3;
+}
+
+.monitor-blank-tag {
+  margin-left: auto;
+}
+
 .monitor-screen.editing {
   cursor: grab;
 }
@@ -188,12 +197,36 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
+  justify-content: space-between;
+  gap: 0.55rem 1.5rem;
   padding: 0.65rem;
   border-radius: var(--radius);
   border: 1px solid var(--line-soft);
   background: var(--panel);
+}
+
+.transition-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.transition-preview {
+  flex: 1 1 auto;
+}
+
+/* Same width for both labels, so Clear Program never moves under the pointer. */
+.blank-btn {
+  min-width: 9.5rem;
+}
+
+button.blank-btn.active,
+button.blank-btn.active:hover:not(:disabled) {
+  color: var(--warning);
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, var(--field));
+  font-weight: 600;
 }
 
 .transition-bar .send-btn {

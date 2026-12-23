@@ -143,6 +143,8 @@ export type SessionInfo = {
 export type AppSettings = {
   broadcast?: string;
   broadcastSources?: string[];
+  /** /broadcast shows nothing while its layers stay set up. */
+  broadcastBlank?: boolean;
   teamNames?: { 2?: string; 3?: string };
   sourceOptions?: Record<string, Record<string, Record<string, string>>>;
   sourcePositions?: Record<string, SourceTransform>;

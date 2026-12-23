@@ -34,6 +34,8 @@ type Props = {
   layers: LayerSpec[];
   selectedRoute: string;
   locked?: boolean;
+  /** The layers are set up but hidden from viewers. */
+  blank?: boolean;
   onSelect: (route: string) => void;
   onCommit: (route: string, transform: Transform) => void;
   onTransformPreview?: (route: string, transform: Transform | null) => void;
@@ -58,6 +60,7 @@ export function MonitorCanvas({
   layers,
   selectedRoute,
   locked = false,
+  blank = false,
   onSelect,
   onCommit,
   onTransformPreview,
@@ -246,11 +249,12 @@ export function MonitorCanvas({
     <section className="monitor-card card">
       <div className="monitor-head">
         <h3>{label}</h3>
-        <span className={`tag${hasContent ? ' good' : ''}`}>{hasContent ? `${layers.length} layer${layers.length === 1 ? '' : 's'}` : 'Clear'}</span>
+        {blank ? <span className="tag warning monitor-blank-tag">Blank in OBS</span> : null}
+        <span className={`tag${hasContent && !blank ? ' good' : ''}`}>{hasContent ? `${layers.length} layer${layers.length === 1 ? '' : 's'}` : 'Clear'}</span>
       </div>
       <div
         ref={screenRef}
-        className={`monitor-screen${hasContent && !locked ? ' editing' : ''}${locked ? ' locked-on-air' : ''}`}
+        className={`monitor-screen${hasContent && !locked ? ' editing' : ''}${locked ? ' locked-on-air' : ''}${blank ? ' blank' : ''}`}
         tabIndex={hasContent && !locked ? 0 : -1}
         aria-label={`${label} canvas. Drag a layer, or move the selected one with the arrow keys`}
         onKeyDown={nudge}

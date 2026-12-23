@@ -25,7 +25,7 @@
 //   POST /api/replay-upload                                        local replay: octet-stream (?name=&mode=) or multipart/form-data
 //                                                                  (file|replay part, mode field) -> {ok, match: {id, folder, filename, mode, size}}
 //   POST /api/sync {clock:"7:01"}  /api/nudge {seconds}
-//        /api/settings {...}                                       broadcast / broadcastSources / sourcePositions
+//        /api/settings {...}                                       broadcast / broadcastSources / broadcastBlank / sourcePositions
 // Module CSV and other exports: GET /api/modules/<id>/export/<name>
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
