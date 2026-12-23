@@ -87,6 +87,17 @@ Follow the [project rules](CONTRIBUTING.md#project-rules), and also:
 - If a feature works on only one input (live broadcast or replay), tell the user.
 - When a change needs a restart, tell the user: stop the app with Ctrl+C, then run `npm install`, `npm run build` and `npm start` from the repository root.
 
+### Git and pull requests
+
+These apply to every branch, commit and pull request, including ones made for the maintainer. The formats and allowed types are in [CONTRIBUTING.md](CONTRIBUTING.md#branch-commit-and-pull-request-names).
+
+- Name branches by [Conventional Branch](https://conventionalbranch.org/), such as `feature/studio-page-improvements`. Rename a branch that a tool named differently before pushing it.
+- Write commit messages and pull request titles by [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), such as `feat(studio): reorder layers by drag and drop`.
+- Put each separate feature or fix in its own commit, with its tests and docs.
+- Don't commit to `main` directly. Open pull requests against `main`, and say in the description what changed, why, and how it was tested.
+- Never merge a pull request or turn on auto-merge. A maintainer reviews it first.
+- Commit, push or open a pull request only when the user asks. Don't rewrite commits that are already pushed unless the user asks for that.
+
 ## Notes
 
 The app discovers module folders in `modules/` while running. Module creation, installation, and removal belong to the CLI or filesystem. The control panel configures modules and routes their declared sources. On Windows, use `npm.cmd` if PowerShell blocks the npm script shim.

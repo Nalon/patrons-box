@@ -30,8 +30,8 @@ Every module names its author (your GitHub username) and the GitHub URL where it
 
 ## Send a pull request
 
-1. Fork the repository and branch from `main`.
-2. Keep the change to one topic. For a large feature or a new bundled module, open an issue first so nobody does work that won’t be merged.
+1. Fork the repository and branch from `main`, with a [conventional branch name](#branch-commit-and-pull-request-names).
+2. Keep the change to one topic. For a large feature or a new bundled module, open an issue first so nobody does work that won’t be merged. Give each separate feature or fix its own commit.
 3. Run the checks:
 
    ```sh
@@ -41,7 +41,32 @@ Every module names its author (your GitHub username) and the GitHub URL where it
    ```
 
 4. Update the docs your change affects: a module’s `README.md`, the [module guide](docs/module-guide.md), the [operator guide](docs/operator-guide.md), or this file.
-5. Open the pull request against `main`. Say what changed and how you tested it, with a screenshot for anything visible. GitHub runs lint, the build, the tests and the module checks.
+5. Open the pull request against `main`, with a [conventional title](#branch-commit-and-pull-request-names). In the description, say what changed, why, and how you tested it, with a screenshot for anything visible. GitHub runs lint, the build, the tests and the module checks.
+6. Wait for a maintainer’s review. Don’t merge before it is approved and the checks pass, even if GitHub lets you.
+
+## Branch, commit and pull request names
+
+**Branches** follow [Conventional Branch](https://conventionalbranch.org/): `<type>/<description>`, in lowercase with hyphens.
+
+| Type | For | Example |
+|---|---|---|
+| `feature/` | New features and improvements | `feature/studio-page-improvements` |
+| `bugfix/` | Bug fixes | `bugfix/clock-drift-after-pause` |
+| `hotfix/` | Urgent fixes | `hotfix/broadcast-page-crash` |
+| `release/` | Preparing a release | `release/v1.2.0` |
+| `chore/` | Docs, dependencies and other upkeep | `chore/update-contributing-guide` |
+
+**Commits and pull request titles** follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `<type>(<scope>): <description>`. The scope is optional and names the part you changed, such as `studio`, `sdk` or a module ID.
+
+```
+feat(studio): reorder layers by drag and drop
+fix(soul-tracker): count bags that expire during a pause
+docs(readme): clarify the live data delay
+```
+
+- Use `feat` for a feature and `fix` for a bug fix. Otherwise use `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`.
+- Write the description as a short instruction (“add”, not “added”), without a period at the end. Explain what changed and why in the body when the title isn’t enough.
+- Mark a breaking change with `!` before the colon, as in `feat(sdk)!: rename the clock option`, and explain it in a `BREAKING CHANGE:` footer.
 
 ## Project rules
 
