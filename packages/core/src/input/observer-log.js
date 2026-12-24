@@ -2,11 +2,10 @@
 //  - the latest broadcast URL ("Playing Broadcast (...)" or "[HLTV Broadcast] ... stream <url>/sync")
 //  - clock-sync anchors: the tick the client is playing, from "Stream State ... -> Delta Frames" lines
 //  - when the client stops watching ("-> Stop")
+//  - 'active' at the first line written since it started ({ restarted }: the game began a new log), 'error' once the log can't be read any more (it has stopped then)
 // See docs/broadcast-stream.md, sections 4.2 and 4.2b.
 import { EventEmitter } from 'node:events';
-import { existsSync, readFileSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
-import path from 'node:path';
 
 const URL_RE = /(https?:\/\/[^\s)]+\/tv\/\d+_\d+)/;
 const URL_LINE_RE = /Playing Broadcast \(|\[HLTV Broadcast\].*stream https?:\/\//;
@@ -14,22 +13,6 @@ const URL_LINE_RE = /Playing Broadcast \(|\[HLTV Broadcast\].*stream https?:\/\/
 const STATE_RE = /\[HLTV Broadcast\]\s+(\d+)\.\s+Stream State (.+?) -> (.+?), fragment (-?\d+)/;
 const TICK_STATES = new Set(['Full Frame', 'Before Delta Frames', 'Delta Frames']);
 const TS_RE = /^(\d\d)\/(\d\d) (\d\d):(\d\d):(\d\d)/;
-
-export function findConsoleLog() {
-    const candidates = [];
-    const roots = [process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', process.env.ProgramFiles || 'C:\\Program Files'];
-    for (const root of roots) {
-        const steam = path.join(root, 'Steam');
-        candidates.push(path.join(steam, 'steamapps', 'common', 'Deadlock', 'game', 'citadel', 'console.log'));
-        const vdf = path.join(steam, 'steamapps', 'libraryfolders.vdf');
-        if (existsSync(vdf)) {
-            for (const m of readFileSync(vdf, 'utf8').matchAll(/"path"\s+"([^"]+)"/g)) {
-                candidates.push(path.join(m[1].replace(/\\\\/g, '\\'), 'steamapps', 'common', 'Deadlock', 'game', 'citadel', 'console.log'));
-            }
-        }
-    }
-    return candidates.find((p) => existsSync(p)) ?? null;
-}
 
 function lineTime(line) {
     const m = TS_RE.exec(line);
@@ -41,11 +24,15 @@ function lineTime(line) {
 }
 
 export class ObserverLog extends EventEmitter {
-    constructor(file, { pollMs = 50, historyBytes = 4 * 1024 * 1024 } = {}) {
+    constructor(file, { pollMs = 50, historyBytes = 4 * 1024 * 1024, graceMs = 5000 } = {}) {
         super();
         this.file = file;
         this.pollMs = pollMs;
         this.historyBytes = historyBytes;
+        this.graceMs = graceMs;
+        this.reading = false;
+        this.failingSince = null;
+        this.active = false;
         this.pos = 0;
         this.partial = '';
         this.timer = null;
@@ -56,15 +43,35 @@ export class ObserverLog extends EventEmitter {
         const { size } = await stat(this.file);
         this.pos = Math.max(0, size - this.historyBytes);
         await this._read(true);
-        this.timer = setInterval(() => this._read(false).catch((e) => this.emit('error', e)), this.pollMs);
+        this.timer = setInterval(() => this._poll(), this.pollMs);
+    }
+
+    async _poll() {
+        if (this.reading) return; // a slow share: one read at a time, or lines would be read twice
+        this.reading = true;
+        try {
+            await this._read(false);
+            this.failingSince = null;
+        } catch (error) {
+            // The game replaces the log when it starts, so a short gap is normal.
+            this.failingSince ??= Date.now();
+            if (Date.now() - this.failingSince >= this.graceMs) {
+                this.stop();
+                this.emit('error', error);
+            }
+        } finally {
+            this.reading = false;
+        }
     }
 
     stop() { clearInterval(this.timer); }
 
     async _read(history) {
         const { size } = await stat(this.file);
-        if (size < this.pos) { this.pos = 0; this.partial = ''; } // log was truncated (game restarted)
+        const restarted = size < this.pos;
+        if (restarted) { this.pos = 0; this.partial = ''; } // log was truncated (game restarted)
         if (size === this.pos) return;
+        if (!history && !this.active) { this.active = true; this.emit('active', { restarted }); }
         const cutHistory = history && this.pos > 0;
         const fh = await open(this.file, 'r');
         try {
@@ -81,7 +88,8 @@ export class ObserverLog extends EventEmitter {
                 if (URL_LINE_RE.test(line)) {
                     const m = URL_RE.exec(line);
                     if (m) {
-                        if (history && lastUrl?.url !== m[1]) { lastAnchor = null; lastStop = null; }
+                        if (history && lastUrl?.url !== m[1]) lastAnchor = null;
+                        if (history) lastStop = null; // playing (again)
                         lastUrl = { url: m[1], at: lineTime(line) };
                     }
                 }
@@ -102,7 +110,7 @@ export class ObserverLog extends EventEmitter {
             }
             if (history) {
                 // "active": the client is still playing it (anchor after the URL, no Stop since).
-                if (lastUrl) this.emit('url', { ...lastUrl, history: true, active: !!lastAnchor && lastAnchor.at >= lastUrl.at });
+                if (lastUrl) this.emit('url', { ...lastUrl, history: true, active: !!lastAnchor && lastAnchor.at >= lastUrl.at, stopped: !!lastStop && !lastAnchor });
                 if (lastAnchor && (!lastStop || lastAnchor.at >= lastStop.at)) this.emit('anchor', { ...lastAnchor, history: true });
             }
         } finally {

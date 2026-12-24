@@ -160,11 +160,21 @@ export type Snapshot = {
   sourceSizes?: Record<string, NativeSize>;
   session: SessionInfo | null;
   observer?: {
-    log?: string;
+    log?: string | null;
     lastUrl?: string | null;
     anchored?: boolean;
     stopped?: boolean;
     following?: boolean;
+    /** Why Following turned itself off: see lib/observer.ts. */
+    problem?: string | null;
+    /** Following is on, but console.log hasn't been written since then. */
+    quietSince?: number | null;
+    /** The app can open a file dialog. */
+    canBrowse?: boolean;
+    /** Deadlock location the producer chose; null: Steam's usual folders. */
+    path?: string | null;
+    /** Set with --log when the app was started. */
+    fixedPath?: string | null;
   };
   /** Players of the match graphics show (pinned past match, else live): fills player pickers. */
   roster?: RosterPlayer[];

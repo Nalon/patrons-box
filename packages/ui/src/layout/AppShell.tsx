@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import type { Snapshot } from '@/api/types';
+import { ObserverDialog } from '@/components/ObserverDialog';
+import { observerProblem } from '@/lib/observer';
 import { useLive } from '@/state/LiveStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { clockText } from '@/lib/clock';
@@ -165,16 +168,19 @@ function FollowToggle() {
   const { snapshot, clock, command, notify } = useLive();
   const [busy, setBusy] = useState(false);
   const following = !!snapshot?.observer?.following;
-  const hasLog = !!snapshot?.observer?.log;
+  const problem = observerProblem(snapshot?.observer);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const quietSince = following ? snapshot?.observer?.quietSince : null;
   const detail = following
-    ? (clock ? `HUD ${clockText(clock.displayClock)}` : hasLog ? 'Checking console log' : 'Waiting for console log')
-    : 'Off · click to follow live';
+    ? (clock ? `HUD ${clockText(clock.displayClock)}` : 'Waiting for a match')
+    : problem?.short ?? 'Off · click to follow live';
 
   const toggle = async () => {
     setBusy(true);
     try {
-      await command(following ? 'stop-follow' : 'follow');
-      notify(following ? 'Following off' : 'Following the observer');
+      const { observer } = await command<{ observer: Snapshot['observer'] }>(following ? 'stop-follow' : 'follow');
+      if (observerProblem(observer)) setSettingsOpen(true); // it stayed off: say why, and where to fix it
+      else notify(following ? 'Following off' : 'Following the observer');
     } catch {
       /* notified */
     } finally {
@@ -183,22 +189,39 @@ function FollowToggle() {
   };
 
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={following}
-      className={`rail-footer follow-toggle${following ? ' on' : ''}`}
-      id="follow-toggle"
-      disabled={busy || !snapshot}
-      onClick={() => void toggle()}
-      title={following ? 'Stop following the observer’s live match' : 'Follow the observer’s live match from the console log'}
-    >
-      <span className={`signal-dot${following ? ' live' : ''}`} aria-hidden="true" />
-      <span className="follow-copy">
-        <strong>{following ? 'Following' : 'Observer'}</strong>
-        <small>{detail}</small>
-      </span>
-      <span className="follow-switch" aria-hidden="true"><i /></span>
-    </button>
+    <div className="follow-block">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={following}
+        className={`rail-footer follow-toggle${following ? ' on' : ''}${problem ? ' problem' : ''}`}
+        id="follow-toggle"
+        disabled={busy || !snapshot}
+        onClick={() => void toggle()}
+        title={following ? 'Stop following the observer’s live match' : 'Follow the observer’s live match from the console log'}
+      >
+        <span className={`signal-dot${following ? ' live' : ''}`} aria-hidden="true" />
+        <span className="follow-copy">
+          <strong>{following ? 'Following' : 'Observer'}</strong>
+          <small>{detail}</small>
+        </span>
+        <span className="follow-switch" aria-hidden="true"><i /></span>
+      </button>
+      {quietSince ? (
+        <p className="follow-hint" role="status">
+          console.log was last written {new Date(quietSince).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.
+          If Deadlock is open now, it was launched without -condebug.
+        </p>
+      ) : null}
+      <button
+        type="button"
+        className={problem ? 'secondary follow-settings alert' : 'text-button follow-settings'}
+        disabled={!snapshot}
+        onClick={() => setSettingsOpen(true)}
+      >
+        {problem ? problem.action : 'Deadlock location'}
+      </button>
+      {settingsOpen ? <ObserverDialog onClose={() => setSettingsOpen(false)} /> : null}
+    </div>
   );
 }

@@ -13,9 +13,13 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, watch } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defaultDataDir, DEFAULT_CDN_BASE, DEFAULT_TEAM_NAMES, findConsoleLog, findRecording, fetchReplay, HeroIcons, ObserverLog, parseBroadcastInput, replayFile, writeJson } from '@patrons-box/core';
+import {
+    checkConsoleLog, consoleLogAt, defaultDataDir, DEFAULT_CDN_BASE, DEFAULT_TEAM_NAMES, findRecording, fetchReplay, HeroIcons,
+    locateConsoleLog, ObserverLog, parseBroadcastInput, replayFile, writeJson,
+} from '@patrons-box/core';
 import { parseConnectRequest } from './connect-input.js';
 import { startServer } from './http.js';
+import { canBrowse, pickDeadlockFile } from './pick-file.js';
 import { Session } from './session.js';
 import { randomUUID } from 'node:crypto';
 import {
@@ -32,6 +36,8 @@ const DEFAULT_PORT = 8787;
 // "Final numbers" for a finished match: replay so fast that the clock is always past what has been read,
 // so the whole match is processed as quickly as it can be parsed (about a minute) and ends on the final tallies.
 const FINAL_SPEED = 1e6;
+/** A console.log untouched for this long is probably from an earlier launch. */
+const LOG_QUIET_MS = 15 * 60_000;
 
 function parseArgs(argv) {
     const a = { port: DEFAULT_PORT, data: defaultDataDir, cdn: DEFAULT_CDN_BASE, speed: 1, log: null, noLog: false, backfill: true };
@@ -58,6 +64,14 @@ function parseArgs(argv) {
     return a;
 }
 
+const LOG_PROBLEMS = {
+    disabled: 'the app was started with --no-log',
+    'not-found': 'Deadlock was not found in Steam\'s usual folders. Choose its location in the app',
+    'path-missing': 'the Deadlock location can\'t be reached',
+    'no-log': 'there is no console.log. Launch Deadlock with -condebug',
+    unreadable: 'console.log can\'t be opened',
+    lost: 'console.log can no longer be read',
+};
 const fmt = (s) => (s == null ? '--:--' : `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`);
 const readMeta = (dir) => { try { return JSON.parse(readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { return null; } };
 const teamNames = (names) => Object.fromEntries(Object.entries(DEFAULT_TEAM_NAMES).map(([side, fallback]) => {
@@ -78,6 +92,7 @@ class App {
         this.observer = { log: null, lastUrl: null, anchor: null, stopped: false };
         // Off until the producer turns Following on; console.log is only read while it is on.
         this.observerLog = null;
+        this.logProblem = null; // why Following turned itself off: a key of LOG_PROBLEMS
         this.followLog = this.settings.followConsole === true && !args.noLog && !(args.url || args.demo || args.archive || args.match);
         this.sessionIntent = 0;
         this.broadcast = () => {};
@@ -322,7 +337,9 @@ class App {
     }
 
     observerPayload() {
-        return { log: this.observer.log, lastUrl: this.observer.lastUrl?.url ?? null, anchored: !!this.observer.anchor, stopped: this.observer.stopped, following: this.followLog };
+        return { log: this.observer.log, lastUrl: this.observer.lastUrl?.url ?? null, anchored: !!this.observer.anchor, stopped: this.observer.stopped, following: this.followLog,
+            problem: this.logProblem, quietSince: this.observer.quietSince ?? null,
+            path: this.settings.deadlockPath ?? null, fixedPath: this.args.log ?? null, canBrowse };
     }
 
     // ---- snapshots for clients -------------------------------------------------------------------
@@ -476,12 +493,56 @@ class App {
         return s;
     }
 
-    /** Read console.log (match to follow, clock anchors). Only while the Following setting is on. */
+    /**
+     * Start reading console.log (match to follow, clock anchors). Looks for it once: when Following can't work, it is
+     * turned off and `logProblem` tells the producer what to do. Returns whether the log is being read.
+     */
     async startObserverLog() {
-        if (this.observerLog || this.args.noLog || this.settings.followConsole !== true) return;
-        const file = this.args.log ?? findConsoleLog();
-        if (!file || !existsSync(file)) { this.log('console.log not found: auto-follow and auto clock sync are off (use --url or the control page)'); return; }
+        if (this.observerLog) return true;
+        const attempt = this.logAttempt = {};
+        const problem = this.args.noLog ? 'disabled' : await this.openObserverLog(attempt);
+        if (this.logAttempt !== attempt) return !!this.observerLog; // turned off, or tried again, meanwhile
+        if (problem) this.failObserverLog(problem);
+        else this.logProblem = null;
+        return !problem;
+    }
+
+    async openObserverLog(attempt) {
+        const chosen = this.args.log ?? this.settings.deadlockPath;
+        const log = chosen ? await checkConsoleLog(chosen) : await locateConsoleLog();
+        if (this.logAttempt !== attempt) return null;
+        if (!log) return 'not-found';
+        if (!log.folder) return 'path-missing';
+        if (!log.exists) return 'no-log';
+        // Following may be turned on before the game starts, so an old log is only worth a hint.
+        await this.readObserverLog(log.file, Date.now() - log.modified > LOG_QUIET_MS ? log.modified : null);
+        return this.observerLog ? null : 'unreadable';
+    }
+
+    /** Following can't work: turn it off, so nothing keeps trying, and say why. */
+    failObserverLog(problem) {
+        this.stopObserverLog();
+        this.logProblem = problem;
+        this.log(`Following is off: ${LOG_PROBLEMS[problem]}`);
+        if (!this.args.noLog) {
+            this.settings.followConsole = false;
+            this.saveSettings();
+        }
+        this.followLog = false;
+        this.broadcast('observer', this.observerPayload(), 'control');
+    }
+
+    /** Open the match the observer is watching, unless it is open already or they stopped watching it. */
+    async followObserver() {
+        const { lastUrl, matchId, stopped } = this.observer;
+        if (!this.followLog || !lastUrl || stopped) return;
+        if (this.session?.kind === 'broadcast' && this.session.id === matchId) return;
+        await this.startSession({ kind: 'broadcast', input: lastUrl.url }, matchId);
+    }
+
+    async readObserverLog(file, quietSince) {
         this.observer.log = file;
+        this.observer.quietSince = quietSince;
         this.broadcast('observer', this.observerPayload(), 'control');
         const w = new ObserverLog(file);
         this.observerLog = w;
@@ -494,17 +555,17 @@ class App {
                 this.observer.anchor = null;
             }
             this.observer.matchId = id;
-            this.observer.stopped = !!u.history && !u.active;
+            // From the log so far: the match counts as being watched if it plays, or was opened moments ago. In a log
+            // nobody writes to, that was an earlier launch of the game.
+            this.observer.stopped = !!u.history && (!!this.observer.quietSince || !u.active && (u.stopped || Date.now() - u.at > LOG_QUIET_MS));
             this.broadcast('observer', this.observerPayload(), 'control');
             this.log(`observer broadcast: ${u.url}${u.history ? ' (from log history)' : ''}`);
-            if (!this.followLog) return;
-            if (u.history && !u.active) { this.log('  (observer is no longer watching it: not connecting; use "Follow observer" on the control page)'); return; }
-            if (this.session?.kind === 'broadcast' && this.session.id === id) return;
-            this.startSession({ kind: 'broadcast', input: u.url }, id).catch(() => {});
+            if (this.observer.stopped) this.log('  (observer is no longer watching it: waiting for the next match)');
+            this.followObserver().catch(() => {});
         }));
         w.on('anchor', current((a) => {
             this.observer.anchor = a;
-            this.observer.stopped = false;
+            if (!a.history) this.observer.stopped = false;
             this.log(`clock anchor: client at tick ${a.tick} (${a.state})${a.history ? ' from log history' : ''}`);
             if (this.session?.kind === 'broadcast' && this.session.id === this.observer.matchId) this.session.clock.setAuto(a);
             this.broadcast('observer', this.observerPayload(), 'control');
@@ -516,12 +577,25 @@ class App {
             this.session?.clock.clearAuto();
             this.broadcast('observer', this.observerPayload(), 'control');
         }));
-        w.on('error', (e) => this.log(`log watcher: ${e.message}`));
+        w.on('active', current(({ restarted }) => {
+            const wasQuiet = !!this.observer.quietSince;
+            this.observer.quietSince = null;
+            this.broadcast('observer', this.observerPayload(), 'control');
+            // The log had only paused, and the match in it still plays.
+            if (wasQuiet && !restarted && this.observer.lastUrl?.active) {
+                this.observer.stopped = false;
+                this.followObserver().catch(() => {});
+            }
+        }));
+        w.on('error', current((e) => {
+            this.log(`log watcher: ${e.message}`);
+            this.failObserverLog('lost');
+        }));
         try {
             await w.start();
         } catch (error) {
             this.log(`log watcher: ${error.message}`);
-            if (this.observerLog === w) this.stopObserverLog();
+            if (this.observerLog === w) this.detachObserverLog();
             return;
         }
         if (this.observerLog !== w) { w.stop(); return; } // turned off while the history was being read
@@ -530,11 +604,16 @@ class App {
 
     /** Stop reading console.log. The open match keeps its clock, running on from the last position read. */
     stopObserverLog() {
-        if (!this.observerLog) return;
-        this.observerLog.stop();
+        this.logAttempt = null;
+        this.logProblem = null;
+        if (this.observerLog) this.log('stopped reading console.log');
+        this.detachObserverLog();
+    }
+
+    detachObserverLog() {
+        this.observerLog?.stop();
         this.observerLog = null;
         this.observer = { log: null, lastUrl: null, anchor: null, stopped: false };
-        this.log('stopped reading console.log');
     }
 
     /** module dev: reload one module when its files change and rebuild its state from the match so far. */
@@ -656,13 +735,28 @@ class App {
             case 'import-remove':
                 return this.removeQueuedImports({ all: body.all === true, items: Array.isArray(body.items) ? body.items : [] });
             case 'follow':
+                if (!await this.startObserverLog()) return { observer: this.observerPayload() }; // logProblem says why
                 this.settings.followConsole = true;
                 this.saveSettings();
-                await this.startObserverLog(); // reads the recent log, so lastUrl is known below
-                if (this.settings.followConsole !== true) return { observer: this.observerPayload() }; // turned off meanwhile
                 this.selectInput(true);
-                if (this.observer.lastUrl) await this.startSession({ kind: 'broadcast', input: this.observer.lastUrl.url }, this.observer.matchId);
+                await this.followObserver();
                 return { observer: this.observerPayload() };
+            case 'observer-browse':
+                return { path: await pickDeadlockFile() };
+            case 'observer-path': {
+                // Where Deadlock or its console.log is. Empty: Steam's usual folders.
+                if (this.args.log) throw new Error('The app was started with --log, which sets the path');
+                const given = String(body.path ?? '').trim();
+                if (given) this.settings.deadlockPath = (await consoleLogAt(given)).file;
+                else delete this.settings.deadlockPath;
+                this.saveSettings();
+                if (this.observerLog) {
+                    this.stopObserverLog();
+                    await this.startObserverLog();
+                }
+                this.broadcast('observer', this.observerPayload(), 'control');
+                return { observer: this.observerPayload() };
+            }
             case 'stop-follow':
                 this.settings.followConsole = false;
                 this.saveSettings();
@@ -839,7 +933,7 @@ startServer(app, args.port);
 app.log(`broadcast: http://127.0.0.1:${args.port}/broadcast`);
 app.log(`control:  http://127.0.0.1:${args.port}/control`);
 if (args.dev) app.watchModule(args.dev);
-await app.startObserverLog();
+if (app.settings.followConsole === true && !args.noLog) await app.startObserverLog();
 if (args.match) {
     // Bare --match defaults to final (analytics speed). Explicit --speed (and not --final) keeps follow/real-time.
     const follow = process.argv.includes('--speed') && args.speed !== FINAL_SPEED;
