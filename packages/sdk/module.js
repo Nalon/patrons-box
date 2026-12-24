@@ -29,6 +29,7 @@ export async function connect() {
     const endpoint = (path, params = {}) => {
         const url = new URL(`/api/module/${config.token}/${path}`, location.href);
         for (const [key, value] of Object.entries(params)) if (value != null) url.searchParams.set(key, value);
+        if (path === 'snapshot' && config.saved !== undefined) url.searchParams.set('saved', config.saved);
         if (config.demo) url.searchParams.set('demo', '1');
         if (config.inspection && config.match) url.searchParams.set('match', config.match);
         return url;
@@ -39,6 +40,11 @@ export async function connect() {
     const send = async (url, options) => {
         const response = await fetch(url, options);
         const result = await response.json();
+        if (result.reload) {
+            // Studio saved other options. Keep the current graphic up, and the caller waiting, until the page is replaced.
+            location.reload();
+            return new Promise(() => {});
+        }
         if (result.unavailable) location.reload();
         if (!response.ok) throw Object.assign(new Error(result.error ?? 'Module request failed'), { unavailable: result.unavailable });
         return result;

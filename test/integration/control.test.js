@@ -85,6 +85,31 @@ test('the control API reopens cached recordings and retains team names and page 
         await post('source-settings', { id: 'soul-tracker', source: 'biggest', values: { pick: player } }, status);
     }
     assert.equal((await post('settings', { broadcast: '/m/score-board/main' })).program, '/m/score-board/main?team=2&theme=light');
+
+    // ?options=saved carries the options saved in Studio in its address, and asks the page to reload when they change.
+    const follow = `${server.base}/m/score-board/main?options=saved`;
+    const opened = await fetch(`${follow}&demo=1&team=3`);
+    assert.equal(new URL(opened.url).search, '?options=saved&demo=1&team=2&theme=light');
+    const pageConfig = async (response) => JSON.parse(Buffer.from(/name="patrons-box-module" content="([^"]+)"/.exec(await response.text())[1], 'base64url'));
+    const { token: followToken, saved: shown } = await pageConfig(opened);
+    assert.equal(shown, 'team=2&theme=light');
+    const snapshot = (query) => server.get(`/api/module/${followToken}/snapshot${query}`);
+    const following = `?${new URLSearchParams({ saved: shown })}`;
+    assert.equal((await snapshot(following)).reload, undefined);
+    await post('source-settings', { id: 'score-board', source: 'main', values: { team: '3' } });
+    assert.equal((await snapshot(following)).reload, true);
+    assert.equal((await snapshot('')).reload, undefined, 'a URL with fixed options never reloads');
+    const refreshed = await fetch(opened.url);
+    assert.equal(new URL(refreshed.url).search, '?options=saved&demo=1&team=3', 'reloading the old address drops options no longer saved');
+    await post('source-settings', { id: 'score-board', source: 'main', values: {} });
+    const emptied = await fetch(refreshed.url);
+    assert.equal(new URL(emptied.url).search, '?options=saved&demo=1');
+    assert.equal((await pageConfig(emptied)).saved, '');
+    const fixed = await fetch(`${server.base}/m/score-board/main?team=3`);
+    assert.equal(fixed.redirected, false);
+    assert.equal((await pageConfig(fixed)).saved, undefined);
+    await post('source-settings', { id: 'score-board', source: 'main', values: { team: '2', theme: 'light' } });
+
     const position = { x: 320, y: 180 };
     const positionSource = '/m/score-board/main';
     assert.deepEqual((await post('settings', { positionSource, position })).settings.sourcePositions[positionSource], position);

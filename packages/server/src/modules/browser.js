@@ -184,6 +184,25 @@ export function programSources(settings) {
     return out;
 }
 
+/** The saved options of a source as a query string, limited to the options its manifest still declares. */
+function savedOptions(settings, id, source) {
+    const saved = settings.sourceOptions?.[id]?.[source.id] ?? {};
+    return new URLSearchParams((source.options ?? []).flatMap(({ key }) => (Object.hasOwn(saved, key) ? [[key, saved[key]]] : []))).toString();
+}
+
+/**
+ * Where a `?options=saved` page has to go to carry the options saved in Studio, or null when it already does.
+ * The options are in the address, not only in `m.options`, because modules and `ui` helpers also read `location.search`.
+ * Other parameters (`demo`, `fit`) are kept; options given by hand give way to the saved ones.
+ */
+function savedOptionsRedirect(settings, { module, source }, url) {
+    const declaredKeys = new Set((source.options ?? []).map(({ key }) => key));
+    const query = new URLSearchParams({ options: 'saved' });
+    for (const [key, value] of url.searchParams) if (key !== 'options' && !declaredKeys.has(key)) query.append(key, value);
+    for (const [key, value] of new URLSearchParams(savedOptions(settings, module.manifest.id, source))) query.append(key, value);
+    return query.toString() === url.searchParams.toString() ? null : `${url.pathname}?${query}`;
+}
+
 function setSourceOptions(settings, id, source, options) {
     settings.sourceOptions = { ...settings.sourceOptions, [id]: { ...settings.sourceOptions?.[id], [source]: options } };
 }
@@ -261,8 +280,11 @@ function choose(app, page, inspected) {
     };
 }
 
-function servePage(res, host, descriptor, url) {
+function servePage(app, res, host, descriptor, url) {
     const { module, source, token, control, inspection } = descriptor;
+    const follows = !control && !inspection && url.searchParams.get('options') === 'saved';
+    const redirect = follows && savedOptionsRedirect(app.settings, descriptor, url);
+    if (redirect) { res.writeHead(302, { location: redirect, 'cache-control': 'no-store' }).end(); return; }
     const origin = `http://${host}`;
     const moduleRoot = `${origin}/m/${module.manifest.id}/files/`;
     const network = module.manifest.permissions?.includes('network') ? ' https:' : '';
@@ -273,7 +295,7 @@ function servePage(res, host, descriptor, url) {
         `connect-src ${origin}/api/module/${token}/${network}`,
         "form-action 'none'", "base-uri 'none'",
     ].join('; ');
-    const config = Buffer.from(JSON.stringify({ token, id: module.manifest.id, source: source.id, options: source.options ?? [], control, inspection, match: inspection ? url.searchParams.get('match') : undefined, demo: !inspection && url.searchParams.get('demo') === '1' })).toString('base64url');
+    const config = Buffer.from(JSON.stringify({ token, id: module.manifest.id, source: source.id, options: source.options ?? [], saved: follows ? savedOptions(app.settings, module.manifest.id, source) : undefined, control, inspection, match: inspection ? url.searchParams.get('match') : undefined, demo: !inspection && url.searchParams.get('demo') === '1' })).toString('base64url');
     const html = readFileSync(inside(module.directory, source.page), 'utf8');
     // Chromium gives cross-scheme iframes an opaque canvas. Keep graphics in the OBS canvas's
     // scheme so transparent areas stay transparent, including when a module styles a dark theme.
@@ -401,7 +423,7 @@ export async function routeModules(app, req, res, url, readBody, json) {
                 serveInspectionShell(res, req.headers.host, { module, pages, current: undefined, url });
             } else if (multi && descriptor?.inspection && pages.some(({ route: name }) => name === source) && !inspectionEmbed(req, url)) {
                 serveInspectionShell(res, req.headers.host, { module, pages, current: source, url });
-            } else if (descriptor) servePage(res, req.headers.host, descriptor, url);
+            } else if (descriptor) servePage(app, res, req.headers.host, descriptor, url);
             else res.writeHead(404, { 'content-type': MIME['.html'], 'content-security-policy': 'sandbox' }).end(MISS);
         }
         else res.writeHead(404, { 'content-type': MIME['.html'], 'content-security-policy': 'sandbox' }).end(MISS);
@@ -475,6 +497,12 @@ export async function routeModules(app, req, res, url, readBody, json) {
         } catch (error) {
             json(res, error.status ?? 400, { error: error.message });
         }
+        return true;
+    }
+    // A page opened with ?options=saved sends the options it shows; it reloads once Studio has saved others.
+    const shown = url.searchParams.get('saved');
+    if (feed[2] === 'snapshot' && shown !== null && shown !== savedOptions(app.settings, manifest.id, page.source)) {
+        json(res, 200, { reload: true });
         return true;
     }
     const stored = storedMatch(app, page, inspected);

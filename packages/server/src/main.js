@@ -695,6 +695,7 @@ class App {
                 if (this.observer.anchor && s.kind === 'broadcast' && s.id === this.observer.matchId) s.clock.setAuto(this.observer.anchor);
                 return { sync: s.scheduler.status() };
             case 'settings': {
+                if ('broadcastBlank' in body && typeof body.broadcastBlank !== 'boolean') throw new Error('broadcastBlank must be true or false');
                 if ('broadcastSources' in body) {
                     syncBroadcastSettings(this.settings, { broadcastSources: body.broadcastSources });
                 } else if ('broadcast' in body) {
@@ -718,6 +719,8 @@ class App {
                     else positions[route] = normalized;
                     this.settings.sourcePositions = positions;
                 }
+                // Hides everything on /broadcast; the layers, their order and positions stay as they are.
+                if ('broadcastBlank' in body) this.settings.broadcastBlank = body.broadcastBlank;
                 if (body.teamNames) {
                     const names = teamNames({ ...this.settings.teamNames, ...body.teamNames });
                     if (s) this.storeMatchTeams(s, names);

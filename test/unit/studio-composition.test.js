@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { moveLayer, previewRoutes, transitionPlan } from '../../packages/ui/src/studio/composition.ts';
+import { moveLayer, moveLayerTo, previewRoutes, rowDrag, transitionPlan } from '../../packages/ui/src/studio/composition.ts';
 
 const live = ['/m/a/x', '/m/b/y', '/m/c/z'];
 
@@ -39,6 +39,23 @@ test('moveLayer swaps neighbours and stops at the ends', () => {
     assert.deepEqual(moveLayer(live, '/m/c/z', 1), live);
     assert.deepEqual(moveLayer(live, '/m/a/x', -1), live);
     assert.deepEqual(moveLayer(live, '/m/unknown/q', 1), live);
+});
+
+test('moveLayerTo puts a layer at any place in the stack', () => {
+    assert.deepEqual(moveLayerTo(live, '/m/a/x', 2), ['/m/b/y', '/m/c/z', '/m/a/x']);
+    assert.deepEqual(moveLayerTo(live, '/m/c/z', 0), ['/m/c/z', '/m/a/x', '/m/b/y']);
+    assert.deepEqual(moveLayerTo(live, '/m/b/y', 1), live);
+    assert.deepEqual(moveLayerTo(live, '/m/unknown/q', 0), live);
+});
+
+test('dragging a layer row opens a slot where it would land', () => {
+    // The middle row wraps to two lines; rows are 10 px apart.
+    const rows = [{ top: 0, height: 40 }, { top: 50, height: 60 }, { top: 120, height: 40 }];
+    assert.deepEqual(rowDrag(rows, 0, 5), { to: 0, slotTop: 0, shifts: [0, 0, 0] }, 'a small move changes nothing');
+    assert.deepEqual(rowDrag(rows, 0, 45), { to: 1, slotTop: 70, shifts: [0, -50, 0] });
+    assert.deepEqual(rowDrag(rows, 0, 120), { to: 2, slotTop: 120, shifts: [0, -50, -50] });
+    assert.deepEqual(rowDrag(rows, 2, -120), { to: 0, slotTop: 0, shifts: [50, 50, 0] });
+    assert.deepEqual(rowDrag([{ top: 0, height: 40 }], 0, 30), { to: 0, slotTop: 0, shifts: [0] });
 });
 
 test('pending edits for layers that do not end up on Program are not sent', () => {

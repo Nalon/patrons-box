@@ -16,6 +16,12 @@ html, body {
   height: min(100vh, calc(100vw * 9 / 16));
   overflow: hidden;
   background: transparent;
+  transition: opacity 400ms ease;
+}
+
+/* Studio → Blank broadcast */
+#stage.blank {
+  opacity: 0;
 }
 
 .layer {

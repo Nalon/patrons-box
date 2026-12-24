@@ -13,11 +13,13 @@ import {
   type Transform,
 } from '@/studio/geometry';
 import { MonitorCanvas, type LayerSpec } from '@/studio/MonitorCanvas';
+import { LayerList } from '@/studio/LayerList';
 import { MatchBanner } from '@/studio/MatchBanner';
 import { MatchControls } from '@/studio/MatchControls';
 import { PositionCard } from '@/studio/PositionCard';
 import { SourceOptionsCard } from '@/studio/SourceOptionsCard';
-import { moveLayer, previewRoutes, transitionPlan } from '@/studio/composition';
+import { previewRoutes, transitionPlan } from '@/studio/composition';
+import { Dialog } from '@/components/Dialog';
 import { post } from '@/api/client';
 import type { AppSettings } from '@/api/types';
 
@@ -46,6 +48,7 @@ export function StudioPage() {
   const [demo, setDemo] = useState(false);
   const [lockOnAir, setLockOnAir] = useState(() => localStorage.getItem(LOCK_KEY) === '1');
   const [busy, setBusy] = useState(false);
+  const [confirmingClear, setConfirmingClear] = useState(false);
   const [draftPreview, setDraftPreview] = useState<{ route: string; transform: Transform } | null>(null);
   const [draftProgram, setDraftProgram] = useState<{ route: string; transform: Transform } | null>(null);
 
@@ -247,6 +250,7 @@ export function StudioPage() {
   const changesProgram = plan.positions.length > 0 || plan.broadcastSources.join() !== liveRoutes.join();
   const orderChanged = plan.broadcastSources.filter((route) => liveRoutes.includes(route)).join() !== liveRoutes.join();
   const stagedNew = !!stagedRoute && !liveRoutes.includes(stagedRoute);
+  const previewChanged = pendingCount > 0 || orderChanged || stagedNew;
 
   const sendToProgram = async () => {
     if (!plan.broadcastSources.length) return;
@@ -274,7 +278,26 @@ export function StudioPage() {
     }
   };
 
+  const blank = settings.broadcastBlank === true;
+
+  const toggleBlank = async () => {
+    const next = !blank;
+    setBusy(true);
+    try {
+      const result = await post<{ settings: AppSettings }>('settings', { broadcastBlank: next });
+      if (result.settings?.broadcastBlank !== next) {
+        throw new Error('The server did not change the broadcast. Restart Patron’s Box to load the update.');
+      }
+      notify(next ? 'Broadcast is blank' : 'Broadcast is showing Program');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Could not change the broadcast', true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const clearProgram = async () => {
+    setConfirmingClear(false);
     setBusy(true);
     await run('settings', { broadcastSources: [] }, 'Program cleared');
     setBusy(false);
@@ -345,8 +368,8 @@ export function StudioPage() {
             <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
             Sample data in Preview
           </label>
-          <span className={`tag${liveRoutes.length ? ' good' : ''}`} id="air-badge">
-            {liveRoutes.length
+          <span className={`tag${blank ? ' warning' : liveRoutes.length ? ' good' : ''}`} id="air-badge">
+            {blank ? 'Broadcast is blank' : liveRoutes.length
               ? (liveRoutes.length === 1
                 ? `${sourceEntries.get(liveRoutes[0])?.module ?? ''} / ${sourceEntries.get(liveRoutes[0])?.title ?? liveRoutes[0]}`
                 : `${liveRoutes.length} layers on air`)
@@ -373,6 +396,7 @@ export function StudioPage() {
           emptyTitle="Program clear"
           emptyHint="Send Preview to Program, or choose Go live on a source."
           layers={programLayers}
+          blank={blank}
           selectedRoute={editProgramPath}
           locked={lockOnAir}
           onSelect={(route) => select('program', route)}
@@ -384,28 +408,57 @@ export function StudioPage() {
       </div>
 
       <div className="transition-bar">
-        <button type="button" className="primary send-btn" disabled={busy || !changesProgram} title="Make Program match Preview: layers, positions and order" onClick={() => void sendToProgram()}>
-          Send to Program
-        </button>
-        {pendingCount ? (
-          <span className="tag warning" id="preview-pending">
-            {pendingCount} Preview edit{pendingCount === 1 ? '' : 's'} not on Program
-          </span>
-        ) : null}
-        {orderChanged ? <span className="tag warning">Layer order not on Program</span> : null}
-        {stagedNew ? <span className="tag">1 source staged</span> : null}
-        <button
-          type="button"
-          className="text-button"
-          disabled={busy || !(pendingCount || orderChanged || stagedNew)}
-          onClick={discardPreview}
-        >
-          Discard Preview changes
-        </button>
-        <button type="button" className="text-button" disabled={!liveRoutes.length || busy} onClick={() => void clearProgram()}>
-          Clear Program
-        </button>
+        <div className="transition-group transition-preview">
+          <button type="button" className="primary send-btn" disabled={busy || !changesProgram} title="Make Program match Preview: layers, positions and order" onClick={() => void sendToProgram()}>
+            Send to Program
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy || !previewChanged}
+            title="Make Preview match Program again"
+            onClick={discardPreview}
+          >
+            Discard Preview changes
+          </button>
+          {pendingCount ? (
+            <span className="tag warning" id="preview-pending">
+              {pendingCount} Preview edit{pendingCount === 1 ? '' : 's'} not on Program
+            </span>
+          ) : null}
+          {orderChanged ? <span className="tag warning">Layer order not on Program</span> : null}
+          {stagedNew ? <span className="tag">1 source staged</span> : null}
+          {previewChanged ? null : <span className="muted">Preview matches Program</span>}
+        </div>
+        <div className="transition-group">
+          <button
+            type="button"
+            className={`secondary blank-btn${blank ? ' active' : ''}`}
+            disabled={busy}
+            title={blank ? 'Show the Program layers in OBS again' : 'Hide everything in OBS. Program keeps its layers, positions and order.'}
+            onClick={() => void toggleBlank()}
+          >
+            {blank ? 'Show broadcast' : 'Blank broadcast'}
+          </button>
+          <button type="button" className="danger" disabled={!liveRoutes.length || busy} onClick={() => setConfirmingClear(true)}>
+            Clear Program
+          </button>
+        </div>
       </div>
+
+      {confirmingClear ? (
+        <Dialog title="Clear Program?" onClose={() => setConfirmingClear(false)}>
+          <p>
+            This takes {liveRoutes.length === 1 ? 'the 1 layer' : `all ${liveRoutes.length} layers`} off Program right away.
+            To use them again, you add each source back and redo the layer order.
+          </p>
+          {blank ? null : <p>To hide the graphics for a moment and keep the setup, use Blank broadcast instead.</p>}
+          <div className="actions dialog-actions">
+            <button type="button" className="secondary" onClick={() => setConfirmingClear(false)}>Cancel</button>
+            <button type="button" className="danger" disabled={busy} onClick={() => void clearProgram()}>Clear Program</button>
+          </div>
+        </Dialog>
+      ) : null}
 
       <div className="studio-body">
         <div className="studio-column">
@@ -458,62 +511,22 @@ export function StudioPage() {
             <header className="card-head card-head-spaced">
               <div>
                 <h2>Layers</h2>
-                <p>Front layer first. A new order shows in Preview until you send it to Program.</p>
+                <p>Front layer first. Drag to reorder. A new order shows in Preview until you send it to Program.</p>
               </div>
               <span className="nav-count">{previewLayers.length || ''}</span>
             </header>
-            <div id="active-layers-list" role="list">
-              {previewLayers.length === 0 ? <p className="muted" id="active-layers-empty">No layers yet.</p> : null}
-              {[...previewLayers].reverse().map(({ route: path }, index) => {
-                const entry = sourceEntries.get(path);
-                const label = entry ? `${entry.module} / ${entry.title}` : path;
-                const selected = path === selection?.route;
-                const liveOn = liveRoutes.includes(path);
-                const move = (step: 1 | -1) => setPreviewOrder(moveLayer(plan.broadcastSources, path, step));
-                return (
-                  <div className={`active-layer${selected ? ' selected' : ''}`} key={path} role="listitem">
-                    <button
-                      type="button"
-                      className="active-layer-select"
-                      aria-pressed={selected}
-                      onClick={() => select('preview', path)}
-                    >
-                      {label}
-                      {liveOn ? null : <span className="tag">Staged</span>}
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      aria-label={`Bring ${label} forward`}
-                      title="Bring forward"
-                      disabled={busy || index === 0}
-                      onClick={() => move(1)}
-                    >
-                      ▲
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      aria-label={`Send ${label} back`}
-                      title="Send back"
-                      disabled={busy || index === previewLayers.length - 1}
-                      onClick={() => move(-1)}
-                    >
-                      ▼
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={busy}
-                      title={liveOn ? 'Take it off Program now' : 'Take it off Preview'}
-                      onClick={() => (liveOn ? void toggleLive(path, false) : setStaged(''))}
-                    >
-                      {liveOn ? 'Remove' : 'Unstage'}
-                    </button>
-                  </div>
-                );
+            <LayerList
+              id="active-layers-list"
+              layers={[...previewLayers].reverse().map(({ route }) => {
+                const entry = sourceEntries.get(route);
+                return { route, label: entry ? `${entry.module} / ${entry.title}` : route, live: liveRoutes.includes(route) };
               })}
-            </div>
+              selectedRoute={selection?.route ?? ''}
+              busy={busy}
+              onSelect={(route) => select('preview', route)}
+              onReorder={(routes) => setPreviewOrder([...routes].reverse())}
+              onRemove={(route) => (liveRoutes.includes(route) ? void toggleLive(route, false) : setStaged(''))}
+            />
           </section>
           <MatchControls />
         </div>

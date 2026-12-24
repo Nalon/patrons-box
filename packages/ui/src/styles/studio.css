@@ -68,6 +68,15 @@
   outline: none;
 }
 
+/* Blank broadcast: still editable here, dimmed because OBS shows none of it. */
+.monitor-screen.blank .monitor-stage {
+  opacity: 0.3;
+}
+
+.monitor-blank-tag {
+  margin-left: auto;
+}
+
 .monitor-screen.editing {
   cursor: grab;
 }
@@ -188,12 +197,36 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
+  justify-content: space-between;
+  gap: 0.55rem 1.5rem;
   padding: 0.65rem;
   border-radius: var(--radius);
   border: 1px solid var(--line-soft);
   background: var(--panel);
+}
+
+.transition-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.transition-preview {
+  flex: 1 1 auto;
+}
+
+/* Same width for both labels, so Clear Program never moves under the pointer. */
+.blank-btn {
+  min-width: 9.5rem;
+}
+
+button.blank-btn.active,
+button.blank-btn.active:hover:not(:disabled) {
+  color: var(--warning);
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, var(--field));
+  font-weight: 600;
 }
 
 .transition-bar .send-btn {
@@ -260,7 +293,14 @@
   font-weight: 700;
 }
 
+.layer-list {
+  position: relative;
+}
+
 .active-layer {
+  position: relative;
+  cursor: grab;
+  user-select: none;
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -280,8 +320,48 @@
   border: 0;
   background: transparent;
   color: inherit;
-  cursor: pointer;
+  cursor: inherit;
   padding: 0.25rem 0.35rem;
+}
+
+.active-layer-grip {
+  color: var(--muted);
+  padding: 0.25rem 0.1rem;
+  touch-action: none; /* a touch here drags the layer instead of scrolling */
+}
+
+/* While a layer is dragged: it follows the pointer, the others slide aside, and the dashed slot shows where it lands. */
+.layer-list.dragging,
+.layer-list.dragging button {
+  cursor: grabbing;
+}
+
+.layer-list.dragging .active-layer {
+  transition: transform 0.15s ease;
+}
+
+.layer-list.dragging .active-layer.dragged {
+  z-index: 2;
+  transition: none;
+  border-color: var(--highlight-border);
+  background: var(--panel);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+}
+
+.layer-drop-slot {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  border: 1px dashed var(--highlight-border);
+  border-radius: var(--radius-sm);
+  background: var(--highlight-surface);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer-list.dragging .active-layer {
+    transition: none;
+  }
 }
 
 .position-grid {
@@ -374,6 +454,20 @@
 
 .source-url-row {
   margin-top: 0.65rem;
+}
+
+.source-settings label.source-url-fixed {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.source-settings .source-url-fixed input {
+  width: auto;
+  margin: 0;
 }
 
 .team-field {

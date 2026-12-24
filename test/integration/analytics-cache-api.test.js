@@ -196,6 +196,25 @@ test('broadcastSources syncs with broadcast; sourcePositions supports width/heig
     assert.deepEqual(cleared.settings.broadcastSources, []);
 });
 
+test('broadcastBlank hides the broadcast without touching its layers', async (t) => {
+    const { server, post } = await prepare(t);
+    const sources = ['/m/score-board/main', '/m/soul-tracker/table'];
+    const position = { x: 10, y: 20, width: 800, height: 600 };
+    await post('settings', { broadcastSources: sources, positionSource: sources[0], position });
+
+    const blank = await post('settings', { broadcastBlank: true });
+    assert.equal(blank.settings.broadcastBlank, true);
+    assert.deepEqual(blank.settings.broadcastSources, sources);
+    assert.deepEqual(blank.settings.sourcePositions[sources[0]], position);
+
+    const sent = await post('settings', { broadcastSources: [...sources].reverse() });
+    assert.equal(sent.settings.broadcastBlank, true, 'changing Program does not end the blank');
+    await post('settings', { broadcastBlank: 'no' }, 400);
+
+    assert.equal((await post('settings', { broadcastBlank: false })).settings.broadcastBlank, false);
+    assert.deepEqual((await server.get('/api/state')).settings.broadcastSources, [...sources].reverse());
+});
+
 test('POST /api/matches/:folder/reextract validates folder and rejects unknown matches', async (t) => {
     const { server, folder } = await prepare(t);
 
