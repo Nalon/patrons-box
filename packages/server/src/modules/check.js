@@ -106,7 +106,10 @@ export async function checkModule(directory, { requireDirectoryId = true } = {})
 
     const pages = new Map(manifest.sources.map((source) => [source.page, `/m/${id}/${source.id}`]));
     if (manifest.control) pages.set(manifest.control, `/m/${id}/control`);
-    for (const { route, page } of inspectionPages(manifest)) pages.set(page, `/m/${id}/${route}`);
+    for (const { route, page, title, compare } of inspectionPages(manifest)) {
+        pages.set(page, `/m/${id}/${route}`);
+        if (compare !== undefined) add(warnings, 'module.json', `report "${title}" uses "compare", which "matches" replaces: write "matches": "${compare ? 'many' : 'single'}"`);
+    }
     for (const [name, data] of files) {
         const extension = path.extname(name).toLowerCase();
         const page = pages.get(name);

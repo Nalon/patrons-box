@@ -130,3 +130,15 @@ td.c-muted { color: var(--muted); }
 td.c-net { font-weight: 700; }
 .c-pick { color: var(--pick); } .c-drop, .c-lost { color: var(--lost); } .c-steal { color: var(--steal); }
 .foot { margin: 0; color: var(--muted); font-size: 12px; font-weight: 500; }
+
+/* several matches (compare.js) */
+.stat-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.stat-pick button { padding: 6px 12px; border: 1px solid var(--panel-edge); border-radius: 6px; background: var(--tile); color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.stat-pick button:hover { color: var(--text); }
+.stat-pick button[aria-pressed="true"] { border-color: var(--souls); color: var(--text); }
+.stat-pick button:focus-visible { outline: 2px solid var(--souls); outline-offset: 2px; }
+.label { margin-bottom: 10px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.row th small { margin-left: 8px; color: var(--muted); font-weight: 500; }
+.row > th { padding-left: 10px; font-weight: 600; }
+.row th .t2, .row th .t3 { color: var(--team); }
+.cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 9px; }

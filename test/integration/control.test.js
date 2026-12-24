@@ -155,8 +155,8 @@ test('the control API reopens cached recordings and retains team names and page 
     const catalog = await server.get('/api/modules');
     const tracker = catalog.modules.find(({ id }) => id === 'soul-tracker');
     assert.deepEqual(tracker.inspections, [
-        { title: 'Test match summary', path: '/m/soul-tracker/inspect-summary', enabled: true },
-        { title: 'Test drops', path: '/m/soul-tracker/inspect-drops', enabled: true },
+        { title: 'Test match summary', path: '/m/soul-tracker/inspect-summary', enabled: true, matches: 'single' },
+        { title: 'Test drops', path: '/m/soul-tracker/inspect-drops', enabled: true, matches: 'single' },
     ]);
     await post('inspection-settings', { id: 'soul-tracker', route: 'inspect-drops', enabled: false });
     const hidden = (await server.get('/api/modules')).modules.find(({ id }) => id === 'soul-tracker');

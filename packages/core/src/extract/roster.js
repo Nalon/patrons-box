@@ -1,6 +1,7 @@
 // Keeps engine.roster (players on teams 2 and 3) and the pawn -> controller map up to date.
 // Emits:
-//   player           { player, name, team, hero, originalLane }   when any of them changes
+//   player           { player, name, accountId, team, hero, originalLane }   when any of them changes
+//                    accountId = the Steam account ID as text, the same in every match; null for a bot
 //                    originalLane = m_nOriginalLaneAssignment, the lane group the player started in (1, 4 or 6
 //                    seen; m_nAssignedLane is already 0 for everyone later in a match)
 //   observer_target  { player, team }   when the player the recorded spectator camera follows changes
@@ -10,6 +11,16 @@
 //                    (the last target stands). It is the recorded observer's camera, not any other viewer's.
 import { CLASSES, FIELDS, PLAYER_TEAMS } from '../config.js';
 import { field } from '../engine/engine.js';
+
+const STEAM_ID_BASE = 76561197960265728n; // SteamID64 of account 0 (public universe, individual account)
+
+/** The 32-bit account ID in a SteamID64, as text; null when there is none (a bot). */
+export function accountIdOf(steamId) {
+    try {
+        const id = BigInt(steamId) - STEAM_ID_BASE;
+        return id > 0n && id <= 0xffffffffn ? String(id) : null;
+    } catch { return null; }
+}
 
 export class RosterDetector {
     constructor({ everyTicks = 16 } = {}) {
@@ -26,6 +37,7 @@ export class RosterDetector {
             const team = field(c, FIELDS.team);
             if (!PLAYER_TEAMS.includes(team)) continue;
             const name = field(c, FIELDS.name) ?? `Player ${c.index}`;
+            const accountId = accountIdOf(field(c, FIELDS.steamId));
             const hero = field(c, FIELDS.hero) ?? 0;
             const originalLane = field(c, FIELDS.originalLane) ?? null;
             const handle = field(c, FIELDS.heroPawn);
@@ -35,10 +47,10 @@ export class RosterDetector {
             }
             if (pawnIndex != null) pawnToController.set(pawnIndex, c.index);
             const prev = roster.get(c.index);
-            const next = { index: c.index, name, team, hero, pawnIndex, originalLane };
+            const next = { index: c.index, name, accountId, team, hero, pawnIndex, originalLane };
             roster.set(c.index, next);
-            if (!prev || prev.name !== name || prev.team !== team || prev.hero !== hero || prev.originalLane !== originalLane) {
-                ctx.emit('player', { player: c.index, name, team, hero, originalLane });
+            if (!prev || prev.name !== name || prev.accountId !== accountId || prev.team !== team || prev.hero !== hero || prev.originalLane !== originalLane) {
+                ctx.emit('player', { player: c.index, name, accountId, team, hero, originalLane });
             }
         }
         this.updateObserved(ctx);

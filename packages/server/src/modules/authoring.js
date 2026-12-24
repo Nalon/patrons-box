@@ -75,6 +75,9 @@ export function agentPrompt({ id, kind, dir, root = modulesRoot }) {
     if (kind !== 'analytics') {
         lines.push('If the module computes or collects results (tallies, records, events), also give it a match report, declared as `inspection` ("Match reports" in the guide); `test` screenshots it too.');
     }
+    if (kind === 'analytics') {
+        lines.push('The report declares how many matches it can show at once with "matches": "single" or "many" ("One match or several" in the guide). Keep "single" unless the page draws several matches from `m.matches`.');
+    }
     if (kind !== 'analytics') {
         lines.push('Required: every browser source shows the "Stats as of" clock with ui.statsAsOf(m, element), as the template does. `module test` rejects a source without it.');
     }

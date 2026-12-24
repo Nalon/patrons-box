@@ -1048,7 +1048,8 @@
   ],
   "inspection": {
     "title": "Map replay",
-    "page": "control/inspection.html"
+    "page": "control/inspection.html",
+    "matches": "single"
   },
   "control": null,
   "server": "server/index.js",

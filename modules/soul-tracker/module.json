@@ -296,7 +296,8 @@
   "control": "control/panel.html",
   "inspection": {
     "title": "Soul report",
-    "page": "control/inspection.html"
+    "page": "control/inspection.html",
+    "matches": "many"
   },
   "server": "server/index.js",
   "demo": "assets/demo.json",

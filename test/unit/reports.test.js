@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { readManifest } from '../../packages/server/src/modules/loader.js';
+import { inspectionPages, readManifest } from '../../packages/server/src/modules/loader.js';
 import { compareReports, matchReports } from '../../packages/ui/src/lib/reports.ts';
 import { matchesFilters, matchFilterValues, NO_FILTERS } from '../../packages/ui/src/lib/search.ts';
 import { comparePath, folderList } from '../../packages/ui/src/lib/urls.ts';
@@ -25,14 +25,19 @@ test('reports with the same title are told apart by module name', () => {
     assert.deepEqual(matchReports(modules, 'demo').map(({ title }) => title), ['A · Summary', 'B · Summary']);
 });
 
-test('only reports that declare compare can compare matches', () => {
-    const modules = [{ name: 'Form', inspections: [page('Form', '/m/form/inspect', { compare: true }), page('One match', '/m/form/inspect-one')] }];
-    assert.deepEqual(compareReports(modules).map(({ title }) => title), ['Form']);
+test('only reports for many matches can compare them, when their module reads every recording', () => {
+    const modules = [
+        { name: 'Form', inspections: [page('Form', '/m/form/inspect', { matches: 'many' }), page('One match', '/m/form/inspect-one', { matches: 'single' }), page('Unsaid', '/m/form/inspect-x')] },
+        { name: 'Replays', inputs: ['replay'], inspections: [page('Paths', '/m/paths/inspect', { matches: 'many' })] },
+    ];
+    const titles = (kinds) => compareReports(modules, kinds).map(({ title }) => title);
+    assert.deepEqual(titles(['demo', 'demo']), ['Form', 'Paths']);
+    assert.deepEqual(titles(['demo', 'broadcast']), ['Form']);
     const folders = ['401-demo', '300-demo'];
     assert.deepEqual(folderList(new URL(comparePath(folders), 'http://x').searchParams), folders);
 });
 
-test('the manifest accepts compare on a single report and in a list, as a boolean only', (t) => {
+test('the manifest says how many matches each report shows: one unless declared', (t) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-compare-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const folder = path.join(root, 'form');
@@ -46,9 +51,12 @@ test('the manifest accepts compare on a single report and in a list, as a boolea
         return readManifest(folder);
     };
     const form = { title: 'Form', page: 'control/form.html' };
-    assert.doesNotThrow(() => read({ ...form, compare: true }));
-    assert.doesNotThrow(() => read([{ id: 'form', ...form, compare: true }]));
-    assert.throws(() => read({ ...form, compare: 'yes' }), /compare/);
+    const declared = (inspection) => inspectionPages(read(inspection).manifest).map(({ matches }) => matches);
+    assert.deepEqual(declared(form), ['single']);
+    assert.deepEqual(declared({ ...form, matches: 'many' }), ['many']);
+    assert.deepEqual(declared([{ id: 'one', ...form, matches: 'single' }, { id: 'more', ...form, matches: 'many' }]), ['single', 'many']);
+    assert.deepEqual(declared({ ...form, compare: true }), ['many'], 'the older way to say many');
+    assert.throws(() => read({ ...form, matches: 'some' }), /matches/);
 });
 
 test('match filters offer the stored values and combine', () => {

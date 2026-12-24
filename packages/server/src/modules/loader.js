@@ -17,9 +17,11 @@ export const modulesRoot = path.resolve(process.env.PATRONS_BOX_MODULES_DIR ?? b
 export { schema };
 
 // "inspection" is one page (served at /m/<module>/inspect) or a list of pages with IDs (each at /m/<module>/inspect-<id>).
+// "matches" says how many matches a page can show: "single" unless declared ("compare": true is the older way to say "many").
+const inspectionPage = (entry, route) => ({ ...entry, route, matches: entry.matches ?? (entry.compare ? 'many' : 'single') });
 export const inspectionPages = (manifest) => !manifest.inspection ? []
-    : Array.isArray(manifest.inspection) ? manifest.inspection.map((entry) => ({ ...entry, route: `inspect-${entry.id}` }))
-        : [{ ...manifest.inspection, route: 'inspect' }];
+    : Array.isArray(manifest.inspection) ? manifest.inspection.map((entry) => inspectionPage(entry, `inspect-${entry.id}`))
+        : [inspectionPage(manifest.inspection, 'inspect')];
 
 /** Infer purpose from sources and inspection when the manifest omits `purpose`. */
 export function inferredPurpose(manifest) {
@@ -198,15 +200,15 @@ export async function loadModules(root = modulesRoot, previous, { enableForRun =
                 if (!file || !file.endsWith('.json')) throw new Error('invalid demo data file');
                 module.demo = JSON.parse(readFileSync(file, 'utf8'));
             }
-            const add = (source, control, inspection = false) => {
+            const add = (source, control, inspection = false, matches = undefined) => {
                 const token = randomBytes(24).toString('base64url');
-                const page = { module, source, token, control, inspection };
+                const page = { module, source, token, control, inspection, matches };
                 module.pages.set(source.id, page);
                 capabilities.set(token, page);
             };
             for (const source of manifest.sources) add(source, false);
             if (manifest.control) add({ id: 'control', page: manifest.control }, true);
-            for (const { route, page } of inspectionPages(manifest)) add({ id: route, page }, false, true);
+            for (const { route, page, matches } of inspectionPages(manifest)) add({ id: route, page }, false, true, matches);
             modules.set(manifest.id, module);
         } catch (error) {
             errors.push({ id: folder.name, error: error.message });

@@ -26,7 +26,7 @@ In **Modules → Dynamic map**, the settings are grouped:
 
 Each layer has its own switch. These cover both Patron phases, shrines, walkers, lane and base guardians, destroyed objectives, zip lines, lane shops and Curiosity shops, neutral camps, Sinner’s Sacrifices, bridge buffs, Mid Boss, Rejuvenator crystals, the Unstable Rift, troopers, Rift troopers, Rem-enhanced troopers, the urn, allies, and enemies. Objective markers fill according to their recorded health.
 
-Open a match in **Matches** and choose the **Map replay** tab. It shows the team names and the clock in a header card, the map with a time slider, and the perspective and layer toggles (pills that light up when shown). These controls change only that report. **Latest** returns to the end of the recording or to the current clock for a live match.
+Open a match in **Matches** and choose the **Map replay** tab. It shows one match at a time (`"matches": "single"`). It shows the team names and the clock in a header card, the map with a time slider, and the perspective and layer toggles (pills that light up when shown). These controls change only that report. **Latest** returns to the end of the recording or to the current clock for a live match.
 
 ## Data and coverage
 

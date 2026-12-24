@@ -13,23 +13,36 @@
 <body class="inspection-shell">
   <a href="#shell-frame" class="skip-link">Skip to report</a>
   <header class="shell-top">
-    <div class="shell-brand">
-      <a class="shell-back" href="/matches" id="shell-back">← Matches</a>
-      <div class="shell-titles">
-        <p class="shell-eyebrow">Match reports</p>
-        <h1 id="shell-title">Reports</h1>
-      </div>
-    </div>
-    <div class="shell-meta">
-      <span class="shell-match" id="shell-match"></span>
-    </div>
+    <a class="shell-back" href="/matches" id="shell-back">← Matches</a>
+    <h1 id="shell-title">Reports</h1>
+    <button type="button" class="secondary shell-pick" id="shell-pick" aria-haspopup="dialog">
+      <span class="shell-match" id="shell-match">Choose a match</span><span aria-hidden="true">▾</span>
+    </button>
+    <p class="shell-note" id="shell-note" role="status" hidden></p>
   </header>
   <div class="shell-layout">
     <nav class="shell-nav" id="shell-nav" aria-label="Reports"></nav>
     <main class="shell-main">
+      <div class="shell-empty" id="shell-empty" hidden>
+        <strong>No match selected.</strong>
+        <button type="button" class="primary" id="shell-empty-pick">Choose a match</button>
+      </div>
       <iframe class="shell-frame" id="shell-frame" title="Report"></iframe>
     </main>
   </div>
+  <dialog class="picker" id="picker" aria-labelledby="picker-title">
+    <div class="dialog-head">
+      <div><h2 id="picker-title">Choose a match</h2><p id="picker-hint"></p></div>
+      <button type="button" class="secondary" id="picker-close" aria-label="Close">×</button>
+    </div>
+    <input type="search" id="picker-search" placeholder="Match ID, team, player, tag or series" aria-label="Search matches" autocomplete="off">
+    <ul class="picker-list" id="picker-list"></ul>
+    <div class="picker-foot" id="picker-foot">
+      <span class="muted" id="picker-count"></span>
+      <button type="button" class="text-button" id="picker-clear">Clear</button>
+      <button type="button" class="primary" id="picker-show">Show</button>
+    </div>
+  </dialog>
   <script type="module" src="/static/inspection-shell.js"></script>
 </body>
 </html>

@@ -4,7 +4,9 @@
 //   Team cards  each team's Net, its bag stats, and a bar of where its dropped souls went
 //   Biggest     the biggest drop by each team: amount, dropper, when, what became of it, who made the kill
 //   Players     one table per team; click a column heading to sort
+// With several matches selected the page shows compare.js instead.
 import { connect, ui } from '/sdk/module.js';
+import { compareMatches } from './compare.js';
 
 const theme = new URLSearchParams(location.search).get('theme');
 document.documentElement.dataset.theme = theme === 'hidden-king' ? theme : 'archmother';
@@ -140,8 +142,11 @@ root.addEventListener('error', (event) => { if (/** @type {HTMLElement} */ (even
 
 try {
     tracker = await connect();
-    for (const event of ['$state', '$match', '$error', '$reset']) tracker.on(event, render);
-    render();
+    if (tracker.matches.length > 1) await compareMatches(tracker, root);
+    else {
+        for (const event of ['$state', '$match', '$error', '$reset']) tracker.on(event, render);
+        render();
+    }
 } catch (error) {
     root.innerHTML = `<p id="status" role="status">${ui.escape(error?.message ?? String(error))}</p>`;
 }

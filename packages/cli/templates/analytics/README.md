@@ -8,7 +8,7 @@
 |---|---|
 | __MODULE_NAME__ | `http://127.0.0.1:8787/m/__MODULE_ID__/inspect?match=<folder>` |
 
-Open a saved or live match in **Matches** and choose its tab.
+Open a saved or live match in **Matches** and choose its tab. It shows one match at a time (`"matches": "single"`).
 
 ## Export
 

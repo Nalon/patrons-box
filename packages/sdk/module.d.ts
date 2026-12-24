@@ -76,6 +76,13 @@ export interface ModuleClient {
     /** True with ?demo=1: data comes from the module's demo file (manifest `demo`), nothing updates live. */
     readonly demo: boolean;
     readonly options: Options;
+    /**
+     * Reports only: the folders of the matches the producer selected, for `matchSummary`, `historyFor` and `stateFor`.
+     * Empty when none is selected, and on every other page. With one match, `m.match`, `m.state`, `m.players` and
+     * `m.history` show it. With several, which only a report with `"matches": "many"` gets, `m.match` is null.
+     * Changing the selection reloads the page.
+     */
+    readonly matches: readonly string[];
     /** Roster and latest statistics. Requires `players` in `data.use`. */
     readonly players: {
         get(player: number | string): PlayerSnapshot | undefined;
