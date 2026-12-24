@@ -163,6 +163,8 @@ A **report** is a page a module makes about one match, such as the soul report, 
 - A replay that is downloaded but not read yet has no reports. The page offers to read it.
 - To hide a report, open the module under **Modules** and untick it under **Reports**.
 
+**Playing a match on the map.** The Map replay report has a player at the bottom. **Play** (or Space) plays the match from the moment shown, at 0.5× to 16×; the slider jumps to any moment. To loop a part, drag the two handles under the slider, type **From** and **to**, or select **Start here** and **End here** at the moment shown. **Whole match** clears it. It works on finished matches and on a match that is still being read, up to what has been read so far. **Latest** goes back to the newest moment.
+
 **Comparing matches.** If an enabled module has a report that can compare matches, each match in **Matches** gets a checkbox. Tick two or more and select **Compare**. The Soul report and the Parry report can: they show each player's total and their numbers in every match. Players are matched by Steam account. A match read by an older version has no account IDs saved, so its players are matched by name until you select **More → Re-extract data** on it. A report opened in a new tab lets you tick matches there too, if it can show several; the Map replay shows one at a time. The active match can only be shown on its own.
 
 In **Modules**, cards group into **Graphics** and **Reports only** (enabled above disabled within each group), with **All / Graphics / Reports** filters.
