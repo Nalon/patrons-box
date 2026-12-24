@@ -3,7 +3,7 @@
 //   2. runs the module on a stored replay and a recorded live (CDN) match through the real server, skipping an input nobody has
 //   3. reports load and Logic errors, records delivered, events and state, extra extraction size
 //   4. compares with test/expect.json, and saves screenshots of every source (live and demo data) and inspection page
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkModule } from '@patrons-box/server/check';
 import { inspectionPages } from '@patrons-box/server/modules';
@@ -82,9 +82,14 @@ async function runInput({ input, id, manifest, requests, work, data, modules, po
         // modules (sources: []) still screenshot their inspection page and optional control panel.
         const pages = [...manifest.sources.map((source) => ({ id: source.id, size: source.size }))];
         if (manifest.control) pages.push({ id: 'control', size: [480, 240] });
-        const inspect = `?match=${encodeURIComponent(path.basename(session.dir))}&theme=archmother`;
+        const inspect = `?match=${encodeURIComponent(path.basename(session.dir))}&theme=archmother&embed=1`;
+        // A report that shows several matches also has to draw two: this recording twice, since a test runs on one.
+        const reports = inspectionPages(manifest);
+        const copies = browser && reports.some(({ matches }) => matches === 'many') ? ['a', 'b'].map((name) => `${path.basename(session.dir)}-${name}`) : [];
+        for (const name of copies) cpSync(session.dir, path.join(scratch, name), { recursive: true, filter: (file) => path.basename(file) !== 'recording' });
         const shots = [...pages.map((page) => ({ ...page, query: '', name: `${input.kind}-${page.id}` })),
-            ...inspectionPages(manifest).map(({ route }) => ({ id: route, size: [800, 600], query: inspect, name: `${input.kind}-${route}` })),
+            ...reports.map(({ route }) => ({ id: route, size: [800, 600], query: inspect, name: `${input.kind}-${route}` })),
+            ...reports.filter(({ matches }) => copies.length && matches === 'many').map(({ route }) => ({ id: route, size: [800, 600], query: `?matches=${copies.map(encodeURIComponent).join(',')}&theme=archmother&embed=1`, name: `${input.kind}-${route}-several` })),
             ...(demo ? pages.filter((page) => page.id !== 'control').map((page) => ({ ...page, query: '?demo=1', name: `demo-${page.id}` })) : [])];
         if (browser) {
             mkdirSync(path.join(work, 'screenshots'), { recursive: true });

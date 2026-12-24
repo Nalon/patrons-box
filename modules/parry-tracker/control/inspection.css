@@ -66,3 +66,15 @@ td .who + .who { margin-top: 3px; }
 #parries td:first-child { color: var(--muted); font-weight: 500; }
 #parries td.death { font-weight: 500; }
 .zero { color: var(--muted); opacity: 0.55; }
+
+/* several matches (compare.js) */
+.stat-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.stat-pick button { padding: 6px 12px; border: 1px solid var(--panel-edge); border-radius: 6px; background: var(--tile); color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.stat-pick button:hover { color: var(--text); }
+.stat-pick button[aria-pressed="true"] { border-color: var(--amp); color: var(--text); }
+.stat-pick button:focus-visible { outline: 2px solid var(--amp); outline-offset: 2px; }
+th button { all: unset; cursor: pointer; }
+th button:hover, th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text); }
+th button:focus-visible { outline: 2px solid var(--amp); outline-offset: 2px; border-radius: 2px; }
+td.num .who { margin-right: 0; }
+.foot { margin: 0; font-size: 12px; }

@@ -280,8 +280,42 @@ function choose(app, page, inspected) {
     };
 }
 
+/** The match folders a report's address asks for: `match=` for one, `matches=` for several. */
+function askedMatches(url) {
+    const one = url.searchParams.get('match');
+    return one ? [one] : [...new Set((url.searchParams.get('matches') ?? '').split(',').filter(Boolean))];
+}
+
+/**
+ * The matches a report gets. Several (`matches=`) are limited to finished recordings the module can read, and to the
+ * first one for a page that shows a single match. One match may also be the active one, and stays as asked.
+ */
+function reportMatches(app, module, url, allowed) {
+    const asked = askedMatches(url);
+    if (asked.length < 2) return asked;
+    const readable = asked.filter((folder) => {
+        const match = app.getMatch(folder);
+        return match && !match.live && match.meta.state !== 'downloaded' && module.manifest.data.inputs.includes(match.meta.kind === 'demo' ? 'replay' : 'cdn');
+    });
+    return allowed === 'many' ? readable : readable.slice(0, 1);
+}
+
+/** The same address with its matches written the usual way, or null when they already are. */
+function reportRedirect(url, folders) {
+    if (url.searchParams.get('match') || !url.searchParams.has('matches')) return null;
+    const several = folders.length > 1;
+    if (several && url.searchParams.get('matches') === folders.join(',')) return null;
+    const next = new URLSearchParams(url.searchParams);
+    next.delete('matches');
+    if (folders.length) next.set(several ? 'matches' : 'match', folders.join(','));
+    return `${url.pathname}?${next}`;
+}
+
 function servePage(app, res, host, descriptor, url) {
     const { module, source, token, control, inspection } = descriptor;
+    const folders = inspection ? reportMatches(app, module, url, descriptor.matches) : [];
+    const moved = inspection && reportRedirect(url, folders);
+    if (moved) { res.writeHead(302, { location: moved, 'cache-control': 'no-store' }).end(); return; }
     const follows = !control && !inspection && url.searchParams.get('options') === 'saved';
     const redirect = follows && savedOptionsRedirect(app.settings, descriptor, url);
     if (redirect) { res.writeHead(302, { location: redirect, 'cache-control': 'no-store' }).end(); return; }
@@ -295,7 +329,7 @@ function servePage(app, res, host, descriptor, url) {
         `connect-src ${origin}/api/module/${token}/${network}`,
         "form-action 'none'", "base-uri 'none'",
     ].join('; ');
-    const config = Buffer.from(JSON.stringify({ token, id: module.manifest.id, source: source.id, options: source.options ?? [], saved: follows ? savedOptions(app.settings, module.manifest.id, source) : undefined, control, inspection, match: inspection ? url.searchParams.get('match') : undefined, demo: !inspection && url.searchParams.get('demo') === '1' })).toString('base64url');
+    const config = Buffer.from(JSON.stringify({ token, id: module.manifest.id, source: source.id, options: source.options ?? [], saved: follows ? savedOptions(app.settings, module.manifest.id, source) : undefined, control, inspection, match: inspection ? url.searchParams.get('match') : undefined, matches: folders, demo: !inspection && url.searchParams.get('demo') === '1' })).toString('base64url');
     const html = readFileSync(inside(module.directory, source.page), 'utf8');
     // Chromium gives cross-scheme iframes an opaque canvas. Keep graphics in the OBS canvas's
     // scheme so transparent areas stay transparent, including when a module styles a dark theme.
@@ -308,8 +342,8 @@ function servePage(app, res, host, descriptor, url) {
 
 /**
  * Raw inspection HTML for embedded previews and non-browser fetches.
- * The multi-page tab shell is only for top-level document navigations (Open full page),
- * or when the producer opens `/m/<id>/inspect` for a multi-page module.
+ * The shell (match picker, and tabs for a multi-page module) is for top-level document navigations
+ * (Open in new tab), or when the producer opens `/m/<id>/inspect` for a multi-page module.
  */
 function inspectionEmbed(req, url) {
     if (url.searchParams.get('embed') === '1') return true;
@@ -319,10 +353,11 @@ function inspectionEmbed(req, url) {
     return true;
 }
 
-function serveInspectionShell(res, host, { module, pages, current, url }) {
+function serveInspectionShell(app, res, host, { module, pages, current, url }) {
     const origin = `http://${host}`;
     const theme = url.searchParams.get('theme') === 'hidden-king' ? 'hidden-king' : 'archmother';
-    const match = url.searchParams.get('match') || undefined;
+    const asked = askedMatches(url);
+    const selected = reportMatches(app, module, url, 'many');
     const requested = url.searchParams.get('page');
     const active = pages.find(({ route }) => route === current)
         ?? pages.find(({ id, route }) => id === requested || route === requested)
@@ -330,9 +365,12 @@ function serveInspectionShell(res, host, { module, pages, current, url }) {
     const config = Buffer.from(JSON.stringify({
         moduleId: module.manifest.id,
         moduleName: module.manifest.name,
-        pages: pages.map(({ id, title, route }) => ({ id, title, route })),
+        pages: pages.map(({ id, title, route, matches }) => ({ id, title, route, matches })),
         current: active?.route ?? pages[0]?.route,
-        match,
+        match: selected.length === 1 ? selected[0] : undefined,
+        matches: selected,
+        left: asked.length - selected.length, // asked for, but this module can't show them together with others
+        inputs: module.manifest.data.inputs,
         theme,
     })).toString('base64url');
     const html = readFileSync(path.join(PUBLIC, 'inspection-shell.html'), 'utf8')
@@ -382,7 +420,7 @@ export async function routeModules(app, req, res, url, readBody, json) {
             const { id, name, sources, control, settings, exports, data, kind, description } = manifest;
             // Inspection pages are on unless the producer turned them off (settings.inspectionsOff[module] lists routes).
             const off = app.settings.inspectionsOff?.[id] ?? [];
-            const inspections = inspectionPages(manifest).map(({ title, route, compare }) => ({ title, path: sourcePath(id, route), enabled: !off.includes(route), ...(compare && { compare }) }));
+            const inspections = inspectionPages(manifest).map(({ title, route, matches }) => ({ title, path: sourcePath(id, route), enabled: !off.includes(route), matches }));
             return { id, name, sources, control: !!control, inspections, settings, exports, inputs: data.inputs, kind, purpose: modulePurpose(manifest), description, values: moduleSettings(app, manifest) };
         }), errors: registry.errors, health: app.session?.modules.health() ?? [] });
         return true;
@@ -412,17 +450,16 @@ export async function routeModules(app, req, res, url, readBody, json) {
         else if (!file && module && /^[a-z0-9.-]+(?::\d+)?$/i.test(req.headers.host ?? '')) {
             const off = app.settings.inspectionsOff?.[id] ?? [];
             const declared = inspectionPages(module.manifest);
-            const pages = declared.filter(({ route: name }) => !off.includes(name));
-            // Shell belongs to multi-page modules even if some pages are toggled off.
-            const multi = declared.length > 1 && pages.length > 0;
+            // A page that is turned off keeps its address, so it is listed only when opened directly.
+            const pages = declared.filter(({ route: name }) => name === source || !off.includes(name));
             const descriptor = module.pages.get(source);
-            // `/m/<id>/inspect` is the shell landing. Individual inspect-* routes use the shell on
-            // top-level document navigations; embedded previews keep the raw page (?embed=1 or
-            // Sec-Fetch-Dest: iframe).
-            if (multi && source === 'inspect' && !descriptor) {
-                serveInspectionShell(res, req.headers.host, { module, pages, current: undefined, url });
-            } else if (multi && descriptor?.inspection && pages.some(({ route: name }) => name === source) && !inspectionEmbed(req, url)) {
-                serveInspectionShell(res, req.headers.host, { module, pages, current: source, url });
+            // Every report opened as a page of its own sits in the shell, which holds the match picker.
+            // `/m/<id>/inspect` is the landing of a multi-page module. Embedded previews keep the raw
+            // page (?embed=1 or Sec-Fetch-Dest: iframe).
+            if (source === 'inspect' && !descriptor && pages.length) {
+                serveInspectionShell(app, res, req.headers.host, { module, pages, current: undefined, url });
+            } else if (descriptor?.inspection && !inspectionEmbed(req, url)) {
+                serveInspectionShell(app, res, req.headers.host, { module, pages, current: source, url });
             } else if (descriptor) servePage(app, res, req.headers.host, descriptor, url);
             else res.writeHead(404, { 'content-type': MIME['.html'], 'content-security-policy': 'sandbox' }).end(MISS);
         }

@@ -20,7 +20,7 @@
     { "key": "bigPurchase", "label": "Flag big purchases from (souls)", "type": "number", "default": 3000 }
   ],
   "exports": [{ "id": "tally", "title": "Tally (CSV)", "extension": "csv" }],
-  "inspection": { "title": "__MODULE_NAME__", "page": "control/inspection.html" },
+  "inspection": { "title": "__MODULE_NAME__", "page": "control/inspection.html", "matches": "single" },
   "control": "control/panel.html",
   "server": "server/index.js",
   "permissions": ["logic"],

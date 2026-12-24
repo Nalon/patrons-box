@@ -79,6 +79,8 @@ export async function connect() {
         id: config.id,
         source: config.source,
         options: optionsFor(config.options),
+        /** Reports only: the folders of the selected matches. Empty on every other page. */
+        matches: Object.freeze([...(config.matches ?? [])]),
         players: {
             get: (id) => snapshot.players.find(({ player }) => player === Number(id)),
             all: () => [...snapshot.players],

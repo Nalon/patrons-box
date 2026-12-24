@@ -3,7 +3,7 @@
 type ReportModule = {
   name: string;
   inputs?: string[];
-  inspections?: Array<{ title: string; path: string; enabled?: boolean; compare?: boolean }>;
+  inspections?: Array<{ title: string; path: string; enabled?: boolean; matches?: 'single' | 'many' }>;
 };
 
 export type Report = { path: string; title: string };
@@ -17,15 +17,17 @@ function toReports(pages: Array<{ module: string; title: string; path: string }>
 
 const shownPages = (mod: ReportModule) => (mod.inspections ?? [])
   .filter((page) => page.enabled !== false)
-  .map((page) => ({ module: mod.name, title: page.title, path: page.path, compare: page.compare === true }));
+  .map((page) => ({ module: mod.name, title: page.title, path: page.path, many: page.matches === 'many' }));
+
+const inputOf = (kind: string) => kind === 'demo' ? 'replay' : 'cdn';
+const reads = (mod: ReportModule, kind: string) => !mod.inputs?.length || mod.inputs.includes(inputOf(kind));
 
 /** Reports for one match, from the modules that can read its kind of recording. */
 export function matchReports(modules: ReportModule[], kind: string): Report[] {
-  const input = kind === 'demo' ? 'replay' : 'cdn';
-  return toReports(modules.filter((mod) => !mod.inputs?.length || mod.inputs.includes(input)).flatMap(shownPages));
+  return toReports(modules.filter((mod) => reads(mod, kind)).flatMap(shownPages));
 }
 
-/** Reports that can compare several matches (`"compare": true` in the module's inspection page). */
-export function compareReports(modules: ReportModule[]): Report[] {
-  return toReports(modules.flatMap(shownPages).filter((page) => page.compare));
+/** Reports that can show several matches (`"matches": "many"`), from the modules that can read all these kinds of recording. */
+export function compareReports(modules: ReportModule[], kinds: string[] = []): Report[] {
+  return toReports(modules.filter((mod) => kinds.every((kind) => reads(mod, kind))).flatMap(shownPages).filter((page) => page.many));
 }

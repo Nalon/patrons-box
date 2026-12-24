@@ -108,7 +108,7 @@ Analytics-only modules may omit `sources/*.html` entirely (`"sources": []` in th
 | `presets` | Ready-made URL option sets in the source's page editor. The producer can save a preset per source for preview and broadcast. |
 | `settings` | Producer settings under **Modules**. Supports `boolean`, `number`, `text`, `team` (2, 3 or null), `player` (1–12 or null) and `clock` (a moment of the match in seconds, or null for the latest: a slider from 0:00 to the current match clock that saves when released). Read as `m.settings.<key>`. Changes arrive live. `player` lists the match's players by name. Optional `hint` (a short explanation under the field) and `group` (a heading: settings with the same group are listed together; groups of checkboxes form a compact grid) |
 | `control` | A control panel, shown in a frame on the module's page under **Modules** (the **Control page** card). Only it can call `m.command()` |
-| `inspection` | The module's **reports**: one `{ "title", "page", "compare"? }` or a list `[{ "id", "title", "page", "compare"? }]`, shown as tabs on a match (section 7) |
+| `inspection` | The module's **reports**: one `{ "title", "page", "matches"? }` or a list `[{ "id", "title", "page", "matches"? }]`, shown as tabs on a match (section 7). `matches` is `"single"` (default) or `"many"`: how many matches the report can show at once |
 | `exports` | Files the producer can download (Logic): `{ "id", "title", "extension": "csv" \| "json" \| "txt" }` |
 | `demo` | JSON for `?demo=1`: `{ "match": {…}, "players": [ … ], "state": {…}, "events": { "<item>": [ records ] } }`. Use made-up player names |
 
@@ -223,28 +223,37 @@ Put reports in `control/`. They use the normal SDK (`connect()`), with these dif
 | `m.command()` | Not allowed (403) |
 | Theme | The address carries `?theme=archmother` or `?theme=hidden-king`, the producer app's theme. Read it with `new URLSearchParams(location.search).get('theme')` and style both |
 
-### Comparing several matches
+### One match or several
 
-Add `"compare": true` when a report can show several matches at once:
+Producers choose which matches a report shows. The app draws the match picker itself, around the report, so a module neither needs one nor can change it. The report only declares how many matches it can show at once, with `matches`:
+
+| `matches` | The producer can select | Your page must handle |
+|---|---|---|
+| `"single"` (default) | One match | One match, or none |
+| `"many"` | One or more matches | One match, several, or none |
+
+Declare `"many"` only when the page really draws several matches. The server enforces the limit: a `"single"` report opened with several matches gets the first one.
 
 ```json
-"inspection": { "title": "Player form", "page": "control/form.html", "compare": true }
+"inspection": { "title": "Player form", "page": "control/form.html", "matches": "many" }
 ```
 
-While such a module is enabled, **Matches** shows a checkbox on every match that has been read, and a **Compare** button. Compare opens `/matches/compare?matches=<folder>,<folder>`, with a tab for each report that supports it. Your page is loaded without `?match=` and with the ticked folders in `matches=`:
+While such a module is enabled, **Matches** shows a checkbox on every match that has been read, and a **Compare** button. Compare opens `/matches/compare?matches=<folder>,<folder>`, with a tab for each report that supports it. `m.matches` lists the selected match folders:
 
 ```js
-const params = new URLSearchParams(location.search);
-const folders = (params.get('matches') ?? '').split(',').filter(Boolean);
-if (folders.length) {
-    const summaries = await Promise.all(folders.map((folder) => m.matchSummary(folder)));
+if (m.matches.length > 1) {
+    const summaries = await Promise.all(m.matches.map((folder) => m.matchSummary(folder)));
     // … draw them side by side; m.historyFor and m.stateFor read more
 } else {
-    // ?match=<folder>: one match, as in any other report
+    // one match, as in any other report: m.match, m.state, m.players, m.history
 }
 ```
 
-The same page is also a normal tab on each single match, so handle both. To keep them apart, declare two pages and set `compare` on one; that one still gets a tab on single matches. None of the bundled modules compares matches yet.
+The same page is also a normal tab on each single match, so handle both. To keep them apart, declare two pages and set `"matches": "many"` on one; that one still gets a tab on single matches. Changing the selection reloads the page. Several matches are always finished recordings that the module can read (`data.inputs`); the active match can only be shown on its own. The Soul report and the Parry report (`control/compare.js` in both modules) are working examples.
+
+To follow a player across matches, use `accountId` (their Steam account ID as text) from the `matchSummary` roster or `players` records: names change, and `player` is only a slot in one match. It is `null` for a bot, and missing in matches read before the app saved it, until they are re-extracted.
+
+`"compare": true` is the older way to write `"matches": "many"`. It still works, and `module test` asks you to replace it.
 
 ### When a report appears
 
@@ -255,7 +264,7 @@ A report is a tab on a match when:
 - The recording's input (`cdn` for broadcasts, `replay` for demos) is in `data.inputs`.
 - The recording is not just downloaded, meaning it has been read at least once.
 
-The match page loads the selected tab with `?embed=1`. **Open in new tab ↗** opens `/m/<id>/inspect` or `/m/<id>/inspect-<page>?match=<folder>` without embedding. Modules with several reports get a tabbed full-page shell on that top-level navigation (side nav on wide screens, horizontal tabs on narrow ones); switching tabs keeps `?match=` when present and updates the shareable URL. The shell forwards any other query params (for example `matches=`) into the embedded page. Embedded pages stay on the raw page. The page is interactive (sorting, filters and tabs are fine) and scrolls when it is tall. It is never offered as a broadcast source.
+The match page loads the selected tab with `?embed=1`. **Open in new tab ↗** opens `/m/<id>/inspect` or `/m/<id>/inspect-<page>?match=<folder>` without embedding. That full page is a frame the app draws around every report: a header with the match picker, tabs when the module has several reports, and the report below. Changing the match or the tab updates the address, so it can be shared. Other query params are forwarded to the embedded page. Embedded pages stay on the raw page. The page is interactive (sorting, filters and tabs are fine) and scrolls when it is tall. It is never offered as a broadcast source.
 
 Pages run in a sandboxed, opaque-origin frame (`sandbox allow-scripts`). Reading `localStorage`, `sessionStorage` or `document.cookie` there throws a `SecurityError`, even through `typeof`. Guard every access in `try` / `catch` and fall back to keeping the value in memory. An uncaught error at module top level stops the whole page script, and the page never leaves its static loading text.
 

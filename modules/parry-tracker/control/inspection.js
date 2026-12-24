@@ -1,6 +1,8 @@
 // @ts-check
-// Match report: every player's parry tally, by team, and every parry in the match.
+// Match report: every player's parry tally, by team, and every parry in the match. With several matches selected the
+// page shows compare.js instead.
 import { connect, ui } from '/sdk/module.js';
+import { compareMatches } from './compare.js';
 import { deathNote, deathSeconds, parriedBy, percents, split, tallyOf } from '../sources/parry.js';
 
 const theme = new URLSearchParams(location.search).get('theme');
@@ -72,10 +74,9 @@ const redraw = () => {
     queued = true;
     requestAnimationFrame(() => { queued = false; draw(); });
 };
-m.on('$state', redraw);
-m.on('$settings', redraw);
-m.on('$match', redraw);
-m.on('$reset', redraw);
-m.on('$error', redraw);
-m.on('players', redraw);
-draw();
+if (m.matches.length > 1) {
+    await compareMatches(m, /** @type {HTMLElement} */ (document.querySelector('main'))).catch((error) => { $('status').textContent = error.message; });
+} else {
+    for (const event of ['$state', '$settings', '$match', '$reset', '$error', 'players']) m.on(event, redraw);
+    draw();
+}

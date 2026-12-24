@@ -34,8 +34,8 @@ export type ModuleInspection = {
   title: string;
   path: string;
   enabled?: boolean;
-  /** The report can show several matches at once (`matches=`). */
-  compare?: boolean;
+  /** How many matches the report can show at once: one, or one or more (`matches=`). */
+  matches?: 'single' | 'many';
 };
 
 export type CatalogModule = {

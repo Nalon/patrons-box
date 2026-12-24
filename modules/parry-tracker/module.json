@@ -151,7 +151,8 @@
   ],
   "inspection": {
     "title": "Parry report",
-    "page": "control/inspection.html"
+    "page": "control/inspection.html",
+    "matches": "many"
   },
   "exports": [
     {

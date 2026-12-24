@@ -156,14 +156,14 @@ The reply is `{ ok: true, session: { id, kind: "broadcast", url, matchId } }`, w
 
 ### Matches and reports
 
-A **report** is a page a module makes about one match, such as the soul report, the parry report or the map replay. Click a match in **Matches** to open it at `/matches/<folder>` (`/control?match=<folder>` links still work). It shows the teams, match ID, state and length, with one tab for each report. **Open in new tab ↗** gives the report the whole window.
+A **report** is a page a module makes about one match, such as the soul report, the parry report or the map replay. Click a match in **Matches** to open it at `/matches/<folder>` (`/control?match=<folder>` links still work). It shows the teams, match ID, state and length, with one tab for each report. **Open in new tab ↗** gives the report the whole window. The button at the top right of that page changes the match: search by match ID, team, player, tag or series.
 
 - **Pin to graphics** makes your stream graphics show this match instead of the active one; **Unpin from graphics** goes back.
 - **More** holds the rest: edit team names, tags and notes; load the recording as the active match; play it in real time; reconnect to its broadcast; re-extract its data; and download module exports such as CSV files. Only what applies to the match is offered.
 - A replay that is downloaded but not read yet has no reports. The page offers to read it.
 - To hide a report, open the module under **Modules** and untick it under **Reports**.
 
-**Comparing matches.** If an enabled module has a report that can compare matches, each match in **Matches** gets a checkbox. Tick two or more and select **Compare**. None of the bundled modules has one yet, so the checkboxes don't appear until you add a module that does.
+**Comparing matches.** If an enabled module has a report that can compare matches, each match in **Matches** gets a checkbox. Tick two or more and select **Compare**. The Soul report and the Parry report can: they show each player's total and their numbers in every match. Players are matched by Steam account. A match read by an older version has no account IDs saved, so its players are matched by name until you select **More → Re-extract data** on it. A report opened in a new tab lets you tick matches there too, if it can show several; the Map replay shows one at a time. The active match can only be shown on its own.
 
 In **Modules**, cards group into **Graphics** and **Reports only** (enabled above disabled within each group), with **All / Graphics / Reports** filters.
 

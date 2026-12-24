@@ -186,7 +186,7 @@ test('served shell config keeps non-ASCII titles for the browser decoder', async
     assert.equal(decoded.match, 'demo-folder');
 });
 
-test('single-page inspection stays a raw full page', async (t) => {
+test('a single report opened as a page of its own gets the match picker too', async (t) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-inspect-single-'));
     let server;
     t.after(async () => { await server?.stop(); rmSync(root, { recursive: true, force: true }); });
@@ -212,7 +212,12 @@ test('single-page inspection stays a raw full page', async (t) => {
     const page = await (await fetch(`${server.base}/m/ledger/inspect?match=missing`, {
         headers: { 'sec-fetch-dest': 'document' },
     })).text();
-    assert.match(page, /<title>Ledger<\/title>/);
-    assert.doesNotMatch(page, /patrons-box-inspection-shell/);
+    assert.match(page, /patrons-box-inspection-shell/);
+    assert.match(page, /id="shell-pick"/);
+    const embedded = await (await fetch(`${server.base}/m/ledger/inspect?match=missing&embed=1`, {
+        headers: { 'sec-fetch-dest': 'iframe' },
+    })).text();
+    assert.match(embedded, /<title>Ledger<\/title>/);
+    assert.doesNotMatch(embedded, /patrons-box-inspection-shell/);
     assert.equal((await fetch(`${server.base}/m/ledger/inspect`)).status, 200);
 });

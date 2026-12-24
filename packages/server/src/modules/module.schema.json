@@ -25,7 +25,8 @@
           "properties": {
             "title": { "type": "string", "minLength": 1 },
             "page": { "type": "string", "minLength": 1, "pattern": "^control/" },
-            "compare": { "type": "boolean", "description": "The report can show several matches at once: it reads them from the matches= URL parameter." }
+            "matches": { "enum": ["single", "many"], "description": "How many matches the report can show at once: one (the default), or one or more. The app only lets producers select what the report supports." },
+            "compare": { "type": "boolean", "description": "Replaced by \"matches\": true means \"many\"." }
           }
         },
         {
@@ -36,7 +37,8 @@
               "id": { "$ref": "#/definitions/id" },
               "title": { "type": "string", "minLength": 1 },
               "page": { "type": "string", "minLength": 1, "pattern": "^control/" },
-              "compare": { "type": "boolean", "description": "The report can show several matches at once: it reads them from the matches= URL parameter." }
+              "matches": { "enum": ["single", "many"], "description": "How many matches the report can show at once: one (the default), or one or more. The app only lets producers select what the report supports." },
+            "compare": { "type": "boolean", "description": "Replaced by \"matches\": true means \"many\"." }
             }
           }
         }

@@ -42,6 +42,8 @@ In Studio the options are in two groups: **Content** (what the card shows) and *
 - The biggest drop by each team: amount, dropper, clock, what became of it, and who made the kill.
 - A player table per team with hero portraits and every column (Picked up, Dropped, Stolen, Recovered, Lost to enemy, Expired, On ground, Lost, Net) with bag counts and a team total. Click a column heading to sort.
 
+With several matches selected (`"matches": "many"`), it shows one stat at a time instead: each player's total, their number per match played, and what they had in every match. It reads the tallies saved with each match (`control/compare.js`). Players are matched by Steam account ID (`accountId` in `players`). A match read before the app saved those is matched by name until it is re-extracted.
+
 ## Export
 
 **Export CSV**: one row per player with bag counters and nets.
