@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ImportQueueItem } from '@/api/types';
+import { isRunning } from '@/lib/match';
 import { useLive } from '@/state/LiveStore';
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   queued: { label: 'Queued', tone: '' },
   downloading: { label: 'Downloading', tone: ' warning' },
+  waiting: { label: 'Waiting to read', tone: '' },
   extracting: { label: 'Reading', tone: ' warning' },
   done: { label: 'Ready', tone: ' good' },
   error: { label: 'Failed', tone: ' danger' },
 };
 
 const finished = (item: ImportQueueItem) => item.status === 'done' || item.status === 'error';
+const removable = (item: ImportQueueItem) => item.status === 'queued' || item.status === 'waiting';
 const keyOf = (item: ImportQueueItem) => `${item.batchId}:${item.matchId}:${item.enqueuedAt}`;
 const megabytes = (bytes: number) => `${(bytes / 1048576).toFixed(0)} MB`;
 
@@ -47,7 +50,11 @@ export function useImportQueue(): ImportQueue {
 export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onClose: () => void }) {
   const { snapshot, run } = useLive();
   const fetching = snapshot?.fetching;
-  const waiting = queue.items.filter((item) => item.status === 'queued').length;
+  const waiting = queue.items.filter(removable).length;
+  const session = snapshot?.session;
+  // Not while an import itself is being read: then the next one simply follows it.
+  const holding = !!session && isRunning(session.status?.state)
+    && queue.items.some((item) => item.status === 'waiting') && !queue.items.some((item) => item.status === 'extracting');
 
   const progressOf = (item: ImportQueueItem) => {
     if (item.status !== 'downloading' || fetching?.matchId !== item.matchId || !fetching.received) return '';
@@ -59,7 +66,7 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
       <div className="drawer-head">
         <div>
           <h2>Import queue</h2>
-          <p className="muted">Finished matches downloading by Match ID, one at a time.</p>
+          <p className="muted">Finished matches by Match ID. Each one downloads, then is read to the end before the next.</p>
         </div>
         <div className="actions">
           <button type="button" className="secondary" disabled={!waiting} onClick={() => void run('import-remove', { all: true }, 'Waiting imports removed')}>
@@ -69,6 +76,12 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
           <button type="button" className="text-button" onClick={onClose}>Close</button>
         </div>
       </div>
+      {holding ? (
+        <p className="notice" role="status">
+          Downloads continue, but nothing is read while match {session.id} is {session.kind === 'broadcast' ? 'streaming' : 'playing'}.
+          Reading starts when it ends or you clear it.
+        </p>
+      ) : null}
       <div className="import-queue-list" role="list">
         {queue.items.length === 0 ? <p className="muted">No imports in progress.</p> : queue.items.map((item) => (
           <div key={keyOf(item)} className="import-queue-item" role="listitem">
@@ -84,7 +97,7 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
               {item.status === 'error' ? (
                 <button type="button" className="secondary" onClick={() => void run('finished-match', { match: item.matchId, mode: item.mode })}>Retry</button>
               ) : null}
-              {item.status === 'queued' ? (
+              {removable(item) ? (
                 <button
                   type="button"
                   className="text-button"

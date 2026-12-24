@@ -41,6 +41,9 @@ export class Session extends EventEmitter {
         this.closed = false;
         this.speed = speed;
         this.status = { state: 'starting' };
+        /** False once the match was read (and played) to its end, failed, or was closed. `settled` resolves then. */
+        this.running = true;
+        this.settled = new Promise((resolve) => { this.settle = () => { this.running = false; resolve(); }; });
 
         if (kind === 'broadcast') {
             const b = parseBroadcastInput(input, cdnBase);
@@ -227,6 +230,7 @@ export class Session extends EventEmitter {
             try { await this.store.finish('failed', this.extractDetails()); } catch { /* original extraction error is already reported */ }
         } finally {
             reportDroppedMessages(this.id);
+            this.settle();
         }
     }
 
@@ -260,6 +264,7 @@ export class Session extends EventEmitter {
         this.log.close();
         await Promise.all([extraction, finished(this.log.out)]);
         this.requested.finish(true);
+        this.settle();
     }
 
     info() {

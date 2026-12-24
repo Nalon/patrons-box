@@ -52,7 +52,7 @@ function FeedbackPanel({ feedback }: { feedback: Feedback }) {
 function ModeChoice<T extends string>({ name, value, options, onChange, disabled, legend }: {
   name: string;
   value: T;
-  options: { value: T; label: string; hint: string }[];
+  options: { value: T; label: string; hint: string; disabled?: boolean }[];
   onChange: (value: T) => void;
   disabled?: boolean;
   legend: string;
@@ -68,6 +68,7 @@ function ModeChoice<T extends string>({ name, value, options, onChange, disabled
               name={name}
               value={option.value}
               checked={value === option.value}
+              disabled={option.disabled}
               onChange={() => onChange(option.value)}
             />
             <span className="mode-option-label">{option.label}</span>
@@ -193,7 +194,7 @@ export function AddMatchDialog({ onClose, initialTab = 'ids' }: { onClose: () =>
   );
 }
 
-/** Everything except a plain download opens the match, which closes the one being followed. */
+/** Connecting a stream or uploading a replay opens it, which closes the match being followed. */
 function ReplaceNotice() {
   const { snapshot } = useLive();
   const session = snapshot?.session;
@@ -206,14 +207,33 @@ function ReplaceNotice() {
   );
 }
 
+/** Imports by Match ID never cut off the active match: they are read once it is over. */
+function HoldNotice() {
+  const { snapshot } = useLive();
+  const session = snapshot?.session;
+  if (!session || !isRunning(session.status?.state)) return null;
+  return (
+    <p className="notice" role="status">
+      Match {session.id} is still {session.kind === 'broadcast' ? 'streaming' : 'being read'}. This downloads now and is read
+      when that match ends or you clear it.
+    </p>
+  );
+}
+
 function MatchIdsPanel({ onClose }: { onClose: () => void }) {
   const { notify } = useLive();
   const fieldId = useId();
   const [text, setText] = useState('');
-  const [mode, setMode] = useState<ImportMode>('final');
+  const [picked, setMode] = useState<ImportMode>('final');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const parsed = useMemo(() => parseMatchIds(text), [text]);
+  const many = parsed.ids.length > 1;
+  // Follow along plays in real time, so it takes one match at a time.
+  const mode = many && picked === 'follow' ? 'final' : picked;
+  const options = many
+    ? IMPORT_MODES.map((option) => (option.value === 'follow' ? { ...option, hint: 'One match at a time', disabled: true } : option))
+    : IMPORT_MODES;
   const canSubmit = parsed.ids.length > 0 && parsed.invalid.length === 0 && !busy;
 
   const submit = async () => {
@@ -275,8 +295,8 @@ function MatchIdsPanel({ onClose }: { onClose: () => void }) {
           </>
         )}
       </div>
-      <ModeChoice legend="Mode" name="import-mode" value={mode} options={IMPORT_MODES} onChange={setMode} disabled={busy} />
-      {mode !== 'download' ? <ReplaceNotice /> : null}
+      <ModeChoice legend="Mode" name="import-mode" value={mode} options={options} onChange={setMode} disabled={busy} />
+      {mode !== 'download' ? <HoldNotice /> : null}
       <FeedbackPanel feedback={feedback} />
       <div className="actions add-match-actions">
         <button type="button" className="text-button" onClick={onClose}>Cancel</button>

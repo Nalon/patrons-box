@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -259,6 +259,35 @@ test('waiting imports can be removed from the queue, started ones cannot', async
     }
     assert.ok(!(await ids()).includes('830'));
     assert.ok(!existsSync(path.join(data, '829-demo')) && !existsSync(path.join(data, '830-demo')));
+});
+
+test('a batch reads every match to its end, and never cuts off the match before it', async (t) => {
+    const { server, post, data } = await prepare(t);
+    const ids = ['801', '802', '803'];
+    mkdirSync(path.dirname(replayFile(data, 1)), { recursive: true });
+    for (const id of ids) cpSync(fixtureDem, replayFile(data, id));
+
+    await post('finished-match', { match: '801', mode: 'follow' }); // plays in real time, so it is still running below
+    for (let i = 0; i < 100 && (await server.get('/api/state')).session?.status.state !== 'replaying'; i++) await delay(50);
+    const batch = await fetch(`${server.base}/api/matches/import-batch`, { method: 'POST', body: JSON.stringify({ matches: ['802', '803'] }) });
+    assert.equal(batch.status, 202);
+
+    const statusOf = async (id) => (await server.get('/api/matches/import-queue')).queue.find((row) => row.matchId === id)?.status;
+    for (let i = 0; i < 100 && await statusOf('803') !== 'waiting'; i++) await delay(50);
+    await delay(500);
+    assert.deepEqual([await statusOf('802'), await statusOf('803')], ['waiting', 'waiting'], 'both are downloaded, neither is read yet');
+    assert.equal((await server.get('/api/state')).session.id, '801', 'the match being followed stays open');
+
+    await post('clear-match', {});
+    for (let i = 0; i < 300 && await statusOf('803') !== 'done'; i++) await delay(100);
+    assert.deepEqual([await statusOf('802'), await statusOf('803')], ['done', 'done']);
+    for (const id of ['802', '803']) {
+        const index = JSON.parse(readFileSync(path.join(data, `${id}-demo`, 'extract', 'index.json'), 'utf8'));
+        assert.equal(index.status, 'complete', `match ${id} was read to its end`);
+    }
+
+    const follow = await fetch(`${server.base}/api/matches/import-batch`, { method: 'POST', body: JSON.stringify({ matches: ids, mode: 'follow' }) });
+    assert.equal(follow.status, 400, 'Follow along takes one match at a time');
 });
 
 test('match list fingerprint skip still reflects live session changes', async (t) => {
