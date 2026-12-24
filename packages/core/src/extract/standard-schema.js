@@ -71,7 +71,7 @@ export const standardItems = {
     },
     players: {
         meaning: 'Roster and controller statistic changes, including a snapshot when a controller joins a playing team.',
-        fields: { player: 'Controller index, 1–12.', name: 'In-game display name.', team: 'Team number.', hero: 'Hero ID.', originalLane: 'Lane group the player started in (m_nOriginalLaneAssignment; 1, 4 or 6). Sorting a team by it, highest first, then by player gives the order of the six portraits in the spectator HUD.', ...playerStats },
+        fields: { player: 'Controller index, 1–12.', name: 'In-game display name.', accountId: 'Steam account ID as text: the same player in every match, whatever their name. Null for a bot; absent in matches read before the app saved it (re-extract them).', team: 'Team number.', hero: 'Hero ID.', originalLane: 'Lane group the player started in (m_nOriginalLaneAssignment; 1, 4 or 6). Sorting a team by it, highest first, then by player gives the order of the six portraits in the spectator HUD.', ...playerStats },
     },
     kills: {
         meaning: 'Hero kills and nearby CurrencyChanged awards matched to the victim.',

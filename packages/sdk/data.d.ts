@@ -141,6 +141,8 @@ export interface PlayersRecord {
     m_iPlayerKills?: number;
     /** Cumulative self healing. */
     m_iSelfHealing?: number;
+    /** Steam account ID as text: the same player in every match, whatever their name. Null for a bot; absent in matches read before the app saved it (re-extract them). */
+    accountId?: null | string;
     /** In-game display name. */
     name?: string;
     /** Lane group the player started in (m_nOriginalLaneAssignment; 1, 4 or 6). Sorting a team by it, highest first, then by player gives the order of the six portraits in the spectator HUD. */

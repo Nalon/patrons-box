@@ -18,6 +18,7 @@ export const FIELDS = {
     matchClockSeconds: 'm_pGameRules.m_flMatchClockAtLastUpdate',
     gamePaused: 'm_pGameRules.m_bGamePaused',
     name: 'm_iszPlayerName',
+    steamId: 'm_steamID',
     team: 'm_iTeamNum',
     hero: 'm_nHeroID',
     heroPawn: 'm_hHeroPawn',
