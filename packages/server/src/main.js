@@ -83,7 +83,8 @@ class App {
         this.broadcast = () => {};
         this.helloAll = () => {};
         this.importQueue = []; // FIFO of { batchId, matchId, mode, status, error, enqueuedAt, updatedAt }
-        this.importRunning = false;
+        this.importDownloading = false;
+        this.importReading = false;
         this.fetching = null; // current import job (backward-compatible single-fetch snapshot)
         this._matchesListCache = null; // { fingerprint, payload }
         setInterval(() => this.broadcast('matches', this.matchesPayload(), 'control'), 5000);
@@ -208,6 +209,7 @@ class App {
             ids.push(id);
         }
         if (!ids.length) throw new Error('matches must be a non-empty array of match IDs');
+        if (mode === 'follow' && ids.length > 1) throw new Error('Follow along plays in real time, so it takes one match at a time');
         const batchId = randomUUID();
         const now = Date.now();
         for (const matchId of ids) {
@@ -217,17 +219,17 @@ class App {
         }
         this.broadcast('import-queue', this.importQueueStatus(), 'control');
         this.broadcast('matches', this.matchesPayload(), 'control');
-        this.drainImportQueue();
+        this.downloadImports();
         return { batchId, queue: this.importQueueStatus().filter((row) => row.batchId === batchId) };
     }
 
     /**
-     * Take waiting imports off the queue: the listed ones, or every one with `all`. An import that has started keeps going.
+     * Take waiting imports off the queue: the listed ones, or every one with `all`. One that is downloading or being read keeps going.
      * @param {{ all?: boolean, items?: { batchId: string, matchId: string }[] }} request
      */
     removeQueuedImports({ all = false, items = [] }) {
         const listed = (job) => items.some((item) => item?.batchId === job.batchId && String(item.matchId) === job.matchId);
-        const removed = this.importQueue.filter((job) => job.status === 'queued' && (all || listed(job)));
+        const removed = this.importQueue.filter((job) => ['queued', 'waiting'].includes(job.status) && (all || listed(job)));
         if (!removed.length) throw new Error('That import has already started or is no longer in the queue');
         this.importQueue = this.importQueue.filter((job) => !removed.includes(job));
         this.broadcast('import-queue', this.importQueueStatus(), 'control');
@@ -237,9 +239,9 @@ class App {
 
     updateImportJob(job, patch) {
         Object.assign(job, patch, { updatedAt: Date.now() });
-        // Keep the legacy `fetching` snapshot pointing at the active job for older control UIs.
-        if (job.status === 'done') {
-            /* leave fetching until drain clears it */
+        // `fetching` follows the download; reading an earlier match beside it must not replace its progress.
+        if (job.status === 'done' || job.status === 'waiting' || job.status === 'extracting' && this.importDownloading) {
+            /* cleared once the queue is idle */
         } else if (job.status === 'error') {
             this.fetching = { matchId: job.matchId, mode: job.mode, stage: 'error', error: job.error };
             this.broadcast('fetch', this.fetching, 'control');
@@ -255,37 +257,78 @@ class App {
         this.broadcast('import-queue', this.importQueueStatus(), 'control');
     }
 
-    async drainImportQueue() {
-        if (this.importRunning) return;
-        this.importRunning = true;
+    /**
+     * Imports run in two steps, each one match at a time: download, then read. A download never waits for the
+     * match before it to be read, and reading never cuts off a match that is still running.
+     */
+    async downloadImports() {
+        if (this.importDownloading) return;
+        this.importDownloading = true;
         try {
-            while (this.importQueue.some((job) => job.status === 'queued')) {
-                const job = this.importQueue.find((entry) => entry.status === 'queued');
-                if (!job) break;
-                try {
+            for (let job; (job = this.importQueue.find((entry) => entry.status === 'queued'));) {
+                await this.runImportStep(job, async () => {
                     this.updateImportJob(job, { status: 'downloading' });
-                    if (job.mode !== 'download') this.selectInput();
-                    await this.runFinishedMatch(job);
-                    this.updateImportJob(job, { status: 'done', error: null });
-                } catch (error) {
-                    this.log(`finished match ${job.matchId}: ${error.message}`);
-                    this.updateImportJob(job, { status: 'error', error: error.message });
-                }
-                this.invalidateMatchList();
-                this.broadcast('matches', this.matchesPayload(), 'control');
+                    job.file = await this.downloadFinishedMatch(job);
+                    this.updateImportJob(job, { status: job.mode === 'download' ? 'done' : 'waiting' });
+                });
+                this.readImports();
             }
         } finally {
-            this.importRunning = false;
-            if (!this.importQueue.some((job) => ['queued', 'downloading', 'extracting'].includes(job.status))) {
-                this.fetching = null;
-                this.broadcast('fetch', null, 'control');
-            }
-            // Drop finished jobs older than a few minutes so the queue stays bounded.
-            const cutoff = Date.now() - 10 * 60_000;
-            this.importQueue = this.importQueue.filter((job) =>
-                !['done', 'error'].includes(job.status) || job.updatedAt >= cutoff);
-            this.broadcast('import-queue', this.importQueueStatus(), 'control');
+            this.importDownloading = false;
+            this.importsIdle();
         }
+    }
+
+    async readImports() {
+        if (this.importReading) return;
+        this.importReading = true;
+        try {
+            for (let job; (job = this.importQueue.find((entry) => entry.status === 'waiting'));) {
+                await this.activeMatchSettled();
+                if (!this.importQueue.includes(job)) continue; // removed while it waited
+                await this.runImportStep(job, async () => {
+                    this.updateImportJob(job, { status: 'extracting' });
+                    await this.readFinishedMatch(job);
+                    this.updateImportJob(job, { status: 'done' });
+                });
+            }
+        } finally {
+            this.importReading = false;
+            this.importsIdle();
+        }
+    }
+
+    async runImportStep(job, step) {
+        try {
+            await step();
+        } catch (error) {
+            this.log(`finished match ${job.matchId}: ${error.message}`);
+            this.updateImportJob(job, { status: 'error', error: error.message });
+        }
+        this.invalidateMatchList();
+        this.broadcast('matches', this.matchesPayload(), 'control');
+    }
+
+    /** Resolves once no match is streaming, being read or playing, so opening another one cuts nothing off. */
+    async activeMatchSettled() {
+        for (;;) {
+            const change = this.sessionChange;
+            await change;
+            if (change !== this.sessionChange) continue; // another match was opened meanwhile
+            if (!this.session?.running) return;
+            await this.session.settled;
+        }
+    }
+
+    importsIdle() {
+        if (this.importDownloading || this.importReading) return;
+        this.fetching = null;
+        this.broadcast('fetch', null, 'control');
+        // Drop finished jobs older than a few minutes so the queue stays bounded.
+        const cutoff = Date.now() - 10 * 60_000;
+        this.importQueue = this.importQueue.filter((job) =>
+            !['done', 'error'].includes(job.status) || job.updatedAt >= cutoff);
+        this.broadcast('import-queue', this.importQueueStatus(), 'control');
     }
 
     getMatch(folder) {
@@ -392,27 +435,26 @@ class App {
         return this.enqueueFinishedMatches([matchId], mode);
     }
 
-    /** Run one queued finished-match job (download → optional extract/play). */
-    async runFinishedMatch(job) {
-        const { matchId, mode } = job;
-        const intent = this.sessionIntent;
-        const update = (p) => {
-            const stage = p.stage === 'extract' || p.stage === 'extracting' ? 'extracting'
-                : p.stage === 'download' || p.stage === 'downloading' || p.stage === 'lookup' ? 'downloading'
-                    : p.stage;
-            if (stage && stage !== job.status && ['downloading', 'extracting'].includes(stage)) {
-                this.updateImportJob(job, { status: stage });
-            }
-            this.fetching = { matchId, mode, ...p, stage: stage ?? p.stage };
-            this.broadcast('fetch', this.fetching, 'control');
-        };
+    /** Get the replay of a queued import; returns its path. */
+    async downloadFinishedMatch({ matchId, mode }) {
         this.log(`finished match ${matchId}: getting the replay`);
-        const file = await fetchReplay(this.args.data, matchId, update);
-        if (mode !== 'download' && intent === this.sessionIntent) {
-            this.updateImportJob(job, { status: 'extracting' });
-            await this.startSession({ kind: 'demo', input: file, speed: mode === 'final' ? FINAL_SPEED : 1 });
+        return fetchReplay(this.args.data, matchId, (progress) => {
+            this.fetching = { matchId, mode, ...progress, stage: 'downloading' };
+            this.broadcast('fetch', this.fetching, 'control');
+        });
+    }
+
+    /** Open a downloaded import. 'final' resolves once it has been read to the end; 'follow' once it plays. */
+    async readFinishedMatch({ matchId, mode, file }) {
+        // Follow along is the producer picking a match to play. Reading final stats leaves Following on for the next live match.
+        if (mode === 'follow') this.selectInput();
+        const session = await this.startSession({ kind: 'demo', input: file, speed: mode === 'final' ? FINAL_SPEED : 1 });
+        if (mode === 'final' && session) {
+            await session.settled;
+            if (!session.complete) {
+                throw new Error(session.status.state === 'error' ? session.status.reason : 'It was closed before it was fully read. Retry to read it again');
+            }
         }
-        this.invalidateMatchList();
         invalidateCaches({ dataDir: this.args.data, folder: `${matchId}-demo` });
     }
 

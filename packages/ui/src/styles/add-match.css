@@ -198,7 +198,8 @@
   font-size: 0.74rem;
 }
 
-.mode-choice:disabled .mode-option {
+.mode-choice:disabled .mode-option,
+.mode-option:has(input:disabled) {
   opacity: 0.55;
   cursor: not-allowed;
 }
