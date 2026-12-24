@@ -1,7 +1,8 @@
 // @ts-check
-// Match report: the dynamic map of the selected recording, with a slider over the whole match and local
-// layer toggles (starting from the module settings).
+// Match report: the dynamic map of the selected recording. A player runs through the match or loops a segment of it,
+// also while the match is still being read, and the layer toggles (starting from the module settings) are local.
 import { connect, ui } from '/sdk/module.js';
+import { parseClock } from '../sources/playback.js';
 import { createMapView, LAYERS } from '../sources/view.js';
 
 const theme = new URLSearchParams(location.search).get('theme');
@@ -34,35 +35,147 @@ const chosen = Object.fromEntries(LAYERS.map((key) => [key, m.settings[key] !== 
 fieldset.insertAdjacentHTML('beforeend', LAYERS.map((key) =>
     `<label><input type="checkbox" data-layer="${key}" ${chosen[key] ? 'checked' : ''}> ${ui.escape(NAMES[key] ?? key)}</label>`).join(''));
 if (m.settings.perspective === 2 || m.settings.perspective === 3) select.value = String(m.settings.perspective);
+const $ = (/** @type {string} */ id) => /** @type {any} */ (document.getElementById(id));
+let failure = '';
+const showError = (/** @type {any} */ error) => { status.textContent = failure = error.message; };
 let debounce = 0;
+let playing = false;
+let following = true;
+/** The moment on the map. */
+let shown = 0;
+/** What to play. `to` is null for the end of the match, which can still move. */
+let segment = { from: 0, to: /** @type {number | null} */ (null), loop: false };
+/** Where the recording begins, in whole seconds. */
+let first = 0;
+const latest = () => Math.max(0, Math.floor(m.match?.displayClock ?? 0));
 
 const view = createMapView(m, canvas, {
     layers: () => chosen,
     perspective: () => (select.value ? Number(select.value) : null),
     onMoment(clock, live) {
-        const end = Math.max(0, Math.floor(m.match?.displayClock ?? 0));
-        if (Number(slider.max) !== end) slider.max = String(end);
+        following = live;
+        shown = clock ?? latest();
+        showLength();
         if (!debounce) {
-            slider.value = String(Math.floor(clock ?? end));
+            slider.value = String(Math.floor(shown));
             showClock(clock);
         }
         showTeams();
         liveButton.setAttribute('aria-pressed', String(live));
-        status.textContent = m.error ?? (m.match ? '' : 'No match selected');
+        showPlay();
+        status.textContent = m.error ?? (m.match ? failure : 'No match selected');
+    },
+    onPlayback(now, error) {
+        playing = now;
+        showPlay();
+        if (error) showError(error); else if (now) failure = '';
     },
 });
+
+/** Following a match that still runs is playing too: the button pauses it. */
+const runs = () => playing || following && view.growing;
+function showPlay() {
+    $('playLabel').textContent = runs() ? 'Pause' : 'Play';
+    $('play').firstElementChild.textContent = runs() ? '❚❚' : '▶';
+}
+
+/** The length can grow while the match is being read. */
+function showLength() {
+    const end = latest();
+    if (Number(slider.max) === end) return;
+    slider.max = String(end);
+    $('length').textContent = ui.clock(end);
+    showSegment();
+}
+
+function showSegment() {
+    const end = latest();
+    const { from, to, loop } = segment;
+    const set = from > first || to != null;
+    const part = (/** @type {number} */ clock) => String(end > first ? (clock - first) / (end - first) : 0);
+    for (const [id, value] of /** @type {const} */ ([['fromHandle', from], ['toHandle', to ?? end]])) {
+        $(id).min = String(first);
+        $(id).max = String(end);
+        $(id).value = String(value);
+    }
+    // At the far right both handles meet: keep the one that can still move on top.
+    $('fromHandle').style.zIndex = from > (first + end) / 2 ? '1' : '';
+    $('segment').style.setProperty('--start', part(from));
+    $('segment').style.setProperty('--stop', part(to ?? end));
+    $('segment').classList.toggle('set', set);
+    if (document.activeElement !== $('from')) $('from').value = ui.clock(from);
+    if (document.activeElement !== $('to')) $('to').value = ui.clock(to ?? end);
+    $('loop').setAttribute('aria-pressed', String(loop));
+    $('clear').hidden = !set;
+}
+
+/** Change what is played, at least one second long. The side that did not change makes room. */
+function setSegment(change) {
+    const end = latest();
+    let { from, to, loop } = { ...segment, ...change };
+    const clamp = (/** @type {number} */ value) => Math.min(end, Math.max(first, Math.floor(value)));
+    from = clamp(from);
+    to = to == null || clamp(to) >= end ? null : clamp(to);
+    if ('from' in change) { from = Math.min(from, Math.max(first, end - 1)); if (to != null && to <= from) to = null; }
+    else if (to != null && to <= from) { to = Math.max(first + 1, to); from = first; }
+    segment = { from, to, loop };
+    view.segment(from, to, loop);
+    showSegment();
+}
+/** Choosing a start or an end means rewatching it, so that turns the loop on. */
+const setSide = (/** @type {{ from?: number, to?: number | null }} */ side) => setSegment({ ...side, loop: true });
 
 fieldset.addEventListener('change', (event) => {
     const box = /** @type {HTMLInputElement} */ (event.target);
     if (box.dataset.layer) { chosen[box.dataset.layer] = box.checked; view.draw(); }
 });
 select.addEventListener('change', () => view.draw());
-const showError = (error) => { status.textContent = error.message; };
 slider.addEventListener('input', () => {
     const moment = Number(slider.value);
     showClock(moment);
     clearTimeout(debounce);
     debounce = setTimeout(() => { debounce = 0; view.at(moment).catch(showError); }, 120);
 });
-liveButton.addEventListener('click', () => { clearTimeout(debounce); debounce = 0; view.live().catch(showError); });
-await view.live().catch(showError);
+const settle = () => { clearTimeout(debounce); debounce = 0; };
+liveButton.addEventListener('click', () => { settle(); view.live().catch(showError); });
+const toggle = () => (runs() ? view.pause() : view.play()).catch(showError);
+$('play').addEventListener('click', toggle);
+$('speed').addEventListener('change', () => view.speed(Number($('speed').value)));
+
+$('fromHandle').addEventListener('input', () => setSide({ from: Math.min(Number($('fromHandle').value), (segment.to ?? latest()) - 1) }));
+$('toHandle').addEventListener('input', () => setSide({ to: Math.max(Number($('toHandle').value), segment.from + 1) }));
+$('setFrom').addEventListener('click', () => setSide({ from: shown }));
+$('setTo').addEventListener('click', () => setSide({ to: shown }));
+for (const side of /** @type {const} */ (['from', 'to'])) {
+    $(side).addEventListener('change', () => {
+        const clock = parseClock($(side).value);
+        if (clock != null) setSide({ [side]: clock });
+        $(side).blur(); // shows the time that counts, also after a typing mistake
+        showSegment();
+    });
+}
+$('loop').addEventListener('click', () => setSegment({ loop: !segment.loop }));
+$('clear').addEventListener('click', () => setSegment({ from: first, to: null, loop: false }));
+
+document.addEventListener('keydown', (event) => {
+    const on = /** @type {HTMLElement} */ (event.target);
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || on.matches('input[type="text"], select')) return;
+    // Space already presses a focused button or checkbox.
+    if (event.key === ' ' && !on.matches('button, input[type="checkbox"]')) { event.preventDefault(); toggle(); }
+    else if (event.key === '[') setSide({ from: shown });
+    else if (event.key === ']') setSide({ to: shown });
+});
+
+/** Start at the beginning of the recording, which is not 0:00 when the app joined the match in progress. */
+async function findStart() {
+    const whole = segment.from === first;
+    first = Math.ceil(await view.start());
+    slider.min = String(first);
+    $('since').textContent = first > 0 ? `Recorded from ${ui.clock(first)}` : '';
+    setSegment(whole || segment.from < first ? { from: first } : {});
+}
+
+m.on('$match', () => { showLength(); showPlay(); });
+m.on('$reset', () => findStart().catch(showError));
+showSegment();
+await Promise.all([view.live(), findStart()]).catch(showError);

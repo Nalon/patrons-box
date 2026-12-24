@@ -10,7 +10,7 @@
     <main>
         <header class="panel head">
             <i class="bar"></i>
-            <div class="about"><h1>Map Replay</h1><p id="teams">Scrub through the whole match</p></div>
+            <div class="about"><h1>Map Replay</h1><p id="teams">Play or scrub through the whole match</p></div>
             <span class="asof">Map as of <b id="headClock">--:--</b></span>
         </header>
         <div class="layout">
@@ -18,11 +18,6 @@
                 <div class="canvas-wrap">
                     <canvas id="map" aria-label="Minimap of the match"></canvas>
                     <p id="status" role="status"></p>
-                </div>
-                <div class="time">
-                    <button type="button" id="live">Latest</button>
-                    <input type="range" id="time" min="0" max="0" step="1" value="0" aria-label="Match time">
-                    <output id="clock">--:--</output>
                 </div>
             </section>
             <aside class="panel">
@@ -36,6 +31,35 @@
                 <p class="hint">These choices only change this page. The broadcast source follows <b>Modules</b>.</p>
             </aside>
         </div>
+        <section class="panel player" aria-label="Playback">
+            <div class="time">
+                <input type="range" id="time" min="0" max="0" step="1" value="0" aria-label="Match time">
+                <div class="segment" id="segment">
+                    <i></i>
+                    <input type="range" id="fromHandle" min="0" max="0" step="1" value="0" aria-label="Start of the segment">
+                    <input type="range" id="toHandle" min="0" max="0" step="1" value="0" aria-label="End of the segment">
+                </div>
+            </div>
+            <div class="row">
+                <button type="button" id="play" class="play" title="Play or pause (Space)"><span aria-hidden="true">▶</span> <span id="playLabel">Play</span></button>
+                <button type="button" id="live">Latest</button>
+                <span class="now"><output id="clock">--:--</output> / <span id="length">--:--</span></span>
+                <small id="since"></small>
+                <label class="speed">Speed
+                    <select id="speed">
+                        <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option>
+                    </select>
+                </label>
+            </div>
+            <div class="row" role="group" aria-label="Segment to play">
+                <label>From <input type="text" id="from" inputmode="numeric" size="6" autocomplete="off"></label>
+                <button type="button" id="setFrom" title="Start the segment at the moment shown ( [ )">Start here</button>
+                <label>to <input type="text" id="to" inputmode="numeric" size="6" autocomplete="off"></label>
+                <button type="button" id="setTo" title="End the segment at the moment shown ( ] )">End here</button>
+                <button type="button" id="loop" aria-pressed="false">Loop</button>
+                <button type="button" id="clear" hidden>Whole match</button>
+            </div>
+        </section>
     </main>
     <script type="module" src="./files/control/inspection.js"></script>
 </body>

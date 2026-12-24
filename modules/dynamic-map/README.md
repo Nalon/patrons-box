@@ -11,7 +11,7 @@
 
 # Dynamic map
 
-Dynamic map is a Patron’s Box Logic module for the Midtown base layer. The map follows the shared match clock for live CDN broadcasts and Valve replays. The **Map replay** report can scrub through the portion of a recording that Patron’s Box captured.
+Dynamic map is a Patron’s Box Logic module for the Midtown base layer. The map follows the shared match clock for live CDN broadcasts and Valve replays. The **Map replay** report can play, loop and scrub through the portion of a recording that Patron’s Box captured.
 
 ## Browser source
 
@@ -26,7 +26,14 @@ In **Modules → Dynamic map**, the settings are grouped:
 
 Each layer has its own switch. These cover both Patron phases, shrines, walkers, lane and base guardians, destroyed objectives, zip lines, lane shops and Curiosity shops, neutral camps, Sinner’s Sacrifices, bridge buffs, Mid Boss, Rejuvenator crystals, the Unstable Rift, troopers, Rift troopers, Rem-enhanced troopers, the urn, allies, and enemies. Objective markers fill according to their recorded health.
 
-Open a match in **Matches** and choose the **Map replay** tab. It shows one match at a time (`"matches": "single"`). It shows the team names and the clock in a header card, the map with a time slider, and the perspective and layer toggles (pills that light up when shown). These controls change only that report. **Latest** returns to the end of the recording or to the current clock for a live match.
+Open a match in **Matches** and choose the **Map replay** tab. It shows one match at a time (`"matches": "single"`). It shows the team names and the clock in a header card, the map, the perspective and layer toggles (pills that light up when shown), and a player that stays in view at the bottom. These controls change only that report.
+
+- **Play** (or Space) plays the match on the map from the moment shown, at 0.5× to 16×. Pressed at the end, it starts from the beginning of the segment. The slider jumps to any moment, also while playing. Pauses in the match are skipped.
+- **Segment**: drag the two handles under the slider, type **From** and **to** (`12:34`), or use **Start here** and **End here** (`[` and `]`) at the moment shown. The segment then loops; turn **Loop** off to play it once. **Whole match** clears it.
+- **Latest** returns to the end of the recording, or to the current clock of a live match. While a match is still being read or broadcast, everything read so far can be played and looped; playback that catches up follows the match live again.
+- When the app joined a match in progress, the player starts where the recording does (**Recorded from**).
+
+The player (`sources/playback.js`) reads 20 seconds of records at a time, ahead of the moment shown, and keeps the start of the segment, so a loop restarts without a pause.
 
 ## Data and coverage
 
