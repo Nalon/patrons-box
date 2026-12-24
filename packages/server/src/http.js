@@ -25,6 +25,8 @@
 //   POST /api/replay-upload                                        local replay: octet-stream (?name=&mode=) or multipart/form-data
 //                                                                  (file|replay part, mode field) -> {ok, match: {id, folder, filename, mode, size}}
 //   POST /api/sync {clock:"7:01"}  /api/nudge {seconds}
+//   POST /api/observer-path {path}                                 console.log, deadlock.exe or the Deadlock folder; empty: Steam's usual folders
+//   POST /api/observer-browse                                      Windows file dialog -> {path|null}
 //        /api/settings {...}                                       broadcast / broadcastSources / broadcastBlank / sourcePositions
 // Module CSV and other exports: GET /api/modules/<id>/export/<name>
 import { createHash } from 'node:crypto';

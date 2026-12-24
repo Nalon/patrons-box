@@ -186,6 +186,34 @@
   color: var(--muted);
 }
 
+/* The Following switch, with the Deadlock location under it. */
+.follow-block {
+  margin-top: auto;
+}
+
+.follow-settings {
+  width: 100%;
+  font-size: 0.78rem;
+}
+
+.follow-toggle.problem .follow-copy small {
+  color: var(--warning);
+}
+
+/* Following turned itself off: the way to fix it, right under the switch. */
+button.follow-settings.alert {
+  margin-top: 0.4rem;
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.follow-hint {
+  margin: 0.4rem 0 0;
+  color: var(--warning);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
 .follow-toggle {
   width: 100%;
   align-items: center;
