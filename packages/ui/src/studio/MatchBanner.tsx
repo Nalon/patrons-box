@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Dialog } from '@/components/Dialog';
+import { TeamNames } from '@/components/TeamNames';
 import { clockText } from '@/lib/clock';
 import { isLiveBroadcast, isRunning, kindLabel, stateLabel, teamsLabel } from '@/lib/match';
 import { matchPath } from '@/lib/urls';
@@ -96,15 +97,13 @@ export function MatchBanner() {
   return (
     <section className={`match-banner tone-${onAir.tone}`} id="match-banner" aria-label="Active and pinned match">
       <div className="match-banner-headline" role="status">
-        <span className={`signal-dot${onAir.tone === 'idle' ? '' : ' live'}`} aria-hidden="true" />
+        <span className={`signal-dot${onAir.tone === 'idle' ? '' : ` ${onAir.tone}`}`} aria-hidden="true" />
         <strong id="match-banner-on-air">{onAir.text}</strong>
       </div>
 
-      <div className="match-banner-slots">
-        <div className="match-banner-slot" id="match-banner-active">
-          <span className="slot-label">Active match</span>
-          <strong>{activeTitle}</strong>
-          <small>{activeDetail}</small>
+      <div className="match-banner-slot" id="match-banner-active">
+        <div className="slot-head">
+          <span className="legend">Active match</span>
           <div className="slot-actions">
             {session ? (
               <>
@@ -124,11 +123,15 @@ export function MatchBanner() {
             )}
           </div>
         </div>
+        <strong title={activeTitle}>
+          {session ? <>Match {session.id ?? liveRow?.id ?? ''} <TeamNames names={session.teamNames ?? liveRow?.teamNames} /></> : activeTitle}
+        </strong>
+        <small title={activeDetail}>{activeDetail}</small>
+      </div>
 
-        <div className={`match-banner-slot${overlay ? ' is-pinned' : ''}`} id="match-banner-pinned">
-          <span className="slot-label">Pinned to overlay</span>
-          <strong>{overlay ? pinnedTitle : 'Not pinned'}</strong>
-          <small>{overlay ? 'Graphics show this stored match instead of the active one' : 'Graphics follow the active match'}</small>
+      <div className={`match-banner-slot${overlay ? ' is-pinned' : ''}`} id="match-banner-pinned">
+        <div className="slot-head">
+          <span className="legend">Pinned to overlay</span>
           <div className="slot-actions">
             {overlay ? <Link className="button-link" to={matchPath(overlay)}>Open match</Link> : null}
             <button type="button" className="secondary" id="match-banner-unpin" disabled={!overlay || busy} onClick={() => void pin(null)}>
@@ -136,9 +139,15 @@ export function MatchBanner() {
             </button>
           </div>
         </div>
+        <strong title={pinnedTitle || undefined}>
+          {overlay ? <>Match {pinnedRow?.id ?? overlay} <TeamNames names={pinnedRow?.teamNames} /></> : 'Not pinned'}
+        </strong>
+        <small>{overlay ? 'Graphics show this stored match instead of the active one' : 'Graphics follow the active match'}</small>
+      </div>
 
-        <div className="match-banner-slot">
-          <label className="slot-label" htmlFor="match-banner-select">Pin a stored match</label>
+      <div className="match-banner-slot">
+        <label className="legend" htmlFor="match-banner-select">Pin a stored match</label>
+        <div className="input-combo">
           <select
             id="match-banner-select"
             value={choice}
@@ -152,17 +161,15 @@ export function MatchBanner() {
               </option>
             ))}
           </select>
-          <div className="slot-actions">
-            <button
-              type="button"
-              className="secondary"
-              id="match-banner-pin"
-              disabled={!choice || choice === overlay || busy}
-              onClick={() => void pin(choice)}
-            >
-              {overlay && choice !== overlay ? 'Switch pin' : 'Pin'}
-            </button>
-          </div>
+          <button
+            type="button"
+            className="secondary"
+            id="match-banner-pin"
+            disabled={!choice || choice === overlay || busy}
+            onClick={() => void pin(choice)}
+          >
+            {overlay && choice !== overlay ? 'Switch pin' : 'Pin'}
+          </button>
         </div>
       </div>
 

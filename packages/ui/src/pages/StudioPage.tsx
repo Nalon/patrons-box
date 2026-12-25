@@ -12,7 +12,8 @@ import {
   sameTransform,
   type Transform,
 } from '@/studio/geometry';
-import { MonitorCanvas, type LayerSpec } from '@/studio/MonitorCanvas';
+import { Inspector } from '@/studio/Inspector';
+import { MonitorCanvas, type LayerSpec, type Tally } from '@/studio/MonitorCanvas';
 import { LayerList } from '@/studio/LayerList';
 import { MatchBanner } from '@/studio/MatchBanner';
 import { MatchControls } from '@/studio/MatchControls';
@@ -24,6 +25,8 @@ import { post } from '@/api/client';
 import type { AppSettings } from '@/api/types';
 
 const LOCK_KEY = 'patrons-box-lock-on-air';
+
+type InspectorTabId = 'source' | 'layers' | 'clock' | 'teams';
 
 export function StudioPage() {
   const { snapshot, modules, command, run, notify, sourceSizeFor } = useLive();
@@ -49,6 +52,7 @@ export function StudioPage() {
   const [lockOnAir, setLockOnAir] = useState(() => localStorage.getItem(LOCK_KEY) === '1');
   const [busy, setBusy] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [tab, setTab] = useState<InspectorTabId>('source');
   const [draftPreview, setDraftPreview] = useState<{ route: string; transform: Transform } | null>(null);
   const [draftProgram, setDraftProgram] = useState<{ route: string; transform: Transform } | null>(null);
 
@@ -95,7 +99,7 @@ export function StudioPage() {
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element;
       if (event.button !== 0 || target === document.documentElement) return; // the page's scrollbar
-      if (target.closest('button, a, input, select, textarea, label, summary, .studio-side, .drawer, [role="dialog"]')) return;
+      if (target.closest('button, a, input, select, textarea, label, summary, .inspector, .drawer, [role="dialog"]')) return;
       setSelection(null);
     };
     // Layers stop the event when they are picked, so it only gets here for clicks beside them.
@@ -109,6 +113,7 @@ export function StudioPage() {
     if (!requested || !sourceEntries.has(requested)) return;
     setStaged(requested);
     select('preview', requested);
+    setTab('source');
     navigate(location.pathname, { replace: true, state: null });
   }, [requested, sourceEntries, navigate, location.pathname, select]);
 
@@ -310,6 +315,7 @@ export function StudioPage() {
     setStaged(unstage ? '' : path);
     setArmed(unstage ? '' : path);
     setSelection(unstage ? null : { board: 'preview', route: path });
+    if (!unstage) setTab('source'); // its options are what comes next
   };
 
   const discardPreview = () => {
@@ -321,21 +327,22 @@ export function StudioPage() {
 
   const titleOf = (path: string) => sourceEntries.get(path)?.title ?? path;
 
+  const airText = blank ? 'Broadcast is blank' : liveRoutes.length === 0 ? 'Nothing on air' : liveRoutes.length > 1
+    ? `${liveRoutes.length} layers on air`
+    : [sourceEntries.get(liveRoutes[0])?.module, titleOf(liveRoutes[0])].filter(Boolean).join(' / ');
+
+  const previewTally: Tally = previewChanged ? 'warn' : previewLayers.length ? 'preview' : 'off';
+  const programTally: Tally = blank ? 'warn' : programLayers.length ? 'program' : 'off';
+
+  const bankModules = modules.filter((mod) => (mod.sources?.length ?? 0) > 0);
+
   return (
     <div className="studio-page">
-      <div className="page-header">
-        <div>
-          <h1>Studio<span>.</span></h1>
-          <p>Set up graphics in Preview, then send them to Program, which is what OBS shows.</p>
-        </div>
-        <button type="button" className="primary" onClick={openAddMatch}><span aria-hidden="true">＋</span> Add match</button>
-      </div>
-
-      <MatchBanner />
-
-      <div className="studio-toolbar card">
+      <div className="page-header studio-bar">
+        <h1>Studio</h1>
         <div className="input-combo obs-url">
-          <input aria-label="Global OBS browser source URL" readOnly value={broadcastUrl} />
+          <span className="obs-url-label legend">OBS URL</span>
+          <input type="text" aria-label="Global OBS browser source URL" readOnly value={broadcastUrl} />
           <button
             type="button"
             className="secondary"
@@ -351,8 +358,9 @@ export function StudioPage() {
             Copy URL
           </button>
         </div>
-        <div className="studio-toolbar-end">
-          <label className="check slim" title="Stops Program layers from being dragged or resized by accident">
+        <span className={`tag${blank ? ' warning' : liveRoutes.length ? ' on-air' : ''}`} id="air-badge">{airText}</span>
+        <div className="actions studio-bar-end">
+          <label className="latch" title="Stops Program layers from being dragged or resized by accident">
             <input
               type="checkbox"
               checked={lockOnAir}
@@ -364,86 +372,220 @@ export function StudioPage() {
             />
             Lock On-Air
           </label>
-          <label className="check slim" title="Shows a sample match in Preview only. Program is never affected.">
+          <label className="latch" title="Shows a sample match in Preview only. Program is never affected.">
             <input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} />
             Sample data in Preview
           </label>
-          <span className={`tag${blank ? ' warning' : liveRoutes.length ? ' good' : ''}`} id="air-badge">
-            {blank ? 'Broadcast is blank' : liveRoutes.length
-              ? (liveRoutes.length === 1
-                ? `${sourceEntries.get(liveRoutes[0])?.module ?? ''} / ${sourceEntries.get(liveRoutes[0])?.title ?? liveRoutes[0]}`
-                : `${liveRoutes.length} layers on air`)
-              : 'Nothing on air'}
-          </span>
+          <button type="button" className="primary" onClick={openAddMatch}><span aria-hidden="true">＋</span> Add match</button>
         </div>
       </div>
 
-      <div className="studio-boards">
-        <MonitorCanvas
-          label="Preview"
-          emptyTitle="No source selected"
-          emptyHint="Choose a source to stage it on Preview."
-          layers={previewLayers}
-          selectedRoute={editPreviewPath}
-          onSelect={(route) => select('preview', route)}
-          onCommit={onPreviewCommit}
-          onTransformPreview={(route, transform) => {
-            setDraftPreview(transform ? { route, transform } : null);
-          }}
-        />
-        <MonitorCanvas
-          label="Program"
-          emptyTitle="Program clear"
-          emptyHint="Send Preview to Program, or choose Go live on a source."
-          layers={programLayers}
-          blank={blank}
-          selectedRoute={editProgramPath}
-          locked={lockOnAir}
-          onSelect={(route) => select('program', route)}
-          onCommit={onProgramCommit}
-          onTransformPreview={(route, transform) => {
-            setDraftProgram(transform ? { route, transform } : null);
-          }}
-        />
-      </div>
+      <MatchBanner />
 
-      <div className="transition-bar">
-        <div className="transition-group transition-preview">
-          <button type="button" className="primary send-btn" disabled={busy || !changesProgram} title="Make Program match Preview: layers, positions and order" onClick={() => void sendToProgram()}>
-            Send to Program
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy || !previewChanged}
-            title="Make Preview match Program again"
-            onClick={discardPreview}
-          >
-            Discard Preview changes
-          </button>
-          {pendingCount ? (
-            <span className="tag warning" id="preview-pending">
-              {pendingCount} Preview edit{pendingCount === 1 ? '' : 's'} not on Program
-            </span>
-          ) : null}
-          {orderChanged ? <span className="tag warning">Layer order not on Program</span> : null}
-          {stagedNew ? <span className="tag">1 source staged</span> : null}
-          {previewChanged ? null : <span className="muted">Preview matches Program</span>}
+      <div className="desk">
+        <div className="desk-main">
+          <div className="studio-boards">
+            <MonitorCanvas
+              label="Preview"
+              tally={previewTally}
+              status={previewChanged ? 'Not on Program yet' : previewLayers.length ? 'Matches Program' : 'Set up graphics here'}
+              emptyTitle="No source selected"
+              emptyHint="Choose a source to stage it on Preview."
+              layers={previewLayers}
+              selectedRoute={editPreviewPath}
+              onSelect={(route) => select('preview', route)}
+              onCommit={onPreviewCommit}
+              onTransformPreview={(route, transform) => {
+                setDraftPreview(transform ? { route, transform } : null);
+              }}
+            />
+            <MonitorCanvas
+              label="Program"
+              tally={programTally}
+              status={blank ? 'Blank in OBS' : programLayers.length ? 'On air' : 'What OBS shows'}
+              emptyTitle="Program clear"
+              emptyHint="Send Preview to Program, or choose Go live on a source."
+              layers={programLayers}
+              blank={blank}
+              selectedRoute={editProgramPath}
+              locked={lockOnAir}
+              onSelect={(route) => select('program', route)}
+              onCommit={onProgramCommit}
+              onTransformPreview={(route, transform) => {
+                setDraftProgram(transform ? { route, transform } : null);
+              }}
+            />
+          </div>
+
+          <div className="transition-bar" role="group" aria-label="Transition">
+            <button type="button" className="primary send-btn" disabled={busy || !changesProgram} title="Make Program match Preview: layers, positions and order" onClick={() => void sendToProgram()}>
+              Send to Program
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy || !previewChanged}
+              title="Make Preview match Program again"
+              onClick={discardPreview}
+            >
+              Discard Preview changes
+            </button>
+            <div className="transition-pending">
+              {pendingCount ? (
+                <span className="tag warning" id="preview-pending">
+                  {pendingCount} Preview edit{pendingCount === 1 ? '' : 's'} not on Program
+                </span>
+              ) : null}
+              {orderChanged ? <span className="tag warning">Layer order not on Program</span> : null}
+              {stagedNew ? <span className="tag warning">1 source staged</span> : null}
+              {previewChanged ? null : <span className="muted">Preview matches Program</span>}
+            </div>
+            <button
+              type="button"
+              className={`secondary blank-btn${blank ? ' active' : ''}`}
+              disabled={busy}
+              title={blank ? 'Show the Program layers in OBS again' : 'Hide everything in OBS. Program keeps its layers, positions and order.'}
+              onClick={() => void toggleBlank()}
+            >
+              {blank ? 'Show broadcast' : 'Blank broadcast'}
+            </button>
+            <button type="button" className="danger" disabled={!liveRoutes.length || busy} onClick={() => setConfirmingClear(true)}>
+              Clear Program
+            </button>
+          </div>
+
+          <section className="source-bank" aria-label="Sources">
+            <header className="bank-head">
+              <h2>Sources</h2>
+              <p>Pick a source to stage it in Preview, or put it straight on Program.</p>
+            </header>
+            <div id="broadcast-choices">
+              {bankModules.map((mod) => (
+                <div className="source-group" key={mod.id}>
+                  <h3>{mod.name}</h3>
+                  <div className="source-keys">
+                    {mod.sources.map((source) => {
+                      const path = sourcePath(mod.id, source.id);
+                      const liveOn = liveRoutes.includes(path);
+                      const stagedOn = path === stagedRoute && !liveOn;
+                      return (
+                        <div className={`source-row${liveOn ? ' live' : stagedOn ? ' staged' : ''}`} key={path}>
+                          <button
+                            type="button"
+                            className="source-choice"
+                            aria-pressed={path === armed}
+                            data-on-air={liveOn}
+                            onClick={() => stage(path)}
+                          >
+                            <span className="source-title">{source.title}</span>
+                            {stagedOn ? <span className="tag staged-tag">Staged</span> : null}
+                          </button>
+                          <button
+                            type="button"
+                            className="source-live-toggle"
+                            aria-pressed={liveOn}
+                            aria-label={`${liveOn ? 'LIVE' : 'Go live'}: ${source.title}`}
+                            disabled={busy}
+                            title={liveOn ? 'On Program. Click to take it off' : 'Put this source on Program now'}
+                            onClick={() => void toggleLive(path)}
+                          >
+                            {liveOn ? 'LIVE' : 'Go live'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              {!bankModules.length ? (
+                <p className="bank-empty muted">Enable a module with browser sources.</p>
+              ) : null}
+            </div>
+          </section>
         </div>
-        <div className="transition-group">
-          <button
-            type="button"
-            className={`secondary blank-btn${blank ? ' active' : ''}`}
-            disabled={busy}
-            title={blank ? 'Show the Program layers in OBS again' : 'Hide everything in OBS. Program keeps its layers, positions and order.'}
-            onClick={() => void toggleBlank()}
-          >
-            {blank ? 'Show broadcast' : 'Blank broadcast'}
-          </button>
-          <button type="button" className="danger" disabled={!liveRoutes.length || busy} onClick={() => setConfirmingClear(true)}>
-            Clear Program
-          </button>
-        </div>
+
+        <Inspector
+          tab={tab}
+          onTab={setTab}
+          tabs={[
+            {
+              id: 'source',
+              label: 'Selected source',
+              alert: draftOptions ? 'Unsaved options, in Preview only' : undefined,
+              body: <SourceOptionsCard path={armed || liveRoutes[0] || ''} onDraft={onDraftOptions} />,
+            },
+            {
+              id: 'layers',
+              label: 'Layers',
+              count: previewLayers.length,
+              body: (
+                <section className="panel-section">
+                  <header className="panel-head">
+                    <div>
+                      <h2>Layers</h2>
+                      <p>Front layer first. Drag to reorder. A new order shows in Preview until you send it to Program.</p>
+                    </div>
+                  </header>
+                  <LayerList
+                    id="active-layers-list"
+                    layers={[...previewLayers].reverse().map(({ route }) => ({
+                      route,
+                      title: titleOf(route),
+                      module: sourceEntries.get(route)?.module ?? '',
+                      live: liveRoutes.includes(route),
+                    }))}
+                    selectedRoute={selection?.route ?? ''}
+                    busy={busy}
+                    onSelect={(route) => select('preview', route)}
+                    onReorder={(routes) => setPreviewOrder([...routes].reverse())}
+                    onRemove={(route) => (liveRoutes.includes(route) ? void toggleLive(route, false) : setStaged(''))}
+                  />
+                </section>
+              ),
+            },
+            { id: 'clock', label: 'Clock sync', body: <MatchControls show="clock" /> },
+            {
+              id: 'teams',
+              label: 'Team names',
+              alert: snapshot?.teamNamesCarried ? 'Names carried over from the previous match' : undefined,
+              body: <MatchControls show="teams" />,
+            },
+          ]}
+          foot={editPreviewPath ? (
+            <PositionCard
+              board="preview"
+              title="Preview position"
+              hint={`${titleOf(editPreviewPath)} · on air when sent`}
+              transform={previewTransform(editPreviewPath)}
+              native={sourceSizeFor(editPreviewPath)}
+              locked={busy}
+              onChange={(next) => onPreviewCommit(editPreviewPath, next)}
+              onDraft={(next) => setDraftPreview(next ? { route: editPreviewPath, transform: next } : null)}
+              onReset={() => onPreviewCommit(editPreviewPath, defaultTransform(sourceSizeFor(editPreviewPath)))}
+            />
+          ) : editProgramPath ? (
+            <PositionCard
+              board="program"
+              title="Program position"
+              hint={`${titleOf(editProgramPath)} · ${lockOnAir ? 'Lock On-Air is on' : 'changes are on air at once'}`}
+              transform={programTransform(editProgramPath)}
+              native={sourceSizeFor(editProgramPath)}
+              locked={busy || lockOnAir}
+              onChange={(next) => onProgramCommit(editProgramPath, next)}
+              onDraft={(next) => setDraftProgram(next ? { route: editProgramPath, transform: next } : null)}
+              onReset={() => void commitProgramPosition(editProgramPath, defaultTransform(sourceSizeFor(editProgramPath)), true)}
+            />
+          ) : (
+            <section className="position">
+              <header className="panel-head">
+                <div>
+                  <h2>Position</h2>
+                  <p>Select a layer on a monitor to move, size or fade it.</p>
+                </div>
+              </header>
+            </section>
+          )}
+        />
       </div>
 
       {confirmingClear ? (
@@ -459,106 +601,6 @@ export function StudioPage() {
           </div>
         </Dialog>
       ) : null}
-
-      <div className="studio-body">
-        <div className="studio-column">
-          <section className="card">
-            <header className="card-head">
-              <div>
-                <h2>Sources</h2>
-                <p>Pick a source to stage it in Preview, or put it straight on Program.</p>
-              </div>
-            </header>
-            <div id="broadcast-choices">
-              {modules.filter((mod) => (mod.sources?.length ?? 0) > 0).map((mod) => (
-                <div className="source-group" key={mod.id}>
-                  <h4>{mod.name}</h4>
-                  {mod.sources.map((source) => {
-                    const path = sourcePath(mod.id, source.id);
-                    const liveOn = liveRoutes.includes(path);
-                    return (
-                      <div className="source-row" key={path}>
-                        <button
-                          type="button"
-                          className="source-choice"
-                          aria-pressed={path === armed}
-                          data-on-air={liveOn}
-                          onClick={() => stage(path)}
-                        >
-                          <span aria-hidden="true">◈</span> {source.title}
-                          {path === stagedRoute && !liveOn ? <span className="tag">Staged</span> : null}
-                        </button>
-                        <button
-                          type="button"
-                          className="source-live-toggle"
-                          aria-pressed={liveOn}
-                          disabled={busy}
-                          title={liveOn ? 'On Program. Click to take it off' : 'Put this source on Program now'}
-                          onClick={() => void toggleLive(path)}
-                        >
-                          {liveOn ? 'LIVE' : 'Go live'}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-              {!modules.some((mod) => mod.sources?.length) ? (
-                <p className="muted">Enable a module with browser sources.</p>
-              ) : null}
-            </div>
-
-            <header className="card-head card-head-spaced">
-              <div>
-                <h2>Layers</h2>
-                <p>Front layer first. Drag to reorder. A new order shows in Preview until you send it to Program.</p>
-              </div>
-              <span className="nav-count">{previewLayers.length || ''}</span>
-            </header>
-            <LayerList
-              id="active-layers-list"
-              layers={[...previewLayers].reverse().map(({ route }) => {
-                const entry = sourceEntries.get(route);
-                return { route, label: entry ? `${entry.module} / ${entry.title}` : route, live: liveRoutes.includes(route) };
-              })}
-              selectedRoute={selection?.route ?? ''}
-              busy={busy}
-              onSelect={(route) => select('preview', route)}
-              onReorder={(routes) => setPreviewOrder([...routes].reverse())}
-              onRemove={(route) => (liveRoutes.includes(route) ? void toggleLive(route, false) : setStaged(''))}
-            />
-          </section>
-          <MatchControls />
-        </div>
-
-        <div className="studio-column studio-side">
-          <SourceOptionsCard path={armed || liveRoutes[0] || ''} onDraft={onDraftOptions} />
-          {editPreviewPath ? (
-            <PositionCard
-              title="Preview position"
-              hint={`${titleOf(editPreviewPath)} · goes on air with Send to Program`}
-              transform={previewTransform(editPreviewPath)}
-              native={sourceSizeFor(editPreviewPath)}
-              locked={busy}
-              onChange={(next) => onPreviewCommit(editPreviewPath, next)}
-              onDraft={(next) => setDraftPreview(next ? { route: editPreviewPath, transform: next } : null)}
-              onReset={() => onPreviewCommit(editPreviewPath, defaultTransform(sourceSizeFor(editPreviewPath)))}
-            />
-          ) : null}
-          {editProgramPath ? (
-            <PositionCard
-              title="Program position"
-              hint={`${titleOf(editProgramPath)} · ${lockOnAir ? 'Lock On-Air is on' : 'changes show on air immediately'}`}
-              transform={programTransform(editProgramPath)}
-              native={sourceSizeFor(editProgramPath)}
-              locked={busy || lockOnAir}
-              onChange={(next) => onProgramCommit(editProgramPath, next)}
-              onDraft={(next) => setDraftProgram(next ? { route: editProgramPath, transform: next } : null)}
-              onReset={() => void commitProgramPosition(editProgramPath, defaultTransform(sourceSizeFor(editProgramPath)), true)}
-            />
-          ) : null}
-        </div>
-      </div>
     </div>
   );
 }

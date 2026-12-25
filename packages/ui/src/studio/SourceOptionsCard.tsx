@@ -19,8 +19,8 @@ export function SourceOptionsCard({ path, onDraft }: {
 
   if (!mod || !source) {
     return (
-      <section className="card">
-        <header className="card-head">
+      <section className="panel-section">
+        <header className="panel-head">
           <div>
             <h2>Selected source</h2>
             <p>Choose a source to edit its options and position.</p>
@@ -83,8 +83,8 @@ function SourceForm({ path, mod, source, onDraft }: {
   };
 
   return (
-    <section className="card source-settings">
-      <header className="card-head">
+    <section className="panel-section source-settings">
+      <header className="panel-head">
         <div>
           <h2>{source.title}</h2>
           <p>{mod.name} · {source.size.join(' × ')}</p>
@@ -93,8 +93,8 @@ function SourceForm({ path, mod, source, onDraft }: {
       </header>
       <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
         {presets.length > 1 ? (
-          <label>
-            Preset
+          <label className="field-row">
+            <span>Preset</span>
             <select value="" onChange={(event) => {
               if (event.target.value) setDraft(presetValues(options, presets[Number(event.target.value)][0]));
             }}>
@@ -111,8 +111,8 @@ function SourceForm({ path, mod, source, onDraft }: {
             const field = optionField(option, players);
             const change = (value: string) => setDraft({ ...values, [option.key]: value });
             return (
-              <label key={option.key}>
-                {option.label}
+              <label key={option.key} className="field-row">
+                <span>{option.label}</span>
                 {field.control === 'select' ? (
                   <select name={option.key} value={values[option.key] ?? ''} onChange={(event) => change(event.target.value)}>
                     {field.choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -134,40 +134,42 @@ function SourceForm({ path, mod, source, onDraft }: {
           });
           return group ? (
             <fieldset key={group} className="option-group">
-              <legend>{group}</legend>
+              <legend className="legend">{group}</legend>
               {fields}
             </fieldset>
           ) : fields;
         })}
         {options.length ? (
-          <div className="actions">
+          <div className="actions save-bar">
             <button className="primary" type="submit" disabled={!dirty || busy}>Save options</button>
             <button type="button" className="text-button" disabled={!dirty} onClick={() => setDraft(null)}>Discard</button>
             <button type="button" className="text-button" disabled={sameValues(values, {})} onClick={() => setDraft({})}>Use defaults</button>
           </div>
         ) : null}
       </form>
-      <label className="source-url-row">
-        Dedicated OBS URL
-        <span className="input-combo">
-          <input type="text" readOnly value={full} aria-label="Source URL" />
-          <button type="button" className="secondary" onClick={() => void copy()}>Copy</button>
-          <a className="button-link" href={relative} target="_blank" rel="noopener noreferrer">Open ↗</a>
-        </span>
-      </label>
-      {options.length ? (
-        <>
-          <label className="source-url-fixed">
-            <input type="checkbox" checked={fixed} onChange={(event) => setFixed(event.target.checked)} />
-            Keep these options fixed in the URL
-          </label>
-          <small className="muted">
-            {fixed
-              ? 'Uses the options saved now. Later changes in Studio don’t reach it.'
-              : 'Follows Studio: Save options changes this graphic in OBS straight away.'}
-          </small>
-        </>
-      ) : null}
+      <div className="source-url">
+        <label className="source-url-row">
+          <span className="legend">Dedicated OBS URL</span>
+          <span className="input-combo">
+            <input type="text" readOnly value={full} aria-label="Source URL" />
+            <button type="button" className="secondary" onClick={() => void copy()}>Copy</button>
+            <a className="button-link" href={relative} target="_blank" rel="noopener noreferrer">Open ↗</a>
+          </span>
+        </label>
+        {options.length ? (
+          <>
+            <label className="check">
+              <input type="checkbox" checked={fixed} onChange={(event) => setFixed(event.target.checked)} />
+              Keep these options fixed in the URL
+            </label>
+            <small className="muted">
+              {fixed
+                ? 'Uses the options saved now. Later changes in Studio don’t reach it.'
+                : 'Follows Studio: Save options changes this graphic in OBS straight away.'}
+            </small>
+          </>
+        ) : null}
+      </div>
     </section>
   );
 }

@@ -5,7 +5,8 @@ import { clampTransform, isStretched, normalizeTransform, withSide, type Transfo
 const FIELDS = [['X', 'x'], ['Y', 'y'], ['W', 'width'], ['H', 'height']] as const;
 
 /** Exact position of the selected layer. Typing is a draft: Enter or leaving the field applies it, Esc drops it. */
-export function PositionCard({ title, hint, transform, native, locked, onChange, onDraft, onReset }: {
+export function PositionCard({ board, title, hint, transform, native, locked, onChange, onDraft, onReset }: {
+  board: 'preview' | 'program';
   title: string;
   hint: string;
   transform: SourceTransform;
@@ -18,8 +19,8 @@ export function PositionCard({ title, hint, transform, native, locked, onChange,
 }) {
   const t = normalizeTransform(transform, native);
   return (
-    <section className="card">
-      <header className="card-head">
+    <section className="position" data-board={board}>
+      <header className="panel-head">
         <div>
           <h2>{title}</h2>
           <p>{hint}</p>
@@ -29,7 +30,7 @@ export function PositionCard({ title, hint, transform, native, locked, onChange,
       <div className="position-grid">
         {FIELDS.map(([label, key]) => (
           <label key={key}>
-            {label}
+            <span className="legend">{label}</span>
             <NumberField
               value={t[key]}
               disabled={locked}
@@ -46,7 +47,7 @@ export function PositionCard({ title, hint, transform, native, locked, onChange,
         onCommit={(opacity) => onChange({ ...t, opacity })}
       />
       {isStretched(t, native) ? (
-        <p className="notice">
+        <p className="notice warning">
           This graphic is stretched.{' '}
           <button type="button" className="text-button" disabled={locked} onClick={() => onChange(withSide(t, 'height', t.height, native))}>Fix shape</button>
         </p>
@@ -74,7 +75,7 @@ function OpacityField({ value, disabled, onDraft, onCommit }: {
 
   return (
     <label className="opacity-field">
-      <span>Opacity</span>
+      <span className="legend">Opacity</span>
       <input
         type="range"
         min={10}

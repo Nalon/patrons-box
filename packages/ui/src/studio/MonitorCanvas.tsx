@@ -27,8 +27,14 @@ export type LayerSpec = {
   native: NativeSize;
 };
 
+/** Lamp of a monitor: red on air, green in Preview, amber when Preview and OBS don't show what the board does. */
+export type Tally = 'program' | 'preview' | 'warn' | 'off';
+
 type Props = {
   label: string;
+  tally: Tally;
+  /** What the lamp means right now, in words. */
+  status: string;
   emptyTitle: string;
   emptyHint: string;
   layers: LayerSpec[];
@@ -55,6 +61,8 @@ type DragState = {
 
 export function MonitorCanvas({
   label,
+  tally,
+  status,
   emptyTitle,
   emptyHint,
   layers,
@@ -246,11 +254,14 @@ export function MonitorCanvas({
   const mounted = layers.map((layer, index) => ({ ...layer, zIndex: index })).sort((a, b) => (a.route < b.route ? -1 : 1));
 
   return (
-    <section className="monitor-card card">
-      <div className="monitor-head">
-        <h3>{label}</h3>
-        {blank ? <span className="tag warning monitor-blank-tag">Blank in OBS</span> : null}
-        <span className={`tag${hasContent && !blank ? ' good' : ''}`}>{hasContent ? `${layers.length} layer${layers.length === 1 ? '' : 's'}` : 'Clear'}</span>
+    <section className="monitor" data-tally={tally} aria-label={label}>
+      <div className="tally-bar">
+        <h2>{label}</h2>
+        <span className="tally-status">{status}</span>
+        <span className="tally-layers">
+          {locked ? 'Locked · ' : ''}
+          {hasContent ? `${layers.length} layer${layers.length === 1 ? '' : 's'}` : 'Clear'}
+        </span>
       </div>
       <div
         ref={screenRef}
