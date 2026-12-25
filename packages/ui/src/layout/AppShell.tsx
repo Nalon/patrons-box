@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import type { Snapshot } from '@/api/types';
+import { Icon } from '@/components/Icon';
 import { ObserverDialog } from '@/components/ObserverDialog';
 import { observerProblem } from '@/lib/observer';
 import { useLive } from '@/state/LiveStore';
@@ -93,14 +94,14 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
           <nav className="navigation" aria-label="Pages">
             <NavLink to="/" end aria-current={studioActive(location.pathname) ? 'page' : undefined}>
-              <span className="nav-icon" aria-hidden="true">◉</span> Studio
+              <Icon name="studio" className="nav-icon" /> Studio
             </NavLink>
             <NavLink to="/matches" aria-current={location.pathname.startsWith('/matches') ? 'page' : undefined}>
-              <span className="nav-icon" aria-hidden="true">▤</span> Matches
+              <Icon name="matches" className="nav-icon" /> Matches
               <span className="nav-count">{matchCount}</span>
             </NavLink>
             <NavLink to="/modules" aria-current={location.pathname.startsWith('/modules') ? 'page' : undefined}>
-              <span className="nav-icon" aria-hidden="true">❖</span> Modules
+              <Icon name="modules" className="nav-icon" /> Modules
               <span className="nav-count">{moduleCount}</span>
             </NavLink>
           </nav>
@@ -116,14 +117,14 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <div className="topbar-actions">
               <button
                 type="button"
-                className="secondary"
+                className="queue-button"
                 aria-expanded={queueOpen}
                 onClick={() => setQueueOpen((open) => !open)}
               >
                 Import queue
                 {queue.activeCount > 0 ? <span className="nav-count">{queue.activeCount}</span> : null}
               </button>
-              <span className="connection" role="status" title="This page’s connection to the Patron’s Box app">
+              <span className={`connection${connection === 'offline' ? ' offline' : ''}`} role="status" title="This page’s connection to the Patron’s Box app">
                 <i className={`signal-dot${connection === 'live' ? ' live' : ''}`} />
                 <span>{connLabel}</span>
               </span>
@@ -194,13 +195,12 @@ function FollowToggle() {
         type="button"
         role="switch"
         aria-checked={following}
-        className={`rail-footer follow-toggle${following ? ' on' : ''}${problem ? ' problem' : ''}`}
+        className={`follow-toggle${following ? ' on' : ''}${problem ? ' problem' : ''}`}
         id="follow-toggle"
         disabled={busy || !snapshot}
         onClick={() => void toggle()}
         title={following ? 'Stop following the observer’s live match' : 'Follow the observer’s live match from the console log'}
       >
-        <span className={`signal-dot${following ? ' live' : ''}`} aria-hidden="true" />
         <span className="follow-copy">
           <strong>{following ? 'Following' : 'Observer'}</strong>
           <small>{detail}</small>
