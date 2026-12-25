@@ -113,8 +113,8 @@ export function ModulesPage() {
   return (
     <div>
       <div className="page-header">
-        <div>
-          <h1>Modules<span>.</span></h1>
+        <div className="page-title">
+          <h1>Modules</h1>
           <p>Modules add graphics for your stream and reports for your matches. Enabled modules come first.</p>
         </div>
       </div>
@@ -127,51 +127,37 @@ export function ModulesPage() {
         </div>
       ) : null}
 
-      <SearchBar
-        id="module-search"
-        value={query}
-        onChange={setQuery}
-        label="Search modules"
-        placeholder="Search by name, description, ID, category…"
-        resultLabel={rows.length ? `${filtered.length} of ${rows.length}` : undefined}
-      />
-
-      <div className="filter-bar">
-      <div className="filters" role="group" aria-label="Module purpose filter">
-        {([
-          ['all', 'All'],
-          ['broadcast', 'Graphics'],
-          ['analytics', 'Reports'],
-        ] as const).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className="secondary"
-            aria-pressed={purposeFilter === value}
-            onClick={() => setPurposeFilter(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="filters" role="group" aria-label="Module status filter">
-        {([
-          ['all', 'Any status'],
-          ['enabled', 'Enabled'],
-          ['disabled', 'Disabled'],
-        ] as const).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className="secondary"
-            aria-pressed={statusFilter === value}
-            onClick={() => setStatusFilter(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <div className="toolbar">
+        <SearchBar
+          id="module-search"
+          value={query}
+          onChange={setQuery}
+          label="Search modules"
+          placeholder="Search by name, description, ID, category…"
+          resultLabel={rows.length ? `${filtered.length} of ${rows.length}` : undefined}
+        />
+        <div className="segmented" role="group" aria-label="Module purpose filter">
+          {([
+            ['all', 'All'],
+            ['broadcast', 'Graphics'],
+            ['analytics', 'Reports'],
+          ] as const).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={purposeFilter === value} onClick={() => setPurposeFilter(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="segmented" role="group" aria-label="Module status filter">
+          {([
+            ['all', 'Any status'],
+            ['enabled', 'Enabled'],
+            ['disabled', 'Disabled'],
+          ] as const).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {purposeFilter !== 'analytics' ? (
@@ -191,7 +177,7 @@ export function ModulesPage() {
       ) : null}
 
       {broadcast.length === 0 && analytics.length === 0 ? (
-        <p className="muted" id="module-empty">
+        <p className="empty-state muted" id="module-empty">
           {query.trim() ? `No modules match “${query.trim()}” with these filters.` : 'No modules match these filters.'}
         </p>
       ) : null}
@@ -218,34 +204,31 @@ function ModuleSection({
           const inspectionCount = catalog?.inspections?.length ?? 0;
           const isAnalyticsOnly = purpose === 'analytics' || (sourceCount === 0 && inspectionCount > 0);
           return (
-            <article key={row.id} className={`grid-card module-card${row.enabled ? ' enabled' : ' disabled'}`} data-module={row.id}>
-              <header className="grid-card-head">
-                <span className="module-title">
-                  <span className={`status-dot${row.enabled ? ' on' : ''}`} aria-hidden="true" />
-                  <strong>{row.name}</strong>
-                </span>
-                <span className="grid-card-badges">
-                  <span className="purpose-tag">{PURPOSE_LABELS[purpose] ?? purpose}</span>
-                  <span className={`tag${row.enabled ? ' good' : ''}`}>{row.enabled ? 'Enabled' : 'Disabled'}</span>
-                </span>
-              </header>
-              {catalog?.description ? <p className="module-description">{catalog.description}</p> : null}
-              <div className="module-meta">
+            <article key={row.id} className={`module-row${row.enabled ? '' : ' disabled'}`} data-module={row.id}>
+              <span className={`status-dot${row.enabled ? ' on' : ''}`} aria-hidden="true" />
+              <div className="module-row-name">
+                <h3><Link to={`/modules/${encodeURIComponent(row.id)}`}>{row.name}</Link></h3>
+                {catalog?.description ? <p>{catalog.description}</p> : null}
+              </div>
+              <code>{row.id}</code>
+              <span>{PURPOSE_LABELS[purpose] ?? purpose}</span>
+              <span className="muted">
                 {isAnalyticsOnly
                   ? `${inspectionCount} report${inspectionCount === 1 ? '' : 's'} · no OBS sources`
                   : `${sourceCount} source${sourceCount === 1 ? '' : 's'}${inspectionCount ? ` · ${inspectionCount} report${inspectionCount === 1 ? '' : 's'}` : ''}`}
                 {row.backfill?.state ? ` · backfill ${row.backfill.state}` : ''}
-              </div>
-              <code className="match-folder">{row.id}</code>
-              <div className="grid-card-actions">
+              </span>
+              <span className={`module-state${row.enabled ? ' on' : ''}`}>{row.enabled ? 'Enabled' : 'Disabled'}</span>
+              <div className="module-row-actions">
                 <button
                   type="button"
                   className={row.enabled ? 'secondary' : 'primary'}
+                  aria-label={`${row.enabled ? 'Disable' : 'Enable'} ${row.name}`}
                   onClick={() => void onToggle(row.id, row.enabled)}
                 >
                   {row.enabled ? 'Disable' : 'Enable'}
                 </button>
-                <Link className="button-link" to={`/modules/${encodeURIComponent(row.id)}`}>Details</Link>
+                <Link className="button-link" aria-label={`Details of ${row.name}`} to={`/modules/${encodeURIComponent(row.id)}`}>Details</Link>
               </div>
             </article>
           );

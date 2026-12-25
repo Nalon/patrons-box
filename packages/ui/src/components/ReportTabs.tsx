@@ -22,7 +22,7 @@ export function ReportTabs({ reports, hrefFor, revision = 0 }: {
             </button>
           ))}
         </div>
-        <a className="button-link" href={href} target="_blank" rel="noopener noreferrer">Open in new tab ↗</a>
+        <a className="report-open" href={href} target="_blank" rel="noopener noreferrer">Open in new tab ↗</a>
       </div>
       <div className="report-frame">
         <iframe key={`${active.path}:${revision}`} title={active.title} src={`${href}&embed=1`} />

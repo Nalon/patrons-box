@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { ReportTabs } from '@/components/ReportTabs';
-import { teamsLabel } from '@/lib/match';
+import { TeamNames } from '@/components/TeamNames';
 import { compareReports } from '@/lib/reports';
 import { folderList, matchPath, withTheme } from '@/lib/urls';
 import { useLive } from '@/state/LiveStore';
@@ -20,13 +20,13 @@ export function ComparePage() {
   return (
     <div className="match-layout">
       <div className="page-header">
-        <div>
-          <p className="muted"><Link to={folders.length ? `/matches?${query}` : '/matches'}>← Matches</Link></p>
-          <h1>Compare {folders.length} matches<span>.</span></h1>
-          <div className="chip-row">
+        <div className="page-title">
+          <Link className="back-link" to={folders.length ? `/matches?${query}` : '/matches'}>← Matches</Link>
+          <h1>Compare {folders.length} matches</h1>
+          <div className="compared">
             {folders.map((folder) => {
               const row = rows.find((match) => match.folder === folder);
-              return <Link className="chip" key={folder} to={matchPath(folder)}>{row ? `${row.id} · ${teamsLabel(row.teamNames)}` : folder}</Link>;
+              return <Link key={folder} to={matchPath(folder)}>{row ? <><span className="muted">{row.id}</span> <TeamNames names={row.teamNames} /></> : folder}</Link>;
             })}
           </div>
         </div>

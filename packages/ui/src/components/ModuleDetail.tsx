@@ -30,9 +30,9 @@ export function ModuleDetail({ row, catalog, onAction }: {
   return (
     <div className="module-detail">
       <div className="page-header">
-        <div>
-          <p className="muted"><Link to="/modules">← Modules</Link></p>
-          <h1>{row.name}<span>.</span></h1>
+        <div className="page-title">
+          <Link className="back-link" to="/modules">← Modules</Link>
+          <h1>{row.name}</h1>
           <p>{catalog?.description ?? [row.version && `Version ${row.version}`, row.id].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="actions">
@@ -59,16 +59,17 @@ export function ModuleDetail({ row, catalog, onAction }: {
       {!row.enabled && !issues.length ? <p className="notice">Enable this module to edit its settings and use its pages.</p> : null}
 
       {catalog?.settings?.length ? (
-        <section className="card">
-          <header className="card-head"><div><h2>Settings</h2><p>Shared by all of this module’s pages.</p></div></header>
+        <section className="detail-section">
+          <header><h2>Settings</h2><p>Shared by all of this module’s pages.</p></header>
           <ModuleSettingsForm key={catalog.id} module={catalog} />
         </section>
       ) : null}
 
       {catalog?.control ? (
-        <section className="card">
-          <header className="card-head">
-            <div><h2>Control page</h2><p>{hasMatch ? 'Acts on the active match.' : 'Acts on the active match. None is loaded right now.'}</p></div>
+        <section className="detail-section">
+          <header>
+            <h2>Control page</h2>
+            <p>{hasMatch ? 'Acts on the active match.' : 'Acts on the active match. None is loaded right now.'}</p>
             <a className="button-link" href={controlHref} target="_blank" rel="noopener noreferrer">Open in new tab ↗</a>
           </header>
           <div className="control-frame"><iframe title={`${row.name} controls`} src={controlHref} /></div>
@@ -76,15 +77,13 @@ export function ModuleDetail({ row, catalog, onAction }: {
       ) : null}
 
       {sources.length ? (
-        <section className="card">
-          <header className="card-head"><div><h2>Browser sources</h2><p>Graphics you can put on Program.</p></div></header>
-          <div className="module-list">
+        <section className="detail-section">
+          <header><h2>Browser sources</h2><p>Graphics you can put on Program.</p></header>
+          <div className="source-list">
             {sources.map((source) => (
-              <div className="module-card" key={source.id}>
-                <div>
-                  <strong>{source.title}</strong>
-                  <div className="module-meta">{source.size.join(' × ')}</div>
-                </div>
+              <div className="source-list-row" key={source.id}>
+                <strong>{source.title}</strong>
+                <span className="muted">{source.size.join(' × ')}</span>
                 {catalog ? <Link className="button-link" to="/" state={{ source: sourcePath(row.id, source.id) }}>Configure in Studio →</Link> : null}
               </div>
             ))}
@@ -93,8 +92,8 @@ export function ModuleDetail({ row, catalog, onAction }: {
       ) : null}
 
       {inspections.length ? (
-        <section className="card">
-          <header className="card-head"><div><h2>Reports</h2><p>Shown when you open a match in Matches. Untick one to hide it.</p></div></header>
+        <section className="detail-section">
+          <header><h2>Reports</h2><p>Shown when you open a match in Matches. Untick one to hide it.</p></header>
           <div className="report-toggles">
             {inspections.map((page) => (
               <label className="check" key={page.path}>
@@ -115,9 +114,10 @@ export function ModuleDetail({ row, catalog, onAction }: {
       ) : null}
 
       {exports.length ? (
-        <section className="card">
-          <header className="card-head">
-            <div><h2>Exports</h2><p>{hasMatch ? 'From the active match. For a stored match, open it in Matches.' : 'Load a match to export it, or open a stored one in Matches.'}</p></div>
+        <section className="detail-section">
+          <header>
+            <h2>Exports</h2>
+            <p>{hasMatch ? 'From the active match. For a stored match, open it in Matches.' : 'Load a match to export it, or open a stored one in Matches.'}</p>
           </header>
           <div className="actions">
             {exports.map(({ id, title }) => (hasMatch

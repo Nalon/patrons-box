@@ -3,8 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { request } from '@/api/client';
 import type { MatchRow } from '@/api/types';
 import { MatchDetailsDialog } from '@/components/MatchDetailsDialog';
+import { MatchLabels } from '@/components/MatchLabels';
 import { Menu } from '@/components/Menu';
 import { SearchBar } from '@/components/SearchBar';
+import { TeamNames } from '@/components/TeamNames';
 import { clockText } from '@/lib/clock';
 import { kindLabel, matchDate, stateLabel, teamsLabel } from '@/lib/match';
 import { compareReports } from '@/lib/reports';
@@ -90,8 +92,8 @@ export function MatchesPage() {
   return (
     <div>
       <div className="page-header">
-        <div>
-          <h1>Matches<span>.</span></h1>
+        <div className="page-title">
+          <h1>Matches</h1>
           <p>Pick a match to see its reports.</p>
         </div>
         <div className="actions">
@@ -104,36 +106,38 @@ export function MatchesPage() {
         </div>
       </div>
 
-      <SearchBar
-        id="match-search"
-        value={query}
-        onChange={setQuery}
-        label="Search matches"
-        placeholder="Search by match ID, team, player, hero #, tag, series, opponent…"
-        resultLabel={rows.length ? `${visible.length} of ${rows.length}` : undefined}
-      />
+      <div className="toolbar">
+        <SearchBar
+          id="match-search"
+          value={query}
+          onChange={setQuery}
+          label="Search matches"
+          placeholder="Search by match ID, team, player, hero #, tag, series, opponent…"
+          resultLabel={rows.length ? `${visible.length} of ${rows.length}` : undefined}
+        />
 
-      <div className="match-filters" id="match-filters">
-        {FILTERS.filter(([key]) => values[key].length || filters[key]).map(([key, label]) => (
-          <select
-            key={key}
-            className={filters[key] ? 'on' : undefined}
-            aria-label={label}
-            value={filters[key]}
-            onChange={(event) => setFilters((prev) => ({ ...prev, [key]: event.target.value }))}
-          >
-            <option value="">{label}: any</option>
-            {[...new Set([...values[key], filters[key]])].filter(Boolean).map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
-        ))}
-        {filtering ? <button type="button" className="text-button" id="filter-clear" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button> : null}
-        {canCompare ? (
-          <div className="compare-bar" id="match-compare">
-            <span className="muted">{ticked.length ? `${ticked.length} ticked` : 'Tick matches to compare them'}</span>
-            {ticked.length ? <button type="button" className="text-button" onClick={() => setTicked([])}>Clear</button> : null}
-            <button type="button" className="primary" disabled={ticked.length < 2} onClick={() => void navigate(comparePath(ticked))}>Compare</button>
-          </div>
-        ) : null}
+        <div className="match-filters" id="match-filters">
+          {FILTERS.filter(([key]) => values[key].length || filters[key]).map(([key, label]) => (
+            <select
+              key={key}
+              className={filters[key] ? 'on' : undefined}
+              aria-label={label}
+              value={filters[key]}
+              onChange={(event) => setFilters((prev) => ({ ...prev, [key]: event.target.value }))}
+            >
+              <option value="">{label}: any</option>
+              {[...new Set([...values[key], filters[key]])].filter(Boolean).map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          ))}
+          {filtering ? <button type="button" className="text-button" id="filter-clear" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button> : null}
+          {canCompare ? (
+            <div className="compare-bar" id="match-compare">
+              <span className="muted">{ticked.length ? `${ticked.length} ticked` : 'Tick matches to compare them'}</span>
+              {ticked.length ? <button type="button" className="text-button" onClick={() => setTicked([])}>Clear</button> : null}
+              <button type="button" className="primary" disabled={ticked.length < 2} onClick={() => void navigate(comparePath(ticked))}>Compare</button>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -143,49 +147,53 @@ export function MatchesPage() {
         </div>
       ) : null}
       {rows.length > 0 && visible.length === 0 ? (
-        <p className="muted" id="matches-no-results">
+        <p className="empty-state muted" id="matches-no-results">
           No matches match {query.trim() ? `“${query.trim()}”${filtering ? ' with these filters' : ''}` : 'these filters'}.
         </p>
       ) : null}
 
-      <div className="card-grid" id="match-list">
+      <div className="match-list" id="match-list">
+        {visible.length ? (
+          <div className="match-list-head legend" aria-hidden="true">
+            <span>Teams</span>
+            <span>Match</span>
+            <span>Date</span>
+            <span>Source</span>
+            <span>State</span>
+            <span className="num">Clock</span>
+            <span>Details</span>
+          </div>
+        ) : null}
         {visible.map((match) => {
-          const teams = teamsLabel(match.teamNames);
           const clock = clockText(match.matchClock);
           const pinned = overlay === match.folder;
           return (
-            <article className={`grid-card match-card${pinned ? ' pinned' : ''}${match.live ? ' live' : ''}`} key={match.folder} data-folder={match.folder}>
-              <header className="grid-card-head">
-                <span className="match-card-title">
-                  {canCompare ? (
-                    <input
-                      type="checkbox"
-                      checked={ticked.includes(match.folder)}
-                      disabled={!isReadable(match)}
-                      aria-label={`Compare match ${match.id}`}
-                      onChange={(event) => setTicked(event.target.checked ? [...ticked, match.folder] : ticked.filter((folder) => folder !== match.folder))}
-                    />
-                  ) : null}
-                  <Link className="match-card-link" to={matchPath(match.folder)} aria-label={`${teams}, match ${match.id}`}>{teams}</Link>
-                </span>
-                <span className="grid-card-badges">
-                  {match.live ? <span className="tag good">Active</span> : null}
-                  {pinned ? <span className="tag pinned-tag">Pinned</span> : null}
-                </span>
-              </header>
-              <div className="match-meta">
-                <div>{[`Match ${match.id}`, matchDate(match.startedAt)].filter(Boolean).join(' · ')}</div>
-                <div>{[kindLabel(match.kind), stateLabel(match), clock !== '--:--' ? clock : ''].filter(Boolean).join(' · ')}</div>
+            <article className={`match-row${pinned ? ' pinned' : ''}${match.live ? ' live' : ''}`} key={match.folder} data-folder={match.folder}>
+              <div className="match-row-teams">
+                {canCompare ? (
+                  <input
+                    type="checkbox"
+                    checked={ticked.includes(match.folder)}
+                    disabled={!isReadable(match)}
+                    aria-label={`Compare match ${match.id}`}
+                    onChange={(event) => setTicked(event.target.checked ? [...ticked, match.folder] : ticked.filter((folder) => folder !== match.folder))}
+                  />
+                ) : null}
+                <Link className="match-row-link" to={matchPath(match.folder)} aria-label={`${teamsLabel(match.teamNames)}, match ${match.id}`}>
+                  <TeamNames names={match.teamNames} />
+                </Link>
               </div>
-              {match.tags?.length || match.series || match.opponent || match.notes ? (
-                <div className="chip-row">
-                  {(match.tags ?? []).map((tag) => <span className="chip" key={tag}>{tag}</span>)}
-                  {match.series ? <span className="chip muted-chip">Series · {match.series}</span> : null}
-                  {match.opponent ? <span className="chip muted-chip">vs {match.opponent}</span> : null}
-                  {match.notes ? <span className="chip muted-chip">Notes</span> : null}
-                </div>
-              ) : null}
-              <div className="grid-card-actions">
+              <span className="match-row-id">{match.id}</span>
+              <span className="muted">{matchDate(match.startedAt)}</span>
+              <span className="muted">{kindLabel(match.kind)}</span>
+              <span className="muted">{stateLabel(match)}</span>
+              <span className="num">{clock !== '--:--' ? clock : ''}</span>
+              <span className="match-row-details">
+                {match.live ? <span className="tag good">Active</span> : null}
+                {pinned ? <span className="tag pinned-tag">Pinned</span> : null}
+                <MatchLabels {...match} />
+              </span>
+              <div className="match-row-actions">
                 <button
                   type="button"
                   className={`pin-button${pinned ? ' on' : ''}`}
@@ -198,7 +206,7 @@ export function MatchesPage() {
                       : pinned ? 'Unpin: graphics go back to the active match' : 'Show this match in the graphics instead of the active one'}
                   onClick={() => void togglePin(match)}
                 >
-                  <span aria-hidden="true">{pinned ? '◆' : '◇'}</span> {pinned ? 'Unpin' : 'Pin'}
+                  {pinned ? 'Unpin' : 'Pin'}
                 </button>
                 <button type="button" className="text-button" onClick={() => setEditing(match.folder)}>Edit details</button>
               </div>
