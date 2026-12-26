@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getJson, request } from '@/api/client';
+import { DeleteMatchDialog } from '@/components/DeleteMatchDialog';
 import { MatchDetailsDialog } from '@/components/MatchDetailsDialog';
 import { MatchLabels } from '@/components/MatchLabels';
 import { Menu } from '@/components/Menu';
@@ -25,6 +26,7 @@ type MatchDetail = {
     kind?: string;
     state?: string;
     matchClock?: number | null;
+    startedAt?: number;
   };
   teamNames?: { 2?: string; 3?: string };
   recording?: string | null;
@@ -39,9 +41,12 @@ export function MatchPage() {
 function MatchView({ folder }: { folder: string }) {
   const { modules, snapshot, run, notify } = useLive();
   const { theme } = useTheme();
+  const navigate = useNavigate();
   const [detail, setDetail] = useState<MatchDetail | null>(null);
   const [missing, setMissing] = useState('');
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [removing, setRemoving] = useState(false); // the server is deleting it now
   const [busy, setBusy] = useState(false);
   const [reextracting, setReextracting] = useState(false);
   const [revision, setRevision] = useState(0); // reloads the report after its data was rebuilt
@@ -64,7 +69,8 @@ function MatchView({ folder }: { folder: string }) {
       setMissing(error instanceof Error ? error.message : 'Could not open this match');
     }
   }, [folder]);
-  useEffect(() => { void load(); }, [load, state]);
+  // A match being deleted already counts as gone on the server, so it can't be read again until that has failed.
+  useEffect(() => { if (!removing) void load(); }, [load, state, removing]);
 
   const inputKind = kind === 'demo' ? 'replay' : 'cdn';
   const readable = modules.filter((mod) => !mod.inputs?.length || mod.inputs.includes(inputKind));
@@ -98,7 +104,7 @@ function MatchView({ folder }: { folder: string }) {
     }
   };
 
-  if (missing && !row && !detail) {
+  if (missing && !row && !detail && !deleting) {
     return (
       <div className="empty-state">
         <strong>Match “{folder}” could not be opened.</strong>
@@ -168,11 +174,12 @@ function MatchView({ folder }: { folder: string }) {
               {reextracting ? 'Re-extracting…' : 'Re-extract data'}
             </button>
             {exports.map(({ href, label }) => <a key={href} href={href}>Export · {label}</a>)}
+            <button type="button" className="menu-delete" disabled={!detail && !row} onClick={() => setDeleting(true)}>Delete match</button>
           </Menu>
         </div>
       </div>
 
-      {reports.length ? <ReportTabs reports={reports} hrefFor={hrefFor} revision={revision} /> : (
+      {reports.length ? <ReportTabs reports={reports} hrefFor={hrefFor} revision={revision} unloaded={removing} /> : (
         <div className="empty-state">
           <strong>{unread ? 'This replay is downloaded but not read yet.' : 'No reports for this match.'}</strong>
           <p className="muted">
@@ -191,6 +198,14 @@ function MatchView({ folder }: { folder: string }) {
 
       {editing ? (
         <MatchDetailsDialog folder={folder} initial={details} onClose={() => setEditing(false)} onSaved={() => void load()} />
+      ) : null}
+      {deleting ? (
+        <DeleteMatchDialog
+          match={row ?? { id: detail?.id ?? folder, folder, kind, state, live, teamNames: detail?.teamNames, startedAt: detail?.meta?.startedAt }}
+          onBusy={setRemoving}
+          onDeleted={() => void navigate('/matches', { replace: true })}
+          onClose={() => setDeleting(false)}
+        />
       ) : null}
     </div>
   );
