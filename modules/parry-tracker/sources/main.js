@@ -3,6 +3,7 @@
 import { connect, ui } from '/sdk/module.js';
 import { deathNote, deathSeconds, parriedBy, parriesOf, percents, split, tallyOf } from './parry.js';
 
+/** @type {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} */
 const m = await connect();
 ui.theme(m.options.theme);
 ui.fit(document.querySelector('main') ?? undefined);

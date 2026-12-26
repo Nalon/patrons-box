@@ -8,6 +8,7 @@ import { createMapView, LAYERS } from '../sources/view.js';
 const theme = new URLSearchParams(location.search).get('theme');
 document.documentElement.dataset.theme = theme === 'hidden-king' ? theme : 'archmother';
 
+/** @type {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} */
 const m = await connect();
 const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector('#map'));
 const slider = /** @type {HTMLInputElement} */ (document.querySelector('#time'));

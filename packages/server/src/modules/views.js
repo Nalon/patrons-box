@@ -10,13 +10,16 @@ export const builtInDemo = {
 };
 
 /** A finished match, replayed through the page's module. */
-export function storedContext(worlds, page, past) {
-    const world = worlds.get(past, { module: page.module.manifest.id });
+export function storedContext(worlds, page, past, { forceRefresh = false } = {}) {
+    const world = worlds.get(past, { module: page.module.manifest.id, forceRefresh });
     return {
         world, toTick: Infinity, clock: MatchClock.from({ gameStart: past.meta.gameStart, anchors: past.meta.clockAnchors }), name: world.context,
         match: { id: publicMatchId(past.id), displayClock: past.meta.matchClock, state: past.meta.state, input: world.input, teamNames: past.teamNames, pinned: !page.inspection },
     };
 }
+
+/** Changes when the page's match is switched, rewound or read again: what it loaded before no longer applies. */
+const contextId = ({ name, world }) => `${name ?? ''}/${world?.revision ?? 0}`;
 
 export function declared(registry, page, name, world) {
     const { module } = page;
@@ -79,11 +82,10 @@ function aheadOf(registry, page, context, params, requested) {
 /** What a page shows now. `settings` and `preparing` come from the app. */
 export function snapshotView(registry, page, context, params, { settings, preparing }) {
     const { module: { manifest, demo: sample = builtInDemo } } = page;
-    const { world, match, demo, name } = context;
+    const { world, match, demo } = context;
     const supported = !world || manifest.data.inputs.includes(world.input);
     const use = new Set(manifest.data.use);
-    const revision = world?.revision ?? 0;
-    const current = `${name ?? ''}/${revision}`;
+    const current = contextId(context);
     const cursor = Number(params.get('cursor')) || 0;
     const reset = current !== params.get('context') || cursor < (world?.trace[0]?.sequence ?? 1) - 1;
     const runtime = supported ? world?.logic.get(manifest.id) : null;
@@ -105,8 +107,27 @@ export function snapshotView(registry, page, context, params, { settings, prepar
     };
 }
 
-/** The latest records of one item, within optional clock bounds. */
-export function historyView(page, { demo, world, toTick, clock }, params) {
+const historyCursor = (cursor) => Buffer.from(JSON.stringify(cursor)).toString('base64url');
+
+/** Where a cursor of this item goes on (0 without one), or the error to answer with. */
+function historyStart(text, item, context) {
+    if (!text) return { start: 0 };
+    let cursor;
+    try { cursor = JSON.parse(Buffer.from(text, 'base64url').toString('utf8')); } catch { /* refused below */ }
+    if (cursor?.item !== item || typeof cursor.context !== 'string' || !Number.isSafeInteger(cursor.next) || cursor.next < 1) {
+        return { status: 400, body: { error: 'Invalid history cursor' } };
+    }
+    // Positions only mean something in the timeline they were counted in.
+    if (cursor.context !== context) return { status: 409, body: { error: 'The match changed while its history was being read' } };
+    return { start: cursor.next };
+}
+
+/**
+ * Records of one item within optional clock bounds, oldest first: the latest `limit` of them, or with `paged=1` one
+ * page counted from the first record, with a cursor to the next page.
+ */
+export function historyView(page, context, params) {
+    const { demo, world, toTick, clock } = context;
     const { manifest } = page.module;
     const item = params.get('item');
     if (world?.restricted.has(item) && !page.module.commsApproved) return { status: 403, body: { error: 'item is not permitted' } };
@@ -115,6 +136,14 @@ export function historyView(page, { demo, world, toTick, clock }, params) {
     const to = params.has('to') ? Number(params.get('to')) : Infinity;
     const limit = Math.min(2000, Math.max(1, Math.trunc(Number(params.get('limit'))) || 250));
     const requested = page.module.requests.get(item);
+    const paged = params.get('paged') === '1';
+    const timeline = contextId(context);
+    const cursor = historyStart(paged && params.get('cursor'), item, timeline);
+    if (cursor.status) return cursor;
+    const { start } = cursor;
+    const pageOf = (records, next, more = {}) => ({
+        status: 200, body: { records, nextCursor: next == null ? null : historyCursor({ context: timeline, item, next }), truncated: next != null, ...more },
+    });
     if (requested && !demo) {
         const reader = requested.inputs.includes(world?.input) && !world.logic.get(manifest.id)?.disabled ? world.requestedReader(requested.hash) : null;
         const bounded = from !== -Infinity || to !== Infinity;
@@ -122,8 +151,23 @@ export function historyView(page, { demo, world, toTick, clock }, params) {
         const known = !!clock?.known;
         const fromTick = known && from !== -Infinity ? clock.firstTick(from) ?? Infinity : -Infinity;
         const end = known && to !== Infinity ? Math.min(toTick, clock.lastTick(to) ?? -Infinity) : toTick;
-        if (bounded && !known) return { status: 200, body: { records: [] } };
+        if (bounded && !known) return paged ? pageOf([], null) : { status: 200, body: { records: [] } };
+        if (paged) {
+            const records = [];
+            let last = start;
+            if (Number.isNaN(from) || Number.isNaN(to)) return pageOf(records, null);
+            for (const { sequence, record } of requestedRows(reader, { fromTick, toTick: end, cursor: start })) {
+                if (bounded && (record.clock == null || record.clock < from || record.clock > to)) continue;
+                if (records.length === limit) return pageOf(records, last);
+                records.push(record);
+                last = sequence;
+            }
+            return pageOf(records, null);
+        }
         return { status: 200, body: { records: Number.isNaN(from) || Number.isNaN(to) ? [] : requestedHistory(reader, { from, to, fromTick, toTick: end, limit }) } };
     }
-    return { status: 200, body: { records: (rows ?? []).filter((record) => (from === -Infinity && to === Infinity) || record.clock != null && record.clock >= from && record.clock <= to).slice(-limit) } };
+    const matching = (rows ?? []).filter((record) => (from === -Infinity && to === Infinity) || record.clock != null && record.clock >= from && record.clock <= to);
+    if (!paged) return { status: 200, body: { records: matching.slice(-limit) } };
+    const next = start + limit;
+    return pageOf(matching.slice(start, next), next < matching.length ? next : null, { offset: start, total: matching.length });
 }

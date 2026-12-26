@@ -171,11 +171,12 @@ A module names extra data in `data.request`, choosing from the generated data re
 
 | Kind | Selects | Notes |
 |---|---|---|
-| `entity` | Fields of an entity class, at a rate (`change`, or `N/s` sampled), optionally filtered | Field names as in the reference. `position` = the decoded world position |
+| `entity` | Fields of an entity class, at a rate (`change`, or `N/s` sampled), optionally filtered | Field names as in the reference. `position` = the decoded world position. An index range (`m_vecFOWEntities.0000..0039.m_nPosX`) stands for each field in it |
 | `message` | A user message or game event by name | Decoded gameplay fields. Transport and voice payloads are unavailable. Personal fields are stripped. |
 | `group` | A ready-made heavy group: `player_inputs`, `hero_motion` (every-tick position and angles), `effects`, `troopers`, `creeps`, `observer` | Sizes shown in the reference |
 
 How the tool handles requests:
+- **Ranges are written out when the manifest is read** (`request-reference.js`), before fields are checked against the reference. A request's hash comes from the full names, so a range and the same fields listed by hand share one extracted stream. The limit of 128 fields per request applies to the full names.
 - **Cost is shown before installing**, from the reference's measured sizes, e.g. "player inputs: ~55 MB per match, extracted for every match while installed".
 - **The tool extracts the union** of the standard set and every installed module's requests, in one pass, live and when reading replays. Identical requests from different modules are extracted once.
 - **Back-fill:** after approval during install, update or a separate prepare action, a worker reads retained recordings and builds the missing requests. It verifies backups of the affected files before replacing them. The module's sources show "preparing past matches" during the job.
@@ -240,14 +241,15 @@ Every source and control page loads one script:
 | `m.match` | Match info and the current match clock |
 | `m.players` | Roster and latest stats: `get(n)`, `all()`, `team(2)` |
 | `m.on(item, fn)` / `m.history(item, {from, to})` | New records / earlier ones. When a past match is pinned, history is that match's |
-| `m.state` | The module's server state (Logic), kept up to date |
+| `m.historyAll(item, {from, to})` | Every earlier record, past the 2,000 one `history` call returns |
+| `m.state` | The module's server state (Logic), kept up to date. Typed by `connect<State>()` |
 | `m.settings` | Producer settings, updated live |
 | `m.options` | This source's URL options, parsed and defaulted from the manifest. With `?options=saved` the server redirects to the options saved in Studio, and the SDK reloads the page when they change |
 | `m.command(name, data)` | Calls a server command (Logic), e.g. a correction from the control panel |
 | `ui.*` | Shared look and helpers: hero icon URL, soul icon, team colours and names, number and clock formatting (`27.5k`, `16:55`), theme, fit-to-size, safe HTML escaping |
 | `m.demo` | `true` with `&demo=1`: the SDK serves the module's sample data or a built-in sample match, so graphics can be designed without a game |
 
-The current SDK polls a per-page endpoint for live snapshots and events. Each page gets a scoped token and runs with an opaque origin. The policy admits its SDK and module assets, hero icons, and its own feed. `m.history(item, { from, to, limit })` returns records in match order within the requested clock range. The default limit is 250 and the maximum is 2,000. Use `m.on('$reset', …)` when a pin, match switch or rewind changes the timeline, and `m.on('$state', …)`, `m.on('$settings', …)` and `m.on('$match', …)` to redraw when those values change. On reports and control pages the SDK shows a loading indicator while reads are pending; broadcast sources never show one.
+The current SDK polls a per-page endpoint for live snapshots and events. Each page gets a scoped token and runs with an opaque origin. The policy admits its SDK and module assets, hero icons, and its own feed. `m.history(item, { from, to, limit })` returns records in match order within the requested clock range. The default limit is 250 and the maximum is 2,000. `m.historyAll` walks the same endpoint page by page (`paged=1`, oldest first). Its cursors carry the item and the timeline (`context`) they were counted in, so one from before a rewind or match switch gets a 409 and the SDK starts over. Use `m.on('$reset', …)` when a pin, match switch or rewind changes the timeline, and `m.on('$state', …)`, `m.on('$settings', …)` and `m.on('$match', …)` to redraw when those values change. On reports and control pages the SDK shows a loading indicator while reads are pending; broadcast sources never show one.
 
 ## 6. Server side (Logic)
 

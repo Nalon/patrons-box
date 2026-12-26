@@ -170,8 +170,9 @@ async function catchUp() {
 | API | Notes |
 |---|---|
 | `m.on(item, fn)` | New records of a `data.use` item, a module event (`"<module>.<event>"`) or a request alias. Returns an unsubscribe function |
-| `m.history(item, { from, to, limit })` | Records already shown, oldest first. `from`/`to` in match seconds. Default 250, max 2000 |
-| `m.listMatches` / `m.matchSummary` / `m.historyFor` / `m.stateFor` | Reports only: read other stored matches (section 7) |
+| `m.history(item, { from, to, limit })` | Records already shown, oldest first. `from`/`to` in match seconds. `limit` keeps the latest ones: default 250, max 2000 |
+| `m.historyAll(item, { from, to, … })` | Every one of those records, however many there are ([Whole-match history](#whole-match-history)) |
+| `m.listMatches` / `m.matchSummary` / `m.historyFor` / `m.historyForAll` / `m.stateFor` | Reports only: read other stored matches (section 7) |
 | `m.on('$reset', fn)` | **Always handle it.** Fires when the producer switches or pins a match, or the clock is rewound. Clear and redraw from `history` |
 | `m.on('$state' \| '$settings' \| '$match' \| '$error', fn)` | Fires when that value changes; `$match` fires as the clock advances |
 | `m.on('$ahead', ({ tick, records }) => …)` | Active match only: `{ item, record }` for up to 0.75 s after the moment shown, with every update. Use it to draw smooth movement between samples, never to show something early; the same records arrive again as events at their moment. See `modules/dynamic-map/sources/motion.js` |
@@ -180,6 +181,27 @@ async function catchUp() {
 | `m.options`, `m.settings`, `m.state`, `m.id`, `m.demo`, `m.error` | See [module.d.ts](../packages/sdk/module.d.ts) |
 | `m.command(name, data)` | Control panel only: runs a Logic command |
 | `ui.*` | `escape`, `number`, `compactNumber` (27.5k), `clock` (16:55), `heroIcon`, `soulIcon`, `teamColor`, `teamName`, `theme`, `fit` |
+
+### Whole-match history
+
+`m.history` returns at most 2,000 records, the latest ones, and does not say when it left some out. When a graphic or report needs all of them, use `m.historyAll`. It reads page after page and returns one list, oldest first:
+
+```js
+const damage = await m.historyAll('damage');                       // the whole match so far
+const lane = await m.historyAll('kills', { from: 0, to: 600 });    // the first ten minutes, all of it
+```
+
+| Option | Notes |
+|---|---|
+| `from`, `to` | Match seconds, both included |
+| `limit` | Records per request (default and max 2000). It does not limit what you get |
+| `after` | Start after the `nextCursor` of an earlier `historyPage`, instead of at the first record |
+| `maxPages` | Give up when more pages than this are needed (default 1000) |
+| `forceRefresh` | Reports of a stored match only: read the match again first. `$reset` follows, so don't pass it from a `$reset` handler |
+
+It never returns part of the records: when `maxPages` is not enough or a cursor leads nowhere, it rejects. When the match is switched or rewound while it reads, it starts over by itself. A long match has tens of thousands of `damage` and `positions` records, so prefer `from`/`to`, or a Logic script that adds them up, on pages that redraw often.
+
+`m.historyPage(item, { from, to, cursor, limit })` gets one page at a time, to draw while the rest loads. It returns `{ records, nextCursor, truncated, offset?, total? }` like `historyFor` (section 7). A cursor belongs to one item and one timeline: after a `$reset` it is refused with `error.status === 409`.
 
 **Required: the "Stats as of" clock.** Every browser source must show how current it is, e.g. "Stats as of 22:05". The broadcast picture and the data can drift apart, and this is how the producer and viewers can tell. Add an element and call `ui.statsAsOf(m, element)`: it keeps the text up to date and hides it while no match clock is known (`{ at: () => seconds }` shows another moment, for a graphic that is not at the match clock, and `{ label: 'Map as of' }` changes the words). Also declare the `clock` option (`""` shown, `0` hidden), so producers can turn it off in Studio. The templates include both. `module test`, `module pack` and installation reject a source without the clock. Inspection and control pages don't need it.
 
@@ -268,7 +290,7 @@ The match page loads the selected tab with `?embed=1`. **Open in new tab ↗** o
 
 Pages run in a sandboxed, opaque-origin frame (`sandbox allow-scripts`). Reading `localStorage`, `sessionStorage` or `document.cookie` there throws a `SecurityError`, even through `typeof`. Guard every access in `try` / `catch` and fall back to keeping the value in memory. An uncaught error at module top level stops the whole page script, and the page never leaves its static loading text.
 
-**Loading indicator.** While a page waits for the SDK (`connect()`, `m.history`, `m.listMatches`, `m.matchSummary`, `m.historyFor`, `m.stateFor`), the SDK shows a spinner: a centred card on the first load, then a small one in the top right corner for later slow reads. You don't need to build one. It appears on reports and control pages only, never on broadcast sources.
+**Loading indicator.** While a page waits for the SDK (`connect()`, `m.history`, `m.listMatches`, `m.matchSummary`, `m.stateFor` and the other `history` calls), the SDK shows a spinner: a centred card on the first load, then a small one in the top right corner for later slow reads. You don't need to build one. It appears on reports and control pages only, never on broadcast sources.
 
 ### Multi-match APIs (reports only)
 
@@ -279,22 +301,19 @@ These `ModuleClient` methods are available on reports only. Broadcast sources th
 | `m.listMatches({ tags, series, opponent, player, team, forceRefresh? }, { forceRefresh? })` | Stored matches, newest first. Annotation filters (`tags` / `series` / `opponent`) and `player` go through `@patrons-box/core` `filterStoredMatches`: tags are case-insensitive AND-combined, series/opponent are case-insensitive exact matches, and `player` matches an account id, a name or a controller slot in the match roster. `team` stays a local roster / team-name filter. Matches that lack a filtered field are omitted. `forceRefresh: true` (filter or second argument) bypasses the caches (`?refresh=1`) |
 | `m.matchSummary(id, { forceRefresh? })` | Core `meta` (including annotations) + roster for one stored match folder. Uses an mtime-keyed memory cache and a per-match on-disk `.summary-cache.json`. `forceRefresh: true` rebuilds both |
 | `m.historyFor(id, item, { from, to, cursor, limit, forceRefresh? })` | Cursor-paged records past the usual 2,000-record page size. Oldest first within `from`/`to` (match-clock seconds). Default `limit` 250, max 2000 per page. Returns `{ records, nextCursor, truncated, offset?, total? }` — pass `nextCursor` as the next `cursor` until it is `null`. Standard items and requested streams read from cached extract files (no Logic replay); module-produced events still rebuild via StoredWorlds. `forceRefresh: true` → `?refresh=1` |
-| `m.stateFor(id)` | This Logic module's own saved state for another stored match, or `null` when absent / not a Logic module. Never another module's state |
+| `m.historyForAll(id, item, { from, to, after, limit, maxPages, forceRefresh? })` | Every record of `historyFor` in one list. Same options and guarantees as [`m.historyAll`](#whole-match-history); `after` takes a `nextCursor` from `historyFor`. `forceRefresh` applies to the first page only |
+| `m.stateFor(id, { forceRefresh? })` | This Logic module's own saved state for another stored match, or `null` when absent / not a Logic module. Never another module's state. `forceRefresh: true` (`?refresh=1`) replays the match through the module's script and returns that state, as opening its report does: use it when the saved one may be older than the script or the extracted data. It takes as long as opening the match and does not change the saved state. The match open in the app, and one without extracted data, still answer with the saved state |
 
 Server helpers for producers / tooling: `POST /api/cache/refresh` with optional `{ folder }` clears memory + on-disk summary caches; `POST /api/matches/<folder>/reextract` rebuilds a stored match from its retained recording and invalidates that folder's caches.
 
 ```js
 const matches = await m.listMatches({ tags: ['scrim'], series: 'Week 3', player: 'OldNick' });
 const summary = await m.matchSummary(matches[0].folder);
-let cursor;
-do {
-    const page = await m.historyFor(matches[0].folder, 'kills', { limit: 2000, cursor });
-    for (const kill of page.records) consume(kill);
-    cursor = page.nextCursor;
-} while (cursor);
+const kills = await m.historyForAll(matches[0].folder, 'kills');   // every page
 const prior = await m.stateFor(matches[1].folder); // this module only
 // After a re-extract or external edit:
 await m.matchSummary(matches[0].folder, { forceRefresh: true });
+await m.stateFor(matches[1].folder, { forceRefresh: true });
 ```
 
 Example: [modules/soul-tracker/control/inspection.js](../modules/soul-tracker/control/inspection.js) renders a per-player table from `m.state`.
@@ -334,6 +353,19 @@ export default function setup(mod) {
 }
 ```
 
+**Typed state.** Describe the state once in `server/index.js`, and pages get it checked and completed by the editor. `m.state` is then `State | null` and `m.stateFor()` returns a `Promise<State | null>`; without it both are `unknown`:
+
+```js
+// server/index.js
+/** @typedef {{ best: Record<string, number> }} State */
+
+// sources/main.js, with // @ts-check or checkJs
+/** @type {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} */
+const m = await connect();        // in TypeScript: connect<State>()
+```
+
+The `import()` is only a type: the browser never loads the server script.
+
 - Callbacks run **synchronously, in match order**: no `async`, timers or network. Async callbacks are an error.
 - The same script **rebuilds every past match** and runs again after rewinds and reloads, so results must depend only on the records received, never on `Date.now()` or randomness.
 - `mod.emit(name, data, tick)` saves an event; pages and other modules read it as `"<module id>.<name>"` if they `use` it. Pass the record's `tick`.
@@ -355,6 +387,18 @@ When the standard set lacks something, request it in `data.request`, choosing fr
 ```
 
 Each request becomes an item named by `as`: add it to `data.use`. Records look like `{ type: "entity_sample", tick, clock, name, entity, data: { position: [x, y, z], m_iHealth: 120 } }`, or `{ type: "message", name, data }` for messages. `position` uses the same world coordinates as `positions`. Requests cost storage for every match while the module is installed; `module test` prints the measured cost and the install dialog shows it to producers. Prefer `"rate": "change"` or low rates.
+
+**Index ranges.** The entries of a list are separate fields (`m_vecFOWEntities.0000.m_nPosX`, `m_vecFOWEntities.0001.m_nPosX`, …). Write a range instead of listing them:
+
+```json
+{ "as": "dots", "entity": "CCitadelTrooperMinimap", "fields": ["m_vecFOWEntities.0000..0039.m_nPosX", "m_vecFOWEntities.0000..0039.m_nPosY"] }
+```
+
+- Both ends are included, and must be whole numbers between dots or at the end of the name. Zero-padding is kept, so write the ends as the data reference does (`0000..0039`, not `0..39`).
+- Several ranges in one name select every combination.
+- A request can have 128 fields, counted after ranges are written out. Split longer lists into several requests, as [dynamic-map](../modules/dynamic-map/module.json) does with its 576.
+- It is only a shorter way to write the list: records have the full field names, and data already extracted for the listed fields is used as it is.
+- Ranges work in `fields`, not in `where`.
 
 **Team chat and pings** (`ChatMsg`, `MapPing`, …) need the `comms` permission and the organizer's approval at install. Never show them on air without it.
 
@@ -407,6 +451,8 @@ Done means every item below holds (and `module test` prints `PASSED`):
 | `imports "lodash", a package name` | Copy the code into the module and import it relatively |
 | `unknown or restricted data item` | Use a name from the data reference, or add a `data.request` with that `as` |
 | `Unknown field … on …` (request) | Check the field name in the requestable catalogue |
+| `Request …: "…" has a malformed range` / `runs backwards` / `pads the ends of its range differently` | Write the range as `first..last` between dots, smallest first, both ends with the same zero-padding: `m_vecItems.0000..0011` |
+| `Request …: its ranges come to … fields` | Split the range over several requests of at most 128 fields |
 | `The server script threw …` | The message and stack follow. Logic callbacks must be synchronous |
 | `expect.json: records.kills is 0` | The module did not receive the item: check `data.use` and `data.inputs` |
 | A blank screenshot | Look for `exception:` lines; check the page imports `/sdk/module.js` and draws when `m.match` is null |

@@ -2,6 +2,7 @@
 // Types: /sdk/module.d.ts (packages/sdk/module.d.ts in the repository). Data fields: docs/data-reference.md.
 import { connect, ui } from '/sdk/module.js';
 
+/** @type {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} */
 const m = await connect();
 ui.theme(m.options.theme);
 ui.fit(document.querySelector('main') ?? undefined);
@@ -16,7 +17,6 @@ const BIG = `${m.id}.big_purchase`; // this module's own server events
 let purchases = [];
 
 function draw() {
-    /** @type {Record<string, { kills: number, purchases: number, spent: number }>} */
     const tally = m.state?.players ?? {};
     const players = m.players.all().sort((a, b) => (tally[b.player]?.spent ?? 0) - (tally[a.player]?.spent ?? 0));
     rows.innerHTML = players.map((p) => {

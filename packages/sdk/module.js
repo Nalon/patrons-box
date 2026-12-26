@@ -1,4 +1,5 @@
 import { loadingIndicator } from './loading.js';
+import { everyRecord } from './paging.js';
 import * as helpers from './ui.js';
 
 export const ui = helpers;
@@ -46,11 +47,15 @@ export async function connect() {
             return new Promise(() => {});
         }
         if (result.unavailable) location.reload();
-        if (!response.ok) throw Object.assign(new Error(result.error ?? 'Module request failed'), { unavailable: result.unavailable });
+        if (!response.ok) throw Object.assign(new Error(result.error ?? 'Module request failed'), { status: response.status, unavailable: result.unavailable });
         return result;
     };
     const call = (path, params, body) => send(endpoint(path, params), body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) });
     const request = (path, params) => track(call(path, params));
+    const historyPage = (item, { from, to, cursor, limit, forceRefresh } = {}) =>
+        call('history', { item, from, to, cursor, limit, paged: '1', refresh: forceRefresh ? '1' : undefined });
+    const historyFor = (id, item, { from, to, cursor, limit, forceRefresh } = {}) =>
+        call('history-for', { id, item, from, to, cursor, limit, refresh: forceRefresh ? '1' : undefined });
     let snapshot = await request('snapshot');
     let stopped = false;
     let offline = false;
@@ -97,6 +102,12 @@ export async function connect() {
             };
         },
         async history(item, { from, to, limit } = {}) { return (await request('history', { item, from, to, limit })).records; },
+        /** One page of `history`, counted from the first record; pass `nextCursor` as `cursor` for the next one. */
+        async historyPage(item, range) { return track(historyPage(item, range)); },
+        /** Every record of `history`, however many pages that takes. Throws rather than leave some out. */
+        async historyAll(item, options = {}) {
+            return track(everyRecord((page) => historyPage(item, { from: options.from, to: options.to, ...page }), options));
+        },
         /**
          * Stored matches, newest first. Reports (`inspection` pages) only.
          * Pass `forceRefresh` in the filter or as `listMatches(filter, { forceRefresh: true })`
@@ -125,15 +136,18 @@ export async function connect() {
          * Default limit 250, max 2000 per page; pass `nextCursor` to continue past that cap.
          * `forceRefresh: true` bypasses stream / summary caches (`?refresh=1`).
          */
-        async historyFor(id, item, range = {}) {
-            const params = {
-                id, item, from: range.from, to: range.to, cursor: range.cursor, limit: range.limit,
-            };
-            if (range.forceRefresh) params.refresh = '1';
-            return request('history-for', params);
+        async historyFor(id, item, range) { return track(historyFor(id, item, range)); },
+        /** Every record of `historyFor`, however many pages that takes. Reports only. Throws rather than leave some out. */
+        async historyForAll(id, item, options = {}) {
+            return track(everyRecord((page) => historyFor(id, item, { from: options.from, to: options.to, ...page }), options));
         },
-        /** This Logic module's saved state for another stored match, or null. Reports only. */
-        async stateFor(id) { return (await request('state-for', { id })).state; },
+        /**
+         * This Logic module's saved state for another stored match, or null. Reports only.
+         * `forceRefresh: true` has the module's script work it out again from the stored records (`?refresh=1`).
+         */
+        async stateFor(id, options = {}) {
+            return (await request('state-for', { id, refresh: options.forceRefresh ? '1' : undefined })).state;
+        },
         command(name, data) { return call('command', {}, { name, data }); },
         close() { stopped = true; clearTimeout(timer); showNotice(null); },
     };

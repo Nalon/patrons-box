@@ -8,6 +8,7 @@ import { deathNote, deathSeconds, parriedBy, percents, split, tallyOf } from '..
 const theme = new URLSearchParams(location.search).get('theme');
 if (theme) document.documentElement.dataset.theme = theme;
 
+/** @type {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} */
 const m = await connect();
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const n = (/** @type {number} */ value) => (Math.round(value) === 0 ? '<span class="zero">0</span>' : ui.number(Math.round(value)));
