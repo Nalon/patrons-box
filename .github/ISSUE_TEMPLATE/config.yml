@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage and broadcast setup
+    url: https://github.com/Nalon/patrons-box/blob/main/docs/operator-guide.md
+    about: Read the operator guide for setup, OBS, live and replay inputs, and clock sync.
+  - name: Module authoring
+    url: https://github.com/Nalon/patrons-box/blob/main/docs/module-guide.md
+    about: Read the module guide to build, test and share a module.

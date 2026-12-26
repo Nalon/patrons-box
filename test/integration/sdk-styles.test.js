@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createModule } from '@patrons-box/server/authoring';
 import { checkModule } from '@patrons-box/server/check';
-import { freePort, startServer } from '../../packages/cli/lib/inputs.mjs';
+import { startServer } from '../../packages/cli/lib/inputs.mjs';
 
 const bundled = fileURLToPath(new URL('../../modules/', import.meta.url));
 
@@ -40,7 +40,7 @@ async function assertSharedStyles(dir) {
 
 test('the server serves the shared styles and fonts to module pages', async (t) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-sdk-styles-'));
-    const server = await startServer({ port: await freePort(), data: path.join(root, 'data'), modules: bundled, input: { args: [] } });
+    const server = await startServer({ data: path.join(root, 'data'), modules: bundled, input: { args: [] } });
     t.after(async () => { await server.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
     const get = async (route, type) => {
         const response = await fetch(server.base + route);

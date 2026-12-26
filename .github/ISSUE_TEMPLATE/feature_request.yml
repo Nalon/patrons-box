@@ -1,0 +1,68 @@
+name: Feature request
+description: Suggest an improvement to Patron’s Box, or an idea for a new module.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Who this helps
+      description: Pick the person who would use it most.
+      options:
+        - Live broadcast producer
+        - Caster
+        - Post-match analyst
+        - Module author
+        - General / other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      description: The part of Patron’s Box it would change.
+      options:
+        - Core app (Studio / Matches / Modules)
+        - Bundled module
+        - New module idea / SDK
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: inputs
+    attributes:
+      label: Inputs supported
+      description: Features should work on live broadcasts and on replays. If yours can only work on one, say why in the proposal.
+      options:
+        - Both live broadcasts and replays
+        - Live broadcasts only
+        - Replays only
+        - Not match-specific
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow gap
+      description: What you are trying to do, and what gets in the way today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior / idea
+      description: What you would like to happen. For a graphic or report, say what it shows and when.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Extra context / mockups
+      description: Sketches, screenshots, links or examples. Issues are public, so leave out personal information and anything from your `data/` folder.
+    validations:
+      required: false

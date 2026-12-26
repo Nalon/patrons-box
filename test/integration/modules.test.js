@@ -17,7 +17,7 @@ const descriptor = (id, use, setup) => ({ manifest: { id, data: { use, inputs: [
 test('loader validates manifests and declines undeclared or restricted feeds', async (t) => {
     const dir = scratch(t);
     const base = {
-        name: 'Fixture', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', kind: 'sources',
+        name: 'Fixture', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'sources',
         data: { use: ['kills'], inputs: ['replay', 'cdn'] },
         sources: [{ id: 'feed', title: 'Feed', page: 'feed.html', size: [480, 320] }],
     };

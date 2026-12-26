@@ -33,6 +33,12 @@ function reportDroppedMessages(id) {
     dropped.clear();
 }
 
+/**
+ * "Final numbers" for a finished match: replay so fast that the clock is always past what has been read,
+ * so the whole match is processed as quickly as it can be parsed (about a minute) and ends on the final tallies.
+ */
+export const FINAL_SPEED = 1e6;
+
 export class Session extends EventEmitter {
     constructor({ kind, input, dataDir, cdnBase, backfill = false, speed = 1, teamNames = {}, namesForMatch, retainRecording = true, uploaded = false, outputDir, moduleRegistry = registry, allItems = false, matchId = null }) {
         super();
@@ -102,8 +108,8 @@ export class Session extends EventEmitter {
         this.scheduler.on('advance', (tick) => this.modules.requestedUntil(tick));
         this.scheduler.on('rewind', ({ released, to }) => { this.modules.rebuild(released, to); this.emit('rewound'); });
         this.saveTimer = setInterval(() => {
-            this.modules.save();
-            this.writeMeta();
+            this.modules.save(); // also after the match: producers still correct the tallies
+            if (!['finished', 'ended', 'error'].includes(this.status.state)) this.writeMeta();
             if (this.kind === 'broadcast') {
                 try { this.store.checkpoint(this.extractDetails()); } catch (error) { this.emit('status', { ...this.status, extractionError: error.message }); }
             }
@@ -116,6 +122,7 @@ export class Session extends EventEmitter {
         this.savedTeamNames = prev?.teamNames ?? namesForMatch?.(this.id);
         this.matchId = matchId ?? prev?.matchId ?? null;
         this.meta = {
+            ...prev, // tags, notes, times and anything else saved with the match that the session does not set itself
             id: this.id, kind, url: this.url ?? null,
             ...(this.matchId ? { matchId: this.matchId } : {}),
             startedAt: prev?.startedAt ?? Date.now(),
@@ -137,7 +144,14 @@ export class Session extends EventEmitter {
 
     _setStatus(s) {
         this.status = { ...s, at: Date.now() };
-        if (['streaming', 'replaying'].includes(s.state)) this.recordMatchState('live');
+        if (['streaming', 'replaying'].includes(s.state)) {
+            this.recordMatchState('live');
+            // The match is playing again, so it has not ended. Reading a finished match for its final numbers keeps its times.
+            if (this.kind === 'broadcast' || this.speed < FINAL_SPEED) {
+                delete this.meta.endedAt;
+                delete this.meta.closedAt;
+            }
+        }
         if (['ended', 'finished'].includes(s.state)) {
             // Stream is over: release whatever clock sync still holds, so the tallies are final.
             this.scheduler.releaseAll();
@@ -223,6 +237,12 @@ export class Session extends EventEmitter {
             if (this.kind !== 'broadcast') await this.scheduler.playedOut();
             if (this.closed) return;
             if (this.status.state !== 'ended') this._setStatus({ state: 'finished', id: this.id });
+            else {
+                // A broadcast reports 'ended' while its last fragments are still being parsed, and with clock sync they
+                // are shown later still. The timer no longer saves meta.json then, so save the final values here.
+                this.writeMeta();
+                this.scheduler.playedOut().then(() => { if (!this.closed) this.writeMeta(); });
+            }
         } catch (e) {
             if (this.closed) return;
             this.requested.finish(false);

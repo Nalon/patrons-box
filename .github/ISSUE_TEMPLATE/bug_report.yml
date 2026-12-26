@@ -1,0 +1,88 @@
+name: Bug report
+description: Something in Patron’s Box is broken, crashes or shows the wrong result.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      description: Pick the closest match.
+      options:
+        - Studio
+        - Matches & Reports
+        - Modules
+        - Live broadcast (CDN / Observer)
+        - Replay import
+        - Bundled module (soul-tracker / parry-tracker / dynamic-map)
+        - Core / CLI / Docs
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: input-type
+    attributes:
+      label: Input type
+      description: Where the match data came from when you saw the bug.
+      options:
+        - Live broadcast (Valve CDN)
+        - Replay (.dem / Match ID)
+        - Both
+        - Not match-specific
+    validations:
+      required: true
+
+  - type: input
+    id: match
+    attributes:
+      label: Match ID / Deadlock patch
+      description: The match that shows the bug, and the game patch it was played on if you know it.
+      placeholder: "Match ID, and the date of the patch"
+    validations:
+      required: false
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Run `node --version` for the Node.js version. Say whether you saw the bug in a browser, in OBS or in both.
+      value: |
+        - OS:
+        - Node.js version:
+        - Browser / OBS version:
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List each step from starting the app to seeing the bug. Include the module and any options you changed.
+      placeholder: |
+        1. Open Matches and add a match ID
+        2. Open the match and select a report
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected vs actual behavior
+      placeholder: |
+        Expected:
+        Actual:
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console / server logs or screenshots
+      description: |
+        Paste errors from the browser console or the terminal running the app, or drag in a screenshot.
+
+        **Do not attach your `data/` folder or anything from it, or any personal information.** Issues are public. Check logs and screenshots for names, account IDs, file paths and team chat before you post them.
+    validations:
+      required: false

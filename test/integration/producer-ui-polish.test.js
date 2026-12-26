@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { freePort, startServer } from '../../packages/cli/lib/inputs.mjs';
+import { startServer } from '../../packages/cli/lib/inputs.mjs';
 import { materializeMatchLibrary } from '../fixtures/match-library/materialize.mjs';
 import { matchSearchParts, matchesSearch, searchTerms } from '../../packages/ui/src/lib/search.ts';
 
@@ -38,7 +38,7 @@ test('GET /api/matches/search-index lists roster names and hero IDs per stored m
     const modules = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-search-modules-'));
     let server;
     t.after(async () => { await server?.stop(); library.cleanup(); rmSync(modules, { recursive: true, force: true }); });
-    server = await startServer({ port: await freePort(), data: library.dataDir, modules, input: { args: [] } });
+    server = await startServer({ data: library.dataDir, modules, input: { args: [] } });
     const { matches } = await server.get('/api/matches/search-index');
     const byFolder = new Map(matches.map((row) => [row.folder, row]));
     assert.deepEqual([...byFolder.keys()].sort(), ['alpha-demo', 'beta-demo']);
