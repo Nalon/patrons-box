@@ -56,7 +56,7 @@ In a window of at least 1100 × 620, only the source bank and the open tab scrol
 
 To look back at a match, open **Matches** and click it: every module’s **reports** for that match appear as tabs (see [Matches and reports](#matches-and-reports)).
 
-For dedicated OBS sources, select the source in **Studio** and copy its **Dedicated OBS URL**, or use the addresses below.
+For dedicated OBS sources, select the source in **Studio** and copy its **Dedicated OBS URL**, copy the same URL from the module’s page under **Modules**, or use the addresses below.
 
 | URL | Shows |
 |---|---|
@@ -66,7 +66,7 @@ For dedicated OBS sources, select the source in **Studio** and copy its **Dedica
 
 ### Overlay URL options
 
-In **Studio**, select a Soul tracker source, then use the **Selected source** tab to edit the saved options or start from a preset. Unsaved options show in Preview only. Select **Save options** to use them in the global broadcast and in dedicated OBS sources that follow Studio. **Copy** under Dedicated OBS URL gives you a URL ending in `?options=saved`: paste it into OBS once, and each **Save options** reloads that graphic with the new options straight away, on air included. Tick **Keep these options fixed in the URL** before copying for a URL that carries the options saved now and ignores later changes, for example to show the same graphic twice with different options. URLs copied before this was added are fixed too; copy the source again to make it follow Studio. From **Modules**, each source also has **Configure in Studio →**. Player pickers, here and under **Modules**, list the players of the match the graphics show (the live match, or the past match pinned to graphics) by name and team.
+In **Studio**, select a Soul tracker source, then use the **Selected source** tab to edit the saved options or start from a preset. Unsaved options show in Preview only. Select **Save options** to use them in the global broadcast and in dedicated OBS sources that follow Studio. **Copy** under Dedicated OBS URL gives you a URL ending in `?options=saved`: paste it into OBS once, and each **Save options** reloads that graphic with the new options straight away, on air included. Tick **Keep these options fixed in the URL** before copying for a URL that carries the options saved now and ignores later changes, for example to show the same graphic twice with different options. URLs copied before this was added are fixed too; copy the source again to make it follow Studio. From **Modules**, each source of an enabled module also has this URL, with **Copy** and **Open ↗**, and **Configure in Studio →**. Player pickers, here and under **Modules**, list the players of the match the graphics show (the live match, or the past match pinned to graphics) by name and team.
 
 You can also add query parameters directly to a specific page, for example `/m/soul-tracker/table?bags=2&team=3`. Leaving an option out uses the page default. With `options=saved`, the options saved in Studio replace any given in the URL, and a page with `demo=1` picks up changes only when it is refreshed.
 
@@ -137,7 +137,7 @@ npm start -- --match 151783842 --speed 1          ...or play at real time (follo
 npm start -- --demo test/fixtures/livetest_partial.dem --speed 4    replay a .dem (plain or compressed; --final works too)
 npm start -- --archive data/<matchId_key> --speed 4                 replay an archived broadcast
 ```
-Other options: `--port 8787`, `--data ./data`, `--log <console.log>`, `--no-log`, `--cdn <base>`.
+Other options: `--port 8787` (`0` takes any free port and prints the address), `--data ./data`, `--log <console.log>`, `--no-log`, `--cdn <base>`.
 
 ## Adding and reopening matches
 
@@ -191,18 +191,22 @@ A **report** is a page a module makes about one match, such as the soul report, 
 
 **Comparing matches.** If an enabled module has a report that can compare matches, each match in **Matches** gets a checkbox. Tick two or more and select **Compare**. The Soul report and the Parry report can: they show each player's total and their numbers in every match. Players are matched by Steam account. A match read by an older version has no account IDs saved, so its players are matched by name until you select **More → Re-extract data** on it. A report opened in a new tab lets you tick matches there too, if it can show several; the Map replay shows one at a time. The active match can only be shown on its own.
 
-**Modules** lists one module per row, grouped into **Graphics** and **Reports only** (enabled above disabled within each group). Each row shows the module's ID, type, number of sources and reports, and state, with **Enable** or **Disable** and **Details**. Filter with **All / Graphics / Reports** and **Any status / Enabled / Disabled**.
+**Modules** lists one module per row, grouped into **Graphics** and **Reports only** (enabled above disabled within each group). Each row shows the module's version, author, **GitHub ↗** link (opens in a new tab), description, ID, type, number of sources and reports, and state, with **Enable** or **Disable** and **Details**. Long descriptions are cut after three lines; **Details** shows them in full. Filter with **All / Graphics / Reports** and **Any status / Enabled / Disabled**.
 
 Reports and control pages show a **Loading** spinner while they read a match, with a note when it takes more than a few seconds. A match takes longest the first time you open it in a module, and again after you restart the app, edit that module or select **Refresh report data**. Stored matches load in the background, so Studio and the on-air graphics keep working meanwhile. The spinner never appears on broadcast sources.
 
-**Matches** lists stored recordings one per row, newest first, with the teams, match ID, date, source, state, clock and details such as tags and series; click anywhere on a row to open the match. The search bar filters as you type by match ID, folder, team names, player names, hero ID (`hero #12`), tags, series, opponent and notes; every word must match, and **×** or **Esc** clears it. The **Tag**, **Series** and **Opponent** menus narrow the list further; each appears once a stored match has something to choose. **Edit details** sets a match’s team names, tags, series, opponent and notes, saved in its `meta.json`. **Pin / Unpin** pins the graphics to that match in one click (the pinned match is highlighted, and the Studio match strip updates straight away). The live match and download-only matches can’t be pinned. **Modules** has a search bar too (name, description, ID, category, source and report titles) that works together with its filters.
+**Matches** lists stored recordings one per row, newest first, with the teams, match ID, date, source, state, clock and details such as tags and series; click anywhere on a row to open the match. The search bar filters as you type by match ID, folder, team names, player names, hero ID (`hero #12`), tags, series, opponent and notes; every word must match, and **×** or **Esc** clears it. The **Tag**, **Series** and **Opponent** menus narrow the list further; each appears once a stored match has something to choose. **Edit details** sets a match’s team names, tags, series, opponent and notes, saved in its `meta.json`. **Pin / Unpin** pins the graphics to that match in one click (the pinned match is highlighted, and the Studio match strip updates straight away). The live match and download-only matches can’t be pinned. **Modules** has a search bar too (name, author, description, ID, category, source and report titles) that works together with its filters.
 
 When you switch matches or stop the app with Ctrl+C, the current match is saved after it releases events held by clock sync. On a new match, check any team names carried over from the previous game. If the sides changed, select **Swap sides**, then **Save names**. Reopening a saved match restores its team names and producer corrections.
+
+### When the live broadcast stalls
+
+If the broadcast server stops answering or falls behind, the match shows **Waiting for data** and the app keeps asking; you don't need to reconnect. It goes back to **Streaming** when data arrives. Graphics hold their last numbers meanwhile. A request that hangs is given up after 10 seconds. If a 3-second piece of the match never arrives, the app skips it once the server has moved past it: totals such as souls and KDA are right again straight away, but events from the missing seconds (a bag drop, a kill) are not recorded. **Waiting for data** also shows for a short while when a match ends, until the app can tell that it is over.
 
 ## Data written (`data/<matchId_key>/`)
 
 - `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. All recordings are kept.
-- `extract/index.json` lists the extracted items, row counts, sizes, game build when available, tool version and extraction status.
+- `extract/index.json` lists the extracted items, row counts, sizes, game build when available, tool version and extraction status. For a recorded broadcast, `gaps` lists the pieces missing from the recording (`from` is the first missing piece, `to` the one where reading went on, 3 seconds each; `to` is `null` if nothing after it could be read). An empty list means nothing is missing between the first and the last piece. Reading or re-extracting a recording with a gap covers both sides of it. Replays have no `gaps` entry.
 - `extract/standard/<item>.jsonl.zst` contains the standard data and `extract/requested/` contains data requested by modules. [Generated data reference](data-reference.md)
 - `modules/soul-tracker/` contains the soul tracker’s tallies and producer corrections. The match event journal lives at `events.jsonl` (not under a module folder).
 - `meta.json` contains times, status, last clock, team names, team totals, and optional operator annotations (`tags`, `series`, `opponent`, `notes`).

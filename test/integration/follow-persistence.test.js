@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { freePort, startServer } from '../../packages/cli/lib/inputs.mjs';
+import { startServer } from '../../packages/cli/lib/inputs.mjs';
 
 const demo = fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url));
 const readSettings = (data) => JSON.parse(readFileSync(path.join(data, 'settings.json'), 'utf8'));
@@ -20,7 +20,7 @@ test('Following turns itself off when it cannot work, also at startup, and says 
     mkdirSync(citadel, { recursive: true });
     let server;
     t.after(async () => { await server?.stop(); rmSync(root, { recursive: true, force: true }); });
-    const boot = async () => { server = await startServer({ port: await freePort(), data, modules, input: { args: [] }, observe: true }); };
+    const boot = async () => { server = await startServer({ data, modules, input: { args: [] }, observe: true }); };
     const post = async (route, body = {}) => {
         const response = await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });
         return { status: response.status, ...await response.json() };
@@ -85,7 +85,7 @@ test('turning Following on or off keeps the match being tracked; a match the obs
     const state = (from, to) => `[HLTV Broadcast] 40310. Stream State ${from} -> ${to}, fragment 162\n`;
     const plays = state('Before Delta Frames', 'Delta Frames');
     const stops = state('Delta Frames', 'Stop');
-    const server = await startServer({ port: await freePort(), data: path.join(root, 'data'), modules: path.join(root, 'modules'), input: { args: ['--demo', demo] }, extra: ['--log', log], observe: true });
+    const server = await startServer({ data: path.join(root, 'data'), modules: path.join(root, 'modules'), input: { args: ['--demo', demo] }, extra: ['--log', log], observe: true });
     t.after(async () => { await server.stop(); rmSync(root, { recursive: true, force: true }); });
     const post = async (route, body = {}) => (await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) })).json();
     const session = async () => (await server.get('/api/state')).session?.id;
@@ -138,7 +138,7 @@ test('the Following preference defaults off, reads console.log only while on, an
     t.after(async () => { await server?.stop(); rmSync(root, { recursive: true, force: true }); });
 
     const boot = async () => {
-        server = await startServer({ port: await freePort(), data, modules, input: { args: [] }, extra: ['--log', log], observe: true });
+        server = await startServer({ data, modules, input: { args: [] }, extra: ['--log', log], observe: true });
         return server;
     };
     const post = async (route) => {

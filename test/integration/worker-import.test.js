@@ -1,7 +1,6 @@
 // Finished matches read for their final stats: in a worker, beside the active match, with the same saved data.
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -15,14 +14,6 @@ const fixture = fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.ur
 const bundled = fileURLToPath(new URL('../../modules', import.meta.url));
 const TIMES = ['startedAt', 'updatedAt', 'endedAt', 'closedAt', 'extractedAt'];
 
-function unusedPort() {
-    return new Promise((resolve, reject) => {
-        const server = net.createServer();
-        server.once('error', reject);
-        server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); });
-    });
-}
-
 async function prepare(t, ids, { modules = bundled } = {}) {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-worker-import-'));
     const data = path.join(root, 'data');
@@ -32,7 +23,7 @@ async function prepare(t, ids, { modules = bundled } = {}) {
     }
     const app = { data, server: null };
     t.after(async () => { await app.server?.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
-    app.start = async () => { app.server = await startServer({ port: await unusedPort(), data, modules, input: { args: [] } }); };
+    app.start = async () => { app.server = await startServer({ data, modules, input: { args: [] } }); };
     app.post = async (route, body = {}, status = 200) => {
         const response = await fetch(`${app.server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });
         const result = await response.json();
@@ -153,7 +144,7 @@ function slowModules(t, ms) {
         });
     }\n`);
     writeFileSync(path.join(folder, 'module.json'), JSON.stringify({
-        id: 'slow-lab', name: 'Slow lab', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', kind: 'logic', permissions: ['logic'], server: 'server/index.js',
+        id: 'slow-lab', name: 'Slow lab', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'logic', permissions: ['logic'], server: 'server/index.js',
         data: { use: ['kills'], inputs: ['replay', 'cdn'] }, sources: [], inspection: { title: 'Slow', page: 'control/page.html' },
     }));
     return modules;

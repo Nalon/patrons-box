@@ -41,7 +41,12 @@ export type ModuleInspection = {
 export type CatalogModule = {
   id: string;
   name: string;
-  description?: string;
+  version: string;
+  /** GitHub username, without `@`. */
+  author: string;
+  /** Where the module is hosted: `https://github.com/<owner>/<repo>`, optionally down to its folder. */
+  github: string;
+  description: string;
   kind: string;
   purpose: 'broadcast' | 'analytics' | 'both';
   sources: ModuleSource[];
@@ -59,11 +64,15 @@ export type CatalogModule = {
   values?: Record<string, unknown>;
 };
 
+/** Every installed module, turned on or not. One whose `module.json` is invalid has no manifest fields. */
 export type ManagerModule = {
   id: string;
   name: string;
   version?: string;
-  kind: string;
+  author?: string;
+  github?: string;
+  description?: string;
+  kind?: string;
   purpose: 'broadcast' | 'analytics' | 'both';
   enabled: boolean;
   sources: Array<{ id: string; title: string; size: [number, number] }>;

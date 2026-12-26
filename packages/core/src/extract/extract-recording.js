@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import project from '../../../../package.json' with { type: 'json' };
 import { Engine } from '../engine/engine.js';
-import { ArchivingGateway, LiveBroadcastAgent } from '../input/cdn.js';
+import { ArchivingGateway, archiveGaps, LiveBroadcastAgent } from '../input/cdn.js';
 import { openDemo } from '../input/replay.js';
 import { archiveFragments, archiveId, makeMatchLayout } from '../storage/match-layout.js';
 import { StandardStore, writeJson } from '../storage/standard-store.js';
@@ -66,8 +66,13 @@ export async function extractRecording(recording, matchDir, opts = {}) {
             const dir = archiveFragments(recording.input);
             if (!dir) throw new Error(`no CDN full fragment in ${recording.input}`);
             const gateway = new ArchivingGateway({ scheme: 'http', base: 'offline', dir, offline: true });
-            const agent = new LiveBroadcastAgent(gateway, archiveId(recording.input, dir));
+            details.gaps = archiveGaps(dir);
+            let failure = null;
+            const agent = new LiveBroadcastAgent(gateway, archiveId(recording.input, dir), {
+                onStatus: (s) => { if (s.state === 'error') failure = new Error(s.reason); },
+            });
             await engine.runBroadcast(agent.stream());
+            if (failure) throw failure; // the agent ends the stream on an error, which looks like a normal end
         } else {
             throw new Error(`unknown recording kind ${recording.kind}`);
         }

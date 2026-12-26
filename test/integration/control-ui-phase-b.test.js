@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { zstdCompressSync } from 'node:zlib';
 import { replayFile } from '@patrons-box/core';
 import { createModule } from '@patrons-box/server/authoring';
-import { freePort, startServer } from '../../packages/cli/lib/inputs.mjs';
+import { startServer } from '../../packages/cli/lib/inputs.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const publicDir = path.join(repoRoot, 'packages/server/public');
@@ -107,7 +107,7 @@ test('Phase B studio APIs persist multi-source transforms and expose import/reex
     mkdirSync(path.dirname(replay), { recursive: true });
     cpSync(fixtureDem, replay);
 
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const post = async (route, body, status = 200) => {
         const response = await fetch(`${server.base}/api/${route}`, {
             method: 'POST',

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { replayFile } from '@patrons-box/core';
-import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 
 const BUSY_MS = 3000;
 
@@ -27,7 +27,7 @@ function installSlowModule(modules) {
         });
     }\n`);
     writeFileSync(path.join(folder, 'module.json'), JSON.stringify({
-        id: 'slow-lab', name: 'Slow lab', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', kind: 'logic', permissions: ['logic'], server: 'server/index.js',
+        id: 'slow-lab', name: 'Slow lab', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'logic', permissions: ['logic'], server: 'server/index.js',
         data: { use: ['kills', 'slow-lab.count'], inputs: ['replay', 'cdn'] }, sources: [], inspection: { title: 'Slow', page: 'control/page.html' },
     }));
 }
@@ -42,7 +42,7 @@ test('stored match pages load off the main thread and return the same data as th
     mkdirSync(path.dirname(replay), { recursive: true });
     cpSync(fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url)), replay);
     cpSync(fileURLToPath(new URL('../../modules/soul-tracker', import.meta.url)), path.join(modules, 'soul-tracker'), { recursive: true });
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const post = async (route, body = {}) => {
         const response = await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });
         const result = await response.json();
