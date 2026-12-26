@@ -13,13 +13,13 @@ const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector('#map'))
 const slider = /** @type {HTMLInputElement} */ (document.querySelector('#time'));
 const output = /** @type {HTMLOutputElement} */ (document.querySelector('#clock'));
 const status = /** @type {HTMLElement} */ (document.querySelector('#status'));
-const fieldset = /** @type {HTMLFieldSetElement} */ (document.querySelector('#layers'));
+const toggles = /** @type {HTMLElement} */ (document.querySelector('#layers'));
 const select = /** @type {HTMLSelectElement} */ (document.querySelector('#perspective'));
 const liveButton = /** @type {HTMLButtonElement} */ (document.querySelector('#live'));
 const headClock = /** @type {HTMLElement} */ (document.querySelector('#headClock'));
 const teams = /** @type {HTMLElement} */ (document.querySelector('#teams'));
 const showTeams = () => {
-    if (m.match) teams.innerHTML = `<span class="t2">${ui.escape(ui.teamName(2, m.match))}</span> vs <span class="t3">${ui.escape(ui.teamName(3, m.match))}</span>`;
+    if (m.match) teams.innerHTML = `<span class="team-2 team-name">${ui.escape(ui.teamName(2, m.match))}</span> vs <span class="team-3 team-name">${ui.escape(ui.teamName(3, m.match))}</span>`;
 };
 const showClock = (/** @type {number | null | undefined} */ clock) => { output.textContent = ui.clock(clock); headClock.textContent = ui.clock(clock); };
 
@@ -32,8 +32,8 @@ const NAMES = {
 };
 /** @type {Record<string, boolean>} */
 const chosen = Object.fromEntries(LAYERS.map((key) => [key, m.settings[key] !== false]));
-fieldset.insertAdjacentHTML('beforeend', LAYERS.map((key) =>
-    `<label><input type="checkbox" data-layer="${key}" ${chosen[key] ? 'checked' : ''}> ${ui.escape(NAMES[key] ?? key)}</label>`).join(''));
+toggles.insertAdjacentHTML('beforeend', LAYERS.map((key) =>
+    `<label class="latch"><input type="checkbox" data-layer="${key}" ${chosen[key] ? 'checked' : ''}> ${ui.escape(NAMES[key] ?? key)}</label>`).join(''));
 if (m.settings.perspective === 2 || m.settings.perspective === 3) select.value = String(m.settings.perspective);
 const $ = (/** @type {string} */ id) => /** @type {any} */ (document.getElementById(id));
 let failure = '';
@@ -125,7 +125,7 @@ function setSegment(change) {
 /** Choosing a start or an end means rewatching it, so that turns the loop on. */
 const setSide = (/** @type {{ from?: number, to?: number | null }} */ side) => setSegment({ ...side, loop: true });
 
-fieldset.addEventListener('change', (event) => {
+toggles.addEventListener('change', (event) => {
     const box = /** @type {HTMLInputElement} */ (event.target);
     if (box.dataset.layer) { chosen[box.dataset.layer] = box.checked; view.draw(); }
 });

@@ -70,6 +70,8 @@ cannot read module settings).
 - **Parry damage bonus (%)**: the extra damage a parried hero takes; 25 by default.
 - **Rebuttal bonus (%)**: the parrier's damage buff after a parry with Rebuttal; 30 by default, multiplied with the parry bonus.
 
+Colours and fonts come from `/sdk/tokens.css`, and the item's name from `ui.itemName`. `theme=light` uses darker team colours, so they read on the light card.
+
 Each card sits 4–8 px inside its source to leave room for a slight drop shadow, the same as the soul tracker's cards.
 
 On the teams source, hiding the +25% or Rebuttal column also hides its team total; the source keeps its size and the
@@ -79,7 +81,7 @@ player names get the room. Damage is unchanged: it always includes both parts.
 
 ## Report
 
-**Parry report** (a tab on each match in **Matches**), drawn in the look of the broadcast sources: a header with the team names and the clock, match total tiles (parries, parry deaths, damage taken, the parry bonus and Rebuttal), then every player by team (times parried, parry deaths, who parried them with count, damage and
+**Parry report** (a tab on each match in **Matches**), in the app's look and theme (`/sdk/report.css`): a heading with the team names and the clock, the match totals (parries, parry deaths, damage taken, the parry bonus and Rebuttal), then every player by team (times parried, parry deaths, who parried them with count, damage and
 deaths, damage taken, parry bonus, Rebuttal, parries they landed, deaths they caused) and every parry in order (clock, victim, parrier, seconds parried,
 hits taken, damage, parry bonus, Rebuttal, and the death if there was one: how long after, and the killer).
 

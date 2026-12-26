@@ -68,7 +68,7 @@ Analytics-only modules may omit `sources/*.html` entirely (`"sources": []` in th
 - Only `sources/`, `control/` and `assets/` are served. Types: `.html .js .mjs .css .svg .png .webp .woff .woff2 .json`. HTML and SVG files only from `assets/`. No `.jpg` or `.gif`: convert them to `.png` or `.webp`.
 - **No inline scripts.** `<script>…</script>` with code is blocked by the page's security policy. Put code in a file: `<script type="module" src="./files/sources/main.js"></script>`. Inline `<style>` and `style=""` are fine.
 - **No other websites** (fonts, CDNs, APIs) unless the manifest asks for the `network` permission, which producers must accept. Copy files into `assets/` instead.
-- Absolute paths allowed: `/sdk/…` (the SDK) and `/hero/<hero id>.png` (portraits; use `ui.heroIcon`).
+- Absolute paths allowed: `/sdk/…` (the SDK, including its [stylesheets and fonts](#colours-fonts-and-names)) and `/hero/<hero id>.png` (portraits; use `ui.heroIcon`).
 - No npm packages, no build step. Plain ES modules. Vendored libraries go in the folder.
 - `module test` reports every path that would not be served, with the fix.
 
@@ -137,7 +137,7 @@ Everything comes from the tool's extraction, the same on the live CDN stream and
 
 Conventions:
 - **Players are numbers 1–12** in every item. `m.players.get(n)` gives the name, `team` and `hero`, merged with the latest stats (`m_iGoldNetWorth`, `m_iPlayerKills`, …).
-- **Teams:** `2` is the Hidden King side (amber), `3` the Archmother side (blue). Use `ui.teamName(team, m.match)` for the producer's team names and `ui.teamColor(team)`.
+- **Teams:** `2` is the Hidden King side (amber), `3` the Archmother side (blue). Use `ui.teamName(team, m.match)` for the producer's team names, and `var(--team-2)` and `var(--team-3)` from `/sdk/tokens.css` for their colours.
 - **Time:** `tick` is the server tick (64 a second); `clock` is match seconds as the in-game HUD shows them: it stops during pauses (null until the clock is known). `m.match.displayClock` and `history` ranges use the same clock, and the producer's clock sync moves every module together: a module never syncs on its own. Cooldown fields in `items` are match-clock seconds: an ability is ready when `m.match.displayClock >= cooldownEnd`.
 - **Positions:** every frame lists every hero (not only those that moved), with `x, y, z` in world units and `mapX, mapY` from 0 to 1 across the minimap (0, 0 at the top left; all reference positions fell inside 0–1). Hidden King's base is at the bottom (`mapY` near 1). Dead heroes keep a position (where they died, then their base). To place a dot on a square map: `left = mapX * width`, `top = mapY * height`. No map image is supplied.
 - **Alive or dead:** use `m_bAlive` from `players`. The frame's `alive` flag agreed with it 99.8% of the time on the replay but lags by a moment at deaths and respawns, and is not updated when the game ends.
@@ -179,7 +179,7 @@ async function catchUp() {
 | `m.players` | `get(n)`, `all()`, `team(2)` |
 | `m.options`, `m.settings`, `m.state`, `m.id`, `m.demo`, `m.error` | See [module.d.ts](../packages/sdk/module.d.ts) |
 | `m.command(name, data)` | Control panel only: runs a Logic command |
-| `ui.*` | `escape`, `number`, `compactNumber` (27.5k), `clock` (16:55), `heroIcon`, `soulIcon`, `teamColor`, `teamName`, `theme`, `fit` |
+| `ui.*` | `escape`, `number`, `compactNumber` (27.5k), `clock` (16:55), `heroIcon`, `heroName`, `itemName`, `soulIcon`, `teamColor`, `teamName`, `theme`, `fit`, `statsAsOf` |
 
 **Required: the "Stats as of" clock.** Every browser source must show how current it is, e.g. "Stats as of 22:05". The broadcast picture and the data can drift apart, and this is how the producer and viewers can tell. Add an element and call `ui.statsAsOf(m, element)`: it keeps the text up to date and hides it while no match clock is known (`{ at: () => seconds }` shows another moment, for a graphic that is not at the match clock, and `{ label: 'Map as of' }` changes the words). Also declare the `clock` option (`""` shown, `0` hidden), so producers can turn it off in Studio. The templates include both. `module test`, `module pack` and installation reject a source without the clock. Inspection and control pages don't need it.
 
@@ -190,6 +190,45 @@ Good practice:
 - Keep the layout inside `size`. `ui.fit` scales down but never up.
 - Show something useful with no match (`m.match` null) and with `m.error` set.
 - `?demo=1` shows the manifest's `demo` data: nothing updates, `history` returns `demo.events[item]`. Make the demo look like a real moment of a match.
+
+### Colours, fonts and names
+
+**`/sdk/tokens.css`** has the colours, fonts and spacing of the app's own pages, as CSS variables. Link it before your own stylesheet:
+
+```html
+<link rel="stylesheet" href="/sdk/tokens.css">
+<link rel="stylesheet" href="./files/sources/main.css">
+```
+
+It paints nothing, so a browser source stays transparent. Archmother is the default theme; `data-theme="hidden-king"` on `<html>` switches to Hidden King. Broadcast sources keep the default, so changing the app's theme never changes what is on air.
+
+| Variables | For |
+|---|---|
+| `--team-2`, `--team-3` | A side's colour by team number: Amber (Hidden King) and Sapphire (Archmother). The same in both themes |
+| `--team-amber-text`, `-surface`, `-field`, `-border` and the same for `--team-sapphire` | Lighter text in the side's colour, and darker backgrounds and borders behind it |
+| `--well`, `--chassis`, `--panel`, `--raised` | Backgrounds, darkest to lightest. `--chassis` is the page |
+| `--key`, `--key-hover`, `--key-edge`, `--key-shine` | Buttons |
+| `--seam`, `--seam-strong` | 1px lines between things |
+| `--text`, `--muted` | Text, and text that matters less |
+| `--accent`, `--accent-hover`, `--accent-text`, `--accent-surface`, `--ink` | What is selected or can be used. `--ink` is text on `--accent` |
+| `--good`, `--warning`, `--danger`, and `--warning-surface`, `--danger-surface` | Gains, cautions and losses |
+| `--tally-program`, `--tally-preview`, `--tally-warn` (each with `-text`), `--lamp-program`, `--lamp-preview` | On air, Preview and attention, as in Studio. Don't use them for anything else |
+| `--font`, `--label`, `--mono` | Barlow, Barlow Semi Condensed (small capitals over a figure) and a monospaced font. Barlow comes with the SDK in weights 400, 500 and 600, Barlow Semi Condensed in 600 |
+| `--space-1` to `--space-4`, `--gutter`, `--radius` | 4, 8, 14 and 28px; the space at a page's sides; corners |
+
+`ui.teamColor(team)` returns slightly darker shades than `--team-2` and `--team-3`. It keeps them so that existing graphics don't change colour; use the variables in new ones.
+
+**`ui.heroName(hero)`** and **`ui.itemName(item)`** give the game's English names. Never write a list of names into a module: these come from the same tables as the names in the data, and are updated with the app.
+
+```js
+ui.heroName(player.hero);             // 1 → "Infernus"
+ui.heroName('hero_inferno');          // internal names and short names ("infernus") work too
+ui.itemName(purchase.item);           // 3261353684 → "Superior Cooldown"; abilities too
+ui.itemName('upgrade_new_gadget');    // not in the table yet → "New Gadget"
+ui.heroName(null);                    // → ''
+```
+
+An ID that isn't in the table reads "Hero 999" or "Item 123". Escape the result like any other text ("Mo & Krill").
 
 ## 7. Match reports
 
@@ -221,7 +260,44 @@ Put reports in `control/`. They use the normal SDK (`connect()`), with these dif
 | `m.options` | Empty: reports have no URL options or presets |
 | `m.demo` | Always `false`: `?demo=1` does not apply |
 | `m.command()` | Not allowed (403) |
-| Theme | The address carries `?theme=archmother` or `?theme=hidden-king`, the producer app's theme. Read it with `new URLSearchParams(location.search).get('theme')` and style both |
+| Theme | The address carries `?theme=archmother` or `?theme=hidden-king`, the producer app's theme. Put it on `<html>` and `/sdk/report.css` does the rest ([Report styles](#report-styles)) |
+
+### Report styles
+
+Link **`/sdk/report.css`** and a report looks like part of **Matches** in both themes. It includes `tokens.css`, so the [variables](#colours-fonts-and-names) work too. Control pages can use it as well; browser sources can't, because it paints a page background.
+
+```html
+<link rel="stylesheet" href="/sdk/report.css">
+<link rel="stylesheet" href="./files/control/inspection.css">   <!-- only what your report adds -->
+```
+
+```js
+// At the top of the script, so the page never shows in the wrong theme.
+const theme = new URLSearchParams(location.search).get('theme');
+document.documentElement.dataset.theme = theme === 'hidden-king' ? theme : 'archmother';
+```
+
+Plain HTML is styled as it is: headings, tables, buttons, fields, checkboxes and sliders. A report is sections stacked from edge to edge with a 1px line between them, not cards on a background.
+
+| Class | Use |
+|---|---|
+| `.report-head` | The heading: `<h1>`, a line under it, and what goes on the right, such as a `.readout` (one figure with its label) |
+| `.panel`, `.split` | A section; panels side by side where there is room |
+| `.stats` with `.stat` | A strip of figures: `<div class="stat"><span class="label">Kills</span><b>41</b><small>in 32:10</small></div>` |
+| `.scroll` | Around a table, so a narrow window scrolls the table and not the page |
+| `.num`, `tr.group`, `tr.total` | In tables: a column of numbers, a side's heading row, and the sum |
+| `<th aria-sort="descending"><button>` | A heading that sorts, with its arrow |
+| `.team-2`, `.team-3` | On anything that belongs to a side. Inside it, `.team-name` gets the side's square, `.hero` its ring, and `--team`, `--team-text`, `--team-surface`, `--team-field` and `--team-border` its colours |
+| `.player` with `.hero` | A portrait and a name: `<span class="player"><img class="hero" src="…" alt=""><span>Name</span></span>` |
+| `.label`, `.muted`, `.pos`, `.neg`, `.zero` | Small capitals; less important text; a gain, a loss and nothing |
+| `.badge` (`.good`, `.warning`, `.danger`, `.accent`) | A state in a word or two |
+| `.controls`, `.field`, `.segmented`, `.latch` | A row of controls; a field under its label; one choice out of a few (buttons with `aria-pressed`); a checkbox that looks like a key |
+| `button.primary`, `button.danger` | The main action, and one that removes something |
+| `.notice` (`.warning`, `.danger`) | Something the reader should know, such as tracking that started late |
+| `.empty` | Nothing to show, still loading, or failed. Hidden while it has no text |
+| `.foot` | Notes at the end |
+
+The analytics template (`npm run module -- new <id> --kind analytics`) and the bundled modules' reports are working examples.
 
 ### One match or several
 
@@ -388,6 +464,7 @@ Done means every item below holds (and `module test` prints `PASSED`):
 - [ ] `data.use` lists every item the code reads (including `match` and `players` if used).
 - [ ] Every page handles `$reset` and loads its history on start.
 - [ ] All text from data is escaped; layout fits the source `size`.
+- [ ] Colours and fonts come from `/sdk/tokens.css` or `/sdk/report.css`, reports read well in both themes, and hero and item names come from `ui.heroName` and `ui.itemName`.
 - [ ] `assets/demo.json` uses made-up names and shows a believable moment.
 - [ ] No inline scripts, other websites or npm packages; all paths relative.
 - [ ] No team chat or pings unless the organizer approved (`comms`).

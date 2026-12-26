@@ -23,5 +23,10 @@ endorsed by Valve. That includes:
 The files in patches/ change the deadem and @deademx/engine packages, which are
 available under the MIT License.
 
-The item and ability names in packages/core/src/extract/item-names.json come from
+The hero, item and ability names in packages/core/src/extract/hero-names.json,
+packages/core/src/extract/item-names.json and packages/sdk/name-table.js come from
 the community Deadlock API (https://deadlock-api.com).
+
+The Barlow and Barlow Semi Condensed fonts in packages/sdk/fonts/ and
+packages/ui/src/assets/fonts/ are available under the SIL Open Font License 1.1
+(see OFL.txt in either folder).
