@@ -11,8 +11,8 @@
 //   GET  /events?role=overlay|control                              same as Server-Sent Events (legacy; not used by the pages)
 //   GET  /hero/<heroId>.png                                        hero minimap icon (cached locally, see packages/core/src/storage/hero-icons.js)
 //   GET  /api/state, /api/events.jsonl                             live match
-//   GET  /api/matches                                              match history (newest first; ?tag/tags/series/opponent/player)
-//   GET  /api/matches/import-queue                                 finished-match / import-batch queue status
+//   GET  /api/matches                                              match history (newest first; ?tag/tags/series/opponent/player; coverage on partial broadcasts)
+//   GET  /api/matches/import-queue                                 finished-match / import-batch queue (+ projected replace-with-replay jobs)
 //   GET  /api/matches/purge-preview?days=N                       what auto-purge would delete now -> {days, count, folders, skippedCount}
 //   GET  /api/matches/search-index                                 roster names + hero IDs per stored match (producer search)
 //   POST /api/matches/import-batch {matches, mode?}                enqueue many finished match IDs (default mode: final)

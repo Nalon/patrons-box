@@ -25,6 +25,103 @@ const fail = (status, message) => { throw Object.assign(new Error(message), { st
 const readMeta = (dir) => { try { return JSON.parse(readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { return null; } };
 const removeFolder = (dir) => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
+/** Same ~10-minute terminal retention as regular finished-match imports. */
+const REPLACE_RETENTION_MS = 10 * 60_000;
+/** Throttle import-queue broadcasts while download bytes tick (replace-progress stays unthrottled). */
+const QUEUE_BROADCAST_MS = 250;
+
+const STAGE_STATUS = {
+    lookup: 'downloading',
+    download: 'downloading',
+    ready: 'downloading',
+    waiting: 'waiting',
+    extracting: 'extracting',
+    done: 'done',
+    error: 'error',
+};
+
+/** Ensure `app.replaceJobs` exists (tests may stub a partial App). */
+function jobsOf(app) {
+    return app.replaceJobs ??= [];
+}
+
+/**
+ * Map a replace-with-replay stage onto the import-queue status vocabulary.
+ * @param {string} stage
+ * @returns {'downloading' | 'waiting' | 'extracting' | 'done' | 'error'}
+ */
+export function replaceStageStatus(stage) {
+    return STAGE_STATUS[stage] ?? 'downloading';
+}
+
+/** Public import-queue rows for active and recently finished replace jobs. */
+export function replaceJobsStatus(app) {
+    pruneReplaceJobs(app);
+    return jobsOf(app).map(({ folder, matchId, mode, status, stage, received, total, error, enqueuedAt, updatedAt }) => ({
+        kind: 'replace',
+        folder,
+        matchId,
+        mode: mode ?? 'replace',
+        status,
+        stage,
+        received: received ?? null,
+        total: total ?? null,
+        error: error ?? null,
+        enqueuedAt,
+        updatedAt,
+    }));
+}
+
+/** Drop finished replace jobs older than `cutoff` (default: now − 10 minutes). */
+export function pruneReplaceJobs(app, cutoff = Date.now() - REPLACE_RETENTION_MS) {
+    const jobs = jobsOf(app);
+    if (!jobs.length) return;
+    app.replaceJobs = jobs.filter((job) => !['done', 'error'].includes(job.status) || job.updatedAt >= cutoff);
+}
+
+/**
+ * Create or update the projected replace job and broadcast `import-queue` (throttled for byte ticks).
+ * Does not touch `app.importQueue` — download/read ordering and POST /api/import-remove stay separate.
+ */
+function trackReplaceJob(app, folder, matchId, progress, { forceBroadcast = false } = {}) {
+    const now = Date.now();
+    const jobs = jobsOf(app);
+    let job = jobs.find((entry) => entry.folder === folder && !['done', 'error'].includes(entry.status));
+    if (!job) {
+        job = {
+            kind: 'replace',
+            folder,
+            matchId,
+            mode: 'replace',
+            status: replaceStageStatus(progress.stage),
+            stage: progress.stage,
+            received: progress.received ?? null,
+            total: progress.total ?? null,
+            error: progress.error ?? null,
+            enqueuedAt: now,
+            updatedAt: now,
+            _lastQueueBroadcast: 0,
+        };
+        jobs.push(job);
+    } else {
+        job.stage = progress.stage;
+        job.status = replaceStageStatus(progress.stage);
+        if ('received' in progress) job.received = progress.received ?? null;
+        if ('total' in progress) job.total = progress.total ?? null;
+        job.error = progress.error ?? null;
+        job.updatedAt = now;
+    }
+    const terminal = job.status === 'done' || job.status === 'error';
+    const bytesOnly = progress.stage === 'download' && !terminal;
+    const due = forceBroadcast || terminal || !bytesOnly || now - (job._lastQueueBroadcast || 0) >= QUEUE_BROADCAST_MS;
+    if (due) {
+        job._lastQueueBroadcast = now;
+        pruneReplaceJobs(app);
+        app.broadcast('import-queue', app.importQueueStatus(), 'control');
+    }
+    return job;
+}
+
 /** Resolves once no match is being opened or closed: closing one clears `app.session` before its last files are saved. */
 async function sessionSettled(app) {
     for (let change; (change = app.sessionChange);) {
@@ -67,8 +164,13 @@ export async function replaceWithReplay(app, folder, { fetchReplay = fetchValveR
     if (app.replacing.has(folder)) fail(409, 'This match is already being replaced with its replay');
     assertIdle(app, folder, matchId);
 
-    const report = (progress) => app.broadcast('replace-progress', { folder, matchId, ...progress }, 'control');
+    const report = (progress, options) => {
+        // Keep replace-progress unchanged for ReplaceWithReplayDialog, and project into import-queue.
+        app.broadcast('replace-progress', { folder, matchId, ...progress }, 'control');
+        trackReplaceJob(app, folder, matchId, progress, options);
+    };
     const run = { reading: null };
+    trackReplaceJob(app, folder, matchId, { stage: 'lookup' }, { forceBroadcast: true });
     run.done = replace(app, { folder, dir, matchId, run, fetchReplay, report }).finally(() => {
         app.replacing.delete(folder);
         app.invalidateMatchList();
@@ -78,12 +180,12 @@ export async function replaceWithReplay(app, folder, { fetchReplay = fetchValveR
     try {
         const result = await run.done;
         app.log(`replaced ${folder} with the replay of match ${matchId}`);
-        report({ stage: 'done' });
+        report({ stage: 'done' }, { forceBroadcast: true });
         return result;
     } catch (error) {
         error.status ??= 500;
         app.log(`could not replace ${folder} with its replay: ${error.message}`);
-        report({ stage: 'error', status: error.status, error: error.message });
+        report({ stage: 'error', status: error.status, error: error.message }, { forceBroadcast: true });
         throw error;
     }
 }
@@ -152,6 +254,7 @@ async function swapWhenIdle(app, { folder, dir, matchId, stage }) {
         try {
             const result = swap(dir, stage, matchId);
             invalidateCaches({ dataDir: app.args.data, folder });
+            app.invalidateMatchList?.();
             if (app.pinnedRoster?.folder === folder) app.pinnedRoster = null;
             removeFolder(stage + PREVIOUS).catch((error) => app.log(`could not delete ${stage + PREVIOUS}: ${error.message}`));
             return { ok: true, folder, matchId, ...result };
