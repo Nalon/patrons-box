@@ -152,6 +152,24 @@ test('recording carries on after hung requests, without losing a fragment', asyn
     assert.deepEqual(run.gaps(), []);
 });
 
+test('once stopped, the agent ends without waiting for a request, and archives nothing more', async (t) => {
+    const cdn = await fakeCdn(t, { sync: { fragment: 6 } });
+    cdn.add(1, 6);
+    let asked = false;
+    cdn.once.set('4/delta', () => { asked = true; });
+    const gateway = cdn.gateway();
+    const agent = new LiveBroadcastAgent(gateway, MATCH, { pollMs: 5 });
+    agent.subscribe(() => {});
+    agent.start();
+    await until('the hung request', () => asked);
+    agent.pause(); // as the parser does when it can't keep up
+    const started = Date.now();
+    agent.stop();
+    await agent.done;
+    assert.ok(Date.now() - started < 1000);
+    assert.ok(!existsSync(gateway.file(T.DELTA, 4)));
+});
+
 test('a missing fragment at the live edge: asks for sync again, reports waiting, resumes when it arrives', async (t) => {
     const cdn = await fakeCdn(t, { sync: { fragment: 6 } });
     cdn.add(1, 5);
