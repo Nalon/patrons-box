@@ -1,6 +1,9 @@
 // @ts-check
 import { connect } from '/sdk/module.js';
 
+const theme = new URLSearchParams(location.search).get('theme');
+document.documentElement.dataset.theme = theme === 'hidden-king' ? theme : 'archmother';
+
 const m = await connect();
 const summary = /** @type {HTMLElement} */ (document.querySelector('#summary'));
 const draw = () => {

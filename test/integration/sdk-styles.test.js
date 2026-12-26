@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createModule } from '@patrons-box/server/authoring';
 import { checkModule } from '@patrons-box/server/check';
 import { freePort, startServer } from '../../packages/cli/lib/inputs.mjs';
 
@@ -70,4 +71,13 @@ test('the server serves the shared styles and fonts to module pages', async (t) 
 
 test('the bundled modules use the shared styles', async () => {
     for (const id of ['soul-tracker', 'parry-tracker', 'dynamic-map']) await assertSharedStyles(path.join(bundled, id));
+});
+
+test('new modules use the shared styles', async (t) => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-sdk-templates-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    for (const kind of ['sources', 'logic', 'analytics']) {
+        const { dir } = createModule({ author: 'test-author', github: 'https://github.com/test-author/modules', id: `styled-${kind}`, kind, root });
+        await assertSharedStyles(dir);
+    }
 });

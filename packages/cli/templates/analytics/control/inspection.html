@@ -4,22 +4,36 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>__MODULE_NAME__</title>
+    <!-- The look of the app's own pages, in both themes. Its classes: "Report styles" in docs/module-guide.md -->
+    <link rel="stylesheet" href="/sdk/report.css">
+    <!-- What only this report needs -->
     <link rel="stylesheet" href="./files/control/inspection.css">
 </head>
 <body>
-    <p id="status" role="status">Loading tally…</p>
-    <table hidden>
-        <thead>
-            <tr>
-                <th scope="col">Player</th>
-                <th scope="col">Kills</th>
-                <th scope="col">Items</th>
-                <th scope="col">Spent</th>
-            </tr>
-        </thead>
-        <tbody id="players"></tbody>
-    </table>
-    <p id="summary" class="summary" hidden></p>
+    <main>
+        <header class="report-head">
+            <div><h1>__MODULE_NAME__</h1><p id="teams"></p></div>
+        </header>
+        <p id="status" class="empty" role="status">Loading tally…</p>
+        <section id="summary" class="stats" aria-label="Match totals" hidden></section>
+        <section id="tally" class="panel" hidden>
+            <h2>Players</h2>
+            <div class="scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Player</th>
+                            <th scope="col">Hero</th>
+                            <th scope="col" class="num">Kills</th>
+                            <th scope="col" class="num">Items</th>
+                            <th scope="col" class="num">Spent</th>
+                        </tr>
+                    </thead>
+                    <tbody id="players"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
     <script type="module" src="./files/control/inspection.js"></script>
 </body>
 </html>

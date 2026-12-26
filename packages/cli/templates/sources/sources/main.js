@@ -30,8 +30,8 @@ function draw() {
         .sort((a, b) => (b.m_iGoldNetWorth ?? 0) - (a.m_iGoldNetWorth ?? 0));
     rows.innerHTML = players.map((p) => {
         const icon = ui.heroIcon(p.hero);
-        return `<tr class="${p.m_bAlive === false ? 'dead' : ''}" style="--team:${ui.teamColor(p.team)}">
-            <td>${icon ? `<img alt="" src="${icon}">` : ''}${ui.escape(p.name)}</td>
+        return `<tr class="team-${p.team}${p.m_bAlive === false ? ' dead' : ''}">
+            <td>${icon ? `<img alt="${ui.escape(ui.heroName(p.hero))}" src="${icon}">` : ''}${ui.escape(p.name)}</td>
             <td>${p.m_iPlayerKills ?? 0} / ${p.m_iDeaths ?? 0} / ${p.m_iPlayerAssists ?? 0}</td>
             <td>${ui.compactNumber(p.m_iGoldNetWorth ?? 0)}</td></tr>`;
     }).join('');
