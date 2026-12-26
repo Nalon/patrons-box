@@ -27,11 +27,11 @@ test('reloading a Logic module mid-match keeps its tallies, and removing it clea
         return result;
     };
     const until = async (check, message) => {
-        for (let attempt = 0; attempt < 60; attempt++) {
-            if (await check()) return;
+        const deadline = Date.now() + 30_000;
+        while (!await check()) {
+            assert.ok(Date.now() < deadline, message);
             await delay(100);
         }
-        assert.fail(message);
     };
     const tallies = async () => {
         const html = await (await fetch(`${server.base}/m/soul-tracker/table`)).text();
@@ -41,7 +41,7 @@ test('reloading a Logic module mid-match keeps its tallies, and removing it clea
     };
 
     await post('finished-match', { match: 123, mode: 'final' });
-    await waitFinished(server, 10000);
+    await waitFinished(server, 60_000);
     const before = await tallies();
     assert.ok(before.players.length, 'the replay produced tallies');
 

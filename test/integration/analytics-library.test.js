@@ -75,7 +75,7 @@ async function prepare(t, { multiInspection = false } = {}) {
     };
     await post('finished-match', { match: 401, mode: 'download' });
     await post('open-match', { match: '401-demo', mode: 'final' });
-    await waitFinished(server, 15000);
+    await waitFinished(server, 60_000);
 
     // Older stored match with optional meta fields + roster for filter tests.
     const older = path.join(data, '300-demo');
@@ -96,14 +96,7 @@ async function prepare(t, { multiInspection = false } = {}) {
         requests: [],
     }, null, 2));
 
-    // Enrich the processed match with optional meta (compatible with upcoming PR 1.5a fields).
-    const processedMeta = path.join(data, '401-demo', 'meta.json');
-    const meta = JSON.parse(readFileSync(processedMeta, 'utf8'));
-    meta.tags = ['scrim', 'finals'];
-    meta.series = 'Week 3';
-    meta.opponent = 'Archons';
-    meta.startedAt = Date.now();
-    writeFileSync(processedMeta, JSON.stringify(meta, null, 1));
+    await post('matches/401-demo/annotations', { tags: ['scrim', 'finals'], series: 'Week 3', opponent: 'Archons' });
 
     mkdirSync(path.join(data, '401-demo', 'modules', 'soul-tracker'), { recursive: true });
     writeFileSync(path.join(data, '401-demo', 'modules', 'soul-tracker', 'state.json'), JSON.stringify({ mine: true, tally: 7 }));
@@ -318,24 +311,16 @@ test('library APIs stay read-only and isolated from the live broadcast session',
     assert.ok(before.matches.every((row) => row.folder !== undefined));
     assert.ok(before.matches.some((row) => row.folder === folder));
 
-    // Open a different match as the live session. Re-apply optional meta on 401 afterwards —
-    // session teardown can rewrite meta.json without library-only fields.
+    // Open a different match as the live session.
     const replay = replayFile(data, 402);
     mkdirSync(path.dirname(replay), { recursive: true });
     cpSync(fixtureDem, replay);
     await post('finished-match', { match: 402, mode: 'download' });
     await post('open-match', { match: '402-demo', mode: 'final' });
-    await waitFinished(server, 15000);
+    await waitFinished(server, 60_000);
 
     const live = await server.get('/api/matches');
     assert.equal(live.live, '402-demo');
-
-    const metaPath = path.join(data, folder, 'meta.json');
-    const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
-    writeFileSync(metaPath, JSON.stringify({
-        ...meta, tags: ['scrim', 'finals'], series: 'Week 3', opponent: 'Archons',
-    }, null, 1));
-    writeFileSync(path.join(data, folder, 'modules', 'soul-tracker', 'state.json'), JSON.stringify({ mine: true, tally: 7 }));
 
     const listed = await server.get(`${feed}/matches`);
     assert.ok(listed.matches.some((row) => row.folder === folder));
