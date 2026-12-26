@@ -1,7 +1,9 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { normalizeAutoPurge } from '@/api/autoPurge';
 import { request } from '@/api/client';
 import type { MatchRow } from '@/api/types';
+import { AutoPurgeDialog } from '@/components/AutoPurgeDialog';
 import { MatchDetailsDialog } from '@/components/MatchDetailsDialog';
 import { MatchLabels } from '@/components/MatchLabels';
 import { Menu } from '@/components/Menu';
@@ -37,9 +39,11 @@ export function MatchesPage() {
   const [filters, setFilters] = useState<MatchFilters>(NO_FILTERS);
   const [editing, setEditing] = useState<string | null>(null);
   const [pinning, setPinning] = useState<string | null>(null);
+  const [purgeOpen, setPurgeOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const deferredQuery = useDeferredValue(query);
   const overlay = snapshot?.history?.overlay ?? null;
+  const autoPurge = normalizeAutoPurge(snapshot?.settings?.autoPurge);
 
   const rows = useMemo(
     () => [...matches].sort((a, b) => startedAtOf(b) - startedAtOf(a)),
@@ -97,8 +101,14 @@ export function MatchesPage() {
           <p>Pick a match to see its reports.</p>
         </div>
         <div className="actions">
+          <span className="muted autopurge-status" title={autoPurge.enabled
+            ? `Stored matches older than ${autoPurge.days} days are deleted automatically`
+            : 'Auto-purge is off'}>
+            Auto-purge: {autoPurge.enabled ? `${autoPurge.days}d` : 'Off'}
+          </span>
           <Menu label="More">
             <button type="button" title="Use this if a report looks out of date" onClick={() => void refreshCache()}>Refresh report data</button>
+            <button type="button" onClick={() => setPurgeOpen(true)}>Auto-purge old matches…</button>
           </Menu>
           <button type="button" className="primary" onClick={openAddMatch}>
             <span aria-hidden="true">＋</span> Add match
@@ -216,6 +226,7 @@ export function MatchesPage() {
       </div>
 
       {edited ? <MatchDetailsDialog folder={edited.folder} initial={edited} onClose={() => setEditing(null)} /> : null}
+      {purgeOpen ? <AutoPurgeDialog onClose={() => setPurgeOpen(false)} /> : null}
     </div>
   );
 }

@@ -195,7 +195,7 @@ A **report** is a page a module makes about one match, such as the soul report, 
 
 Reports and control pages show a **Loading** spinner while they read a match, with a note when it takes more than a few seconds. A match takes longest the first time you open it in a module, and again after you restart the app, edit that module or select **Refresh report data**. Stored matches load in the background, so Studio and the on-air graphics keep working meanwhile. The spinner never appears on broadcast sources.
 
-**Matches** lists stored recordings one per row, newest first, with the teams, match ID, date, source, state, clock and details such as tags and series; click anywhere on a row to open the match. The search bar filters as you type by match ID, folder, team names, player names, hero ID (`hero #12`), tags, series, opponent and notes; every word must match, and **×** or **Esc** clears it. The **Tag**, **Series** and **Opponent** menus narrow the list further; each appears once a stored match has something to choose. **Edit details** sets a match’s team names, tags, series, opponent and notes, saved in its `meta.json`. **Pin / Unpin** pins the graphics to that match in one click (the pinned match is highlighted, and the Studio match strip updates straight away). The live match and download-only matches can’t be pinned. **Modules** has a search bar too (name, author, description, ID, category, source and report titles) that works together with its filters.
+**Matches** lists stored recordings one per row, newest first, with the teams, match ID, date, source, state, clock and details such as tags and series; click anywhere on a row to open the match. The search bar filters as you type by match ID, folder, team names, player names, hero ID (`hero #12`), tags, series, opponent and notes; every word must match, and **×** or **Esc** clears it. The **Tag**, **Series** and **Opponent** menus narrow the list further; each appears once a stored match has something to choose. **Edit details** sets a match’s team names, tags, series, opponent and notes, saved in its `meta.json`. **Pin / Unpin** pins the graphics to that match in one click (the pinned match is highlighted, and the Studio match strip updates straight away). The live match and download-only matches can’t be pinned. **More** also has **Refresh report data** and **Auto-purge old matches…** (see [Auto-purge of old matches](#auto-purge-of-old-matches)). **Modules** has a search bar too (name, author, description, ID, category, source and report titles) that works together with its filters.
 
 When you switch matches or stop the app with Ctrl+C, the current match is saved after it releases events held by clock sync. On a new match, check any team names carried over from the previous game. If the sides changed, select **Swap sides**, then **Save names**. Reopening a saved match restores its team names and producer corrections.
 
@@ -212,12 +212,13 @@ When you switch matches or stop the app with Ctrl+C, the current match is saved 
 
 ### Auto-purge of old matches
 
-Auto-purge is **off by default**. When you turn it on (settings API for now; **Matches** has no control yet), the app deletes stored matches older than the number of days you set (1–3650), including replays you only downloaded.
+Auto-purge is **off by default**. Turn it on from **Matches → More → Auto-purge old matches…**. The header shows **Auto-purge: Off** or **Auto-purge: Nd** so you can see at a glance whether it is active. When enabled, the app deletes stored matches older than the number of days you set (1–3650), including replays you only downloaded.
 
 - Age is when the match was first opened (`startedAt` in `meta.json`), not when it was last updated. A download-only replay uses the file's modification time.
+- Only Patron’s Box files in `data/` and `data/_replays/` are removed — never Deadlock’s Steam files or original uploaded `.dem`s.
 - The live match, a match pinned to graphics, and one that is downloading, waiting in the import queue, being read, or being re-extracted are left alone. A match with no usable date is left alone too.
-- A pass runs when the app starts (if enabled), about every hour, and when you enable it or lower the number of days. `GET /api/matches/purge-preview?days=N` shows how many would go before you confirm.
-- If a file can't be deleted, that match is skipped and named in `lastAutoPurge.errors`; the rest still go.
+- The dialog shows a live dry-run of how many matches would be deleted for the day count you enter (and how many older ones are protected). A pass runs when the app starts (if enabled), about every hour, and when you enable it or lower the number of days.
+- After a pass, the dialog shows when it last ran, how many were deleted or skipped, and any lock errors. If a file can't be deleted, that match is skipped and named in `lastAutoPurge.errors`; the rest still go.
 
 ### When the live broadcast stalls
 

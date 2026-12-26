@@ -12,6 +12,7 @@ import { getJson, post } from '@/api/client';
 import type {
   CatalogModule,
   ImportQueueItem,
+  LastAutoPurge,
   ManagerModule,
   ModulesCatalog,
   NativeSize,
@@ -211,6 +212,8 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
             importQueue: queue,
             history: { ...prev.history, importQueue: queue },
           } : prev));
+        } else if (type === 'auto-purge') {
+          setSnapshot((prev) => (prev ? { ...prev, lastAutoPurge: data as LastAutoPurge } : prev));
         }
       });
 
