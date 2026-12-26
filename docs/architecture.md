@@ -244,7 +244,7 @@ Every source and control page loads one script:
 | `m.settings` | Producer settings, updated live |
 | `m.options` | This source's URL options, parsed and defaulted from the manifest. With `?options=saved` the server redirects to the options saved in Studio, and the SDK reloads the page when they change |
 | `m.command(name, data)` | Calls a server command (Logic), e.g. a correction from the control panel |
-| `ui.*` | Shared look and helpers: hero icon URL, soul icon, team colours and names, number and clock formatting (`27.5k`, `16:55`), theme, fit-to-size, safe HTML escaping |
+| `ui.*` | Shared look and helpers: hero icon URL, soul icon, hero, item and team names, team colours, number and clock formatting (`27.5k`, `16:55`), theme, fit-to-size, safe HTML escaping |
 | `m.demo` | `true` with `&demo=1`: the SDK serves the module's sample data or a built-in sample match, so graphics can be designed without a game |
 
 The current SDK polls a per-page endpoint for live snapshots and events. Each page gets a scoped token and runs with an opaque origin. The policy admits its SDK and module assets, hero icons, and its own feed. `m.history(item, { from, to, limit })` returns records in match order within the requested clock range. The default limit is 250 and the maximum is 2,000. Use `m.on('$reset', …)` when a pin, match switch or rewind changes the timeline, and `m.on('$state', …)`, `m.on('$settings', …)` and `m.on('$match', …)` to redraw when those values change. On reports and control pages the SDK shows a loading indicator while reads are pending; broadcast sources never show one.
@@ -363,7 +363,7 @@ Each step keeps the tool working and is tested on a replay and a CDN recording.
 - **Storage format:** compressed JSON lines (measured above, simple) or a binary/columnar format (smaller and faster for heavy requests)? JSON lines is enough for the standard set.
 - **A community index:** who hosts it, and should listed modules be reviewed?
 - **Several modules on one OBS source:** `/broadcast` layers every route in `settings.broadcastSources[]` (synced with `settings.broadcast`). Per-route `sourcePositions` can offset, resize, and scale each iframe against its native `sourceSizes` entry.
-- **Item and ability names** (decided 2026-12-19): the table comes from deadlock-api's public item list (`npm run data:items`), checked against the game's hash. It depends on deadlock-api updating after patches; the game files remain a fallback.
+- **Item and ability names** (decided 2026-12-19): the table comes from deadlock-api's public item list (`npm run data:items`), checked against the game's hash. It depends on deadlock-api updating after patches; the game files remain a fallback. Hero names come from the same service (`npm run data:heroes`). Both commands also write `packages/sdk/name-table.js`, which `ui.heroName` and `ui.itemName` read in the browser.
 - **TypeScript** (decided 2026-12-19): plain JS templates with type definitions (`/sdk/module.d.ts`) and a `jsconfig.json` for editor checking. No build step.
 
 ## 14. Producer SPA serving (`/app` and shell routes)
@@ -436,9 +436,9 @@ Patron’s Box separates parsing, extraction and shared storage from the HTTP se
     server/                  the running app: HTTP + WebSocket, /api, module loader, /broadcast, producer SPA
       src/                   main.js, http.js, session.js and the module runtime
       public/                /broadcast, inspection-shell, shared static assets; built SPA under public/app/ (gitignored)
-    sdk/                     browser module SDK served at /sdk: module.js, ui.js and type definitions
+    sdk/                     browser module SDK served at /sdk: module.js, ui.js, tokens.css, report.css, fonts and type definitions
     ui/                      producer React SPA (`@patrons-box/ui`); Vite build output under server/public/app/
-    cli/                     reextract.mjs, data-reference.mjs, item-names.mjs, proto-coverage.mjs and module.mjs
+    cli/                     reextract.mjs, data-reference.mjs, item-names.mjs, hero-names.mjs, proto-coverage.mjs and module.mjs
       templates/             module templates (sources, logic, analytics)
       lib/                   module test, dev and headless screenshot helpers
 

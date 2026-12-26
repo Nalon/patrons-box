@@ -99,7 +99,7 @@ Use matches played on the current game patch: that is how you find out whether a
 
 `npm run test:full` is for maintainers. It compares exact totals for two recordings (replay `151783842` and broadcast `157091040_2056395330`) that are too large to keep in the repository.
 
-If you change the extractor, run `npm run data:reference -- --data <folder with the reference recordings>` to regenerate the data reference and `packages/sdk/data.d.ts`. Add `--replay <match ID>` and `--archive <recorded match folder>` to use other reference matches; pick recent, complete ones on the current patch. After a game patch, `npm run data:items` rebuilds the item name table.
+If you change the extractor, run `npm run data:reference -- --data <folder with the reference recordings>` to regenerate the data reference and `packages/sdk/data.d.ts`. Add `--replay <match ID>` and `--archive <recorded match folder>` to use other reference matches; pick recent, complete ones on the current patch. After a game patch, `npm run data:items` and `npm run data:heroes` rebuild the item and hero name tables, including the copy in the SDK (`packages/sdk/name-table.js`).
 
 ## License and credit
 
