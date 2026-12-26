@@ -1,7 +1,8 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { request } from '@/api/client';
 import type { MatchRow } from '@/api/types';
+import { DeleteMatchDialog } from '@/components/DeleteMatchDialog';
 import { MatchDetailsDialog } from '@/components/MatchDetailsDialog';
 import { MatchLabels } from '@/components/MatchLabels';
 import { Menu } from '@/components/Menu';
@@ -36,6 +37,7 @@ export function MatchesPage() {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<MatchFilters>(NO_FILTERS);
   const [editing, setEditing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<MatchRow | null>(null);
   const [pinning, setPinning] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const deferredQuery = useDeferredValue(query);
@@ -64,6 +66,14 @@ export function MatchesPage() {
     if (next.length) params.set('matches', next.join(',')); else params.delete('matches');
     setSearchParams(params, { replace: true });
   };
+
+  // A match that is gone leaves the comparison too. Not while one is being deleted: if that fails, it is listed again and keeps its tick.
+  useEffect(() => {
+    if (!snapshot || deleting) return;
+    const saved = folderList(searchParams);
+    const kept = saved.filter((folder) => matches.some((match) => match.folder === folder));
+    if (kept.length !== saved.length) setTicked(kept);
+  }, [snapshot, deleting, searchParams]);
 
   const togglePin = async (match: MatchRow) => {
     const pinned = overlay === match.folder;
@@ -209,6 +219,7 @@ export function MatchesPage() {
                   {pinned ? 'Unpin' : 'Pin'}
                 </button>
                 <button type="button" className="text-button" onClick={() => setEditing(match.folder)}>Edit details</button>
+                <button type="button" className="text-button delete-button" aria-label={`Delete match ${match.id}`} onClick={() => setDeleting(match)}>Delete</button>
               </div>
             </article>
           );
@@ -216,6 +227,7 @@ export function MatchesPage() {
       </div>
 
       {edited ? <MatchDetailsDialog folder={edited.folder} initial={edited} onClose={() => setEditing(null)} /> : null}
+      {deleting ? <DeleteMatchDialog match={deleting} onDeleted={() => setDeleting(null)} onClose={() => setDeleting(null)} /> : null}
     </div>
   );
 }

@@ -103,8 +103,9 @@ class App {
         this.importing = null; // MatchImport: the finished match a worker is reading
         this.replacing = new Map(); // match folder -> { reading: MatchImport|null }: broadcasts being replaced with Valve's replay
         this.replaceQueue = null; // resolves when the replay being read for one is done
-        this.reextracting = new Set(); // { folder } for each re-extraction running
         this.fetching = null; // current import job (backward-compatible single-fetch snapshot)
+        this.deletions = new Map(); // folder -> the deletion under way (match-deletion.js)
+        this.reextracting = new Set(); // { folder } for each match whose extract is being rebuilt
         this._matchesListCache = null; // { fingerprint, payload }
         setInterval(() => this.broadcast('matches', this.matchesPayload(), 'control'), 5000);
     }
@@ -147,9 +148,9 @@ class App {
     }
 
     // ---- match history -------------------------------------------------------------------------
-    /** Every stored match, newest first. One an import is still reading counts as not read yet. */
+    /** Every stored match, newest first. One an import is still reading counts as not read yet, one being deleted as gone. */
     listMatches(options) {
-        const rows = this.storedMatches(options);
+        const rows = this.storedMatches(options).filter((row) => !this.deletions.has(row.folder));
         const folder = this.importing?.folder;
         return folder ? rows.map((row) => (row.folder === folder ? { ...row, state: 'downloaded' } : row)) : rows;
     }
@@ -369,6 +370,7 @@ class App {
 
     getMatch(folder) {
         if (!folder || /[/\\:]/.test(folder) || /[. ]$/.test(folder) || folder.startsWith('_') || [...folder].some((character) => character < ' ' || character === '\u007f')) return null;
+        if (this.deletions.has(folder)) return null;
         const dir = path.join(this.args.data, folder);
         const entry = lstatSync(dir, { throwIfNoEntry: false });
         if (entry && !entry.isDirectory()) return null;
@@ -481,6 +483,7 @@ class App {
 
     /** Get the replay of a queued import; returns its path. */
     async downloadFinishedMatch({ matchId, mode }) {
+        await Promise.allSettled(this.deletions.values()); // don't take a replay that is about to be deleted for a finished download
         this.log(`finished match ${matchId}: getting the replay`);
         return fetchReplay(this.args.data, matchId, (progress) => {
             this.fetching = { matchId, mode, ...progress, stage: 'downloading' };
@@ -548,6 +551,8 @@ class App {
 
     async switchSession(opts, observerId) {
         if (this.closing) return;
+        // It may have been deleted while this waited for its turn, and a Session would create its folder again.
+        if (opts.kind !== 'broadcast' && !existsSync(opts.input)) throw new Error(`file not found: ${opts.input}`);
         const previous = this.session;
         if (previous) {
             this.log(`closing match ${previous.id} (final data kept in ${previous.dir})`);

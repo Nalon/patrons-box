@@ -43,6 +43,7 @@ function assertIdle(app, folder, matchId) {
         fail(409, 'This match is being imported. Try again when the import is done');
     }
     if ([...app.reextracting].some((run) => run.folder === folder)) fail(409, 'This match is being re-extracted. Try again when that is done');
+    if (app.deletions?.has(folder)) fail(409, 'This match is being deleted. Try again when that is done');
     const preparing = app.moduleManager?.backfill?.working;
     if (preparing && path.basename(preparing) === folder) fail(409, 'This match is being prepared for a module. Try again when that is done');
 }

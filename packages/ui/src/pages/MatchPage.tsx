@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getJson, request } from '@/api/client';
 import { replayMatchId } from '@/api/replaceWithReplay';
 import type { ReplaceWithReplayResult } from '@/api/types';
+import { DeleteMatchDialog } from '@/components/DeleteMatchDialog';
 import { MatchDetailsDialog } from '@/components/MatchDetailsDialog';
 import { MatchLabels } from '@/components/MatchLabels';
 import { Menu } from '@/components/Menu';
@@ -28,6 +29,7 @@ type MatchDetail = {
     kind?: string;
     state?: string;
     matchClock?: number | null;
+    startedAt?: number;
     replacedFrom?: string;
     replacedAt?: string;
   };
@@ -44,9 +46,12 @@ export function MatchPage() {
 function MatchView({ folder }: { folder: string }) {
   const { modules, snapshot, run, notify, replaceProgress, clearReplaceProgress } = useLive();
   const { theme } = useTheme();
+  const navigate = useNavigate();
   const [detail, setDetail] = useState<MatchDetail | null>(null);
   const [missing, setMissing] = useState('');
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [removing, setRemoving] = useState(false); // the server is deleting it now
   const [busy, setBusy] = useState(false);
   const [reextracting, setReextracting] = useState(false);
   const [replacingOpen, setReplacingOpen] = useState(false);
@@ -75,7 +80,8 @@ function MatchView({ folder }: { folder: string }) {
       setMissing(error instanceof Error ? error.message : 'Could not open this match');
     }
   }, [folder]);
-  useEffect(() => { void load(); }, [load, state, kind]);
+  // A match being deleted already counts as gone on the server, so it can't be read again until that has failed.
+  useEffect(() => { if (!removing) void load(); }, [load, state, kind, removing]);
 
   // Terminal replace-progress: always close any open dialog on done; toast errors only when the dialog is closed.
   useEffect(() => {
@@ -151,7 +157,7 @@ function MatchView({ folder }: { folder: string }) {
     setReplacingOpen(false);
   };
 
-  if (missing && !row && !detail) {
+  if (missing && !row && !detail && !deleting) {
     return (
       <div className="empty-state">
         <strong>Match “{folder}” could not be opened.</strong>
@@ -216,7 +222,7 @@ function MatchView({ folder }: { folder: string }) {
             {canGetFullReplay ? (
               <button
                 type="button"
-                disabled={live || unread || reextracting}
+                disabled={live || unread || reextracting || removing}
                 title={live ? 'Not while this is the active match' : replacing ? 'Replacement already in progress' : 'Download Valve’s full replay and replace this partial recording'}
                 onClick={() => setReplacingOpen(true)}
               >
@@ -225,18 +231,19 @@ function MatchView({ folder }: { folder: string }) {
             ) : null}
             <button
               type="button"
-              disabled={live || !recording || reextracting || unread || replacing}
+              disabled={live || !recording || reextracting || unread || replacing || removing}
               title={live ? 'Not while this is the active match' : replacing ? 'Not while this match is being replaced' : 'Rebuild this match’s data from its recording'}
               onClick={() => void reextract()}
             >
               {reextracting ? 'Re-extracting…' : 'Re-extract data'}
             </button>
             {exports.map(({ href, label }) => <a key={href} href={href}>Export · {label}</a>)}
+            <button type="button" className="menu-delete" disabled={(!detail && !row) || replacing || removing} onClick={() => setDeleting(true)}>Delete match</button>
           </Menu>
         </div>
       </div>
 
-      {reports.length && !replacing ? <ReportTabs reports={reports} hrefFor={hrefFor} revision={revision} /> : (
+      {reports.length && !replacing ? <ReportTabs reports={reports} hrefFor={hrefFor} revision={revision} unloaded={removing} /> : (
         <div className="empty-state">
           <strong>
             {replacing
@@ -270,6 +277,14 @@ function MatchView({ folder }: { folder: string }) {
           matchId={matchId}
           onClose={() => setReplacingOpen(false)}
           onSuccess={onReplaceSuccess}
+        />
+      ) : null}
+      {deleting ? (
+        <DeleteMatchDialog
+          match={row ?? { id: detail?.id ?? folder, folder, kind, state, live, teamNames: detail?.teamNames, startedAt: detail?.meta?.startedAt }}
+          onBusy={setRemoving}
+          onDeleted={() => void navigate('/matches', { replace: true })}
+          onClose={() => setDeleting(false)}
         />
       ) : null}
     </div>

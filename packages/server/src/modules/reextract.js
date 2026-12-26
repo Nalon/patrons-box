@@ -21,8 +21,8 @@ export async function reextractMatch(app, folder) {
     }
 
     // A token per run: the same match can be re-extracted twice at once.
-    const run = { folder };
-    app.reextracting?.add(run);
+    const running = { folder };
+    app.reextracting?.add(running);
     try {
         const result = await coreReextractMatch(app.args.data, folder, {
             force: true,
@@ -39,6 +39,6 @@ export async function reextractMatch(app, folder) {
         }
         throw error;
     } finally {
-        app.reextracting?.delete(run);
+        app.reextracting?.delete(running);
     }
 }
