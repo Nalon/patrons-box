@@ -4,6 +4,23 @@ Thanks for helping out. You can fix a bug, improve the docs, add a module, or fo
 
 **New modules are the easiest way in.** A module is one folder with its own graphics and review pages, so you can write one without touching the rest of the code. You don’t need to add it here either: keep it in your own repository, and anyone can install it from a ZIP or a GitHub link.
 
+## Reporting bugs and requesting features
+
+[Open an issue](https://github.com/Nalon/patrons-box/issues/new/choose) and pick a form. Search the [existing issues](https://github.com/Nalon/patrons-box/issues) first. For help with setup or OBS, start with the [operator guide](docs/operator-guide.md); for help writing a module, the [module guide](docs/module-guide.md).
+
+- **Bug report:** something is broken, crashes or shows the wrong result.
+- **Feature request:** the app works as intended, but you want it to do something new or different. Module ideas go here too.
+
+Each form asks for what we need to act on the issue. Required fields are marked, and GitHub adds the `bug` or `enhancement` label for you. Blank issues are turned off, so pick the closest form and choose **Other** or **Not sure** where nothing fits.
+
+To make an issue easy to act on:
+
+- **Write a specific title** after the prefix. “[Bug]: Soul report is empty after re-extracting a replay” is useful; “[Bug]: Reports broken” isn’t.
+- **Name the input.** Say whether you used a live broadcast, a replay or both.
+- **Give the match ID and game patch** if the bug shows up in a match. A game patch can break data that worked before.
+- **Keep to one bug or idea per issue.**
+- **Never upload `data/`** or anything from it, and leave out personal information. Issues are public, so check logs and screenshots before you post them.
+
 ## Set up
 
 You need [Node.js 24](https://nodejs.org/).
