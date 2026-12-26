@@ -4,11 +4,12 @@ const LATER_DELAY = 500;    // after the page has shown once, only slow reads ar
 const SETTLE = 150;         // pages load items one after another: stay up between them
 const SLOW = 8000;
 
+// With /sdk/tokens.css on the page, the indicator takes its colours and font.
 const css = `
-#patrons-box-loading { position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: center; pointer-events: none; background: rgb(12 9 8 / 55%); }
+#patrons-box-loading { position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: center; pointer-events: none; background: var(--scrim, rgb(12 9 8 / 55%)); }
 #patrons-box-loading[hidden] { display: none; }
-#patrons-box-loading > div { display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 12px; max-width: 80vw; padding: 14px 20px; border: 1px solid rgb(255 255 255 / 18%); border-radius: 12px; color: #f7efe8; background: #1b1412; box-shadow: 0 10px 40px rgb(0 0 0 / 50%); font: 600 15px/1.4 system-ui, sans-serif; }
-#patrons-box-loading i { grid-row: span 2; width: 22px; height: 22px; box-sizing: border-box; border: 3px solid rgb(255 255 255 / 22%); border-top-color: #ffab40; border-radius: 50%; animation: patrons-box-spin .8s linear infinite; }
+#patrons-box-loading > div { display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 12px; max-width: 80vw; padding: 14px 20px; border: 1px solid var(--seam-strong, rgb(255 255 255 / 18%)); border-radius: var(--radius, 12px); color: var(--text, #f7efe8); background: var(--raised, #1b1412); font: 600 15px/1.4 var(--font, system-ui, sans-serif); }
+#patrons-box-loading i { grid-row: span 2; width: 22px; height: 22px; box-sizing: border-box; border: 3px solid var(--seam-strong, rgb(255 255 255 / 22%)); border-top-color: var(--accent, #ffab40); border-radius: 50%; animation: patrons-box-spin .8s linear infinite; }
 #patrons-box-loading small { font-weight: 400; font-size: 12px; opacity: .75; }
 #patrons-box-loading small:empty { display: none; }
 #patrons-box-loading.later { inset: 10px 10px auto auto; background: none; }
