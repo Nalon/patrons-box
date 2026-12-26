@@ -6,7 +6,7 @@
 //  - Never gives up on a live broadcast: every request has a deadline, and while the CDN fails, stalls or lacks a
 //    fragment, it reports 'waiting', keeps asking, and skips the fragment once the CDN has moved past it.
 //  - Detects the end of the match (no new fragments, rising rcvage) and finishes the stream.
-//  - Offline mode replays an archive with no network access.
+//  - Offline mode replays an archive with no network access, going on at the next keyframe after a gap.
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
@@ -35,6 +35,31 @@ class HttpError extends Error {
     constructor(status, message) { super(message); this.status = status; }
 }
 
+/** Fragment numbers of one type in an archive folder, in order. */
+function archived(dir, type) {
+    const suffix = `_${type.endpoint}.bin`;
+    return readdirSync(dir).filter((f) => f.endsWith(suffix)).map((f) => Number(f.slice(0, -suffix.length))).sort((a, b) => a - b);
+}
+
+/**
+ * The gaps a replay of an archive folder meets: `from` is the first missing fragment, `to` the one it goes on at, or
+ * null when no keyframe follows, so the rest can't be read.
+ * @returns {{ from: number, to: number | null }[]}
+ */
+export function archiveGaps(dir) {
+    const fulls = archived(dir, T.FULL);
+    const deltas = new Set(archived(dir, T.DELTA));
+    const last = Math.max(...deltas);
+    const gaps = [];
+    for (let n = fulls[0]; n !== null && n <= last;) {
+        if (deltas.has(n)) { n += 1; continue; }
+        const to = fulls.find((full) => full > n) ?? null;
+        gaps.push({ from: n, to });
+        n = to;
+    }
+    return gaps;
+}
+
 /** Writes a file in one step, so a crash or a full disk never leaves a partial one under its final name. */
 async function writeAtomic(file, data) {
     const temp = `${file}.${randomUUID()}.tmp`;
@@ -61,10 +86,7 @@ export class ArchivingGateway extends BroadcastGateway {
 
     file(type, n) { return path.join(this.dir, `${n}_${type.endpoint}.bin`); }
 
-    cached(type) {
-        const suffix = `_${type.endpoint}.bin`;
-        return readdirSync(this.dir).filter((f) => f.endsWith(suffix)).map((f) => Number(f.slice(0, -suffix.length))).sort((a, b) => a - b);
-    }
+    cached(type) { return archived(this.dir, type); }
 
     /** The first archived full fragment after `n`: where a replay can pick up again after a gap. */
     nextKeyframe(n) { return this.cached(T.FULL).find((full) => full > n) ?? null; }
@@ -246,7 +268,16 @@ export class LiveBroadcastAgent extends BroadcastAgent {
                 }
                 failures += 1;
             }
-            if (g.offline) break; // archive exhausted
+            if (g.offline) {
+                if (!error) break; // archive exhausted
+                if (error.status !== 404) throw error; // there, but unreadable
+                const to = g.nextKeyframe(current);
+                this.status('gap', { from: current, to, reason: 'fragments missing from the archive' });
+                if (to === null) break; // the rest can't be read without a keyframe
+                current = to;
+                needsKeyframe = true;
+                continue;
+            }
 
             // Caught up, or the fragment can't be had right now. The CDN's newest state tells which, and what to do.
             if (!error) await wait(this.pollMs);

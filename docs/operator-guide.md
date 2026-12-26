@@ -199,12 +199,12 @@ When you switch matches or stop the app with Ctrl+C, the current match is saved 
 
 ### When the live broadcast stalls
 
-If the broadcast server stops answering or falls behind, the match shows **Waiting for data** and the app keeps asking; you don't need to reconnect. It goes back to **Streaming** when data arrives. Graphics hold their last numbers meanwhile. A request that hangs is given up after 10 seconds. If a 3-second piece of the match never arrives, the app skips it once the server has moved past it: totals such as souls and KDA are right again straight away, but events from the missing seconds (a bag drop, a kill) are not recorded.
+If the broadcast server stops answering or falls behind, the match shows **Waiting for data** and the app keeps asking; you don't need to reconnect. It goes back to **Streaming** when data arrives. Graphics hold their last numbers meanwhile. A request that hangs is given up after 10 seconds. If a 3-second piece of the match never arrives, the app skips it once the server has moved past it: totals such as souls and KDA are right again straight away, but events from the missing seconds (a bag drop, a kill) are not recorded. **Waiting for data** also shows for a short while when a match ends, until the app can tell that it is over.
 
 ## Data written (`data/<matchId_key>/`)
 
 - `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. All recordings are kept.
-- `extract/index.json` lists the extracted items, row counts, sizes, game build when available, tool version and extraction status.
+- `extract/index.json` lists the extracted items, row counts, sizes, game build when available, tool version and extraction status. For a recorded broadcast, `gaps` lists the pieces missing from the recording (`from` is the first missing piece, `to` the one where reading went on, 3 seconds each; `to` is `null` if nothing after it could be read). An empty list means nothing is missing between the first and the last piece. Reading or re-extracting a recording with a gap covers both sides of it. Replays have no `gaps` entry.
 - `extract/standard/<item>.jsonl.zst` contains the standard data and `extract/requested/` contains data requested by modules. [Generated data reference](data-reference.md)
 - `modules/soul-tracker/` contains the soul tracker’s tallies and producer corrections. The match event journal lives at `events.jsonl` (not under a module folder).
 - `meta.json` contains times, status, last clock, team names, team totals, and optional operator annotations (`tags`, `series`, `opponent`, `notes`).
