@@ -98,6 +98,7 @@ Rules that keep modules portable:
 |---|---|
 | `id` | Unique, lower-case, `a-z0-9-`. Used in URLs and folders |
 | `author`, `github` | Required: the author's GitHub username and the GitHub URL where the module is hosted |
+| `description` | Required: what the module does, in 10 to 250 characters |
 | `version` | Semver. Importing a newer version upgrades |
 | `api` | Which module API versions it works with (semver range). The tool refuses modules it can't serve |
 | `kind` | `sources` or `logic` (section 1) |
@@ -286,7 +287,7 @@ Logic callbacks run synchronously to preserve match order. A module can register
 | `logic` | Running a server script | **Not enforceable.** Server code can do anything the tool can (read files, use the network). The install dialog says so plainly, like installing any program |
 
 Importing someone else's module:
-1. The tool reads `module.json` and **shows** name, author, version, kind, data used and requested (with the extra size per match), permissions, the browser sources it adds, and a checksum of the package.
+1. The tool reads `module.json` and **shows** name, author, GitHub URL, description, version, kind, data used and requested (with the extra size per match), permissions, the browser sources it adds, and a checksum of the package.
 2. For `logic` modules, a clear warning: "This module runs code on this computer. Only import modules from people you trust."
 3. Only after confirmation is the module copied into `modules/<id>/`, switched on, and back-fill started. `modules.lock.json` records each installed module's version and checksum, so a setup can be reproduced on another PC.
 

@@ -417,11 +417,11 @@ export async function routeModules(app, req, res, url, readBody, json) {
     if (req.method === 'GET' && pathname === '/schema/module.schema.json') { json(res, 200, schema); return true; }
     if (req.method === 'GET' && pathname === '/api/modules') {
         json(res, 200, { modules: [...registry.modules.values()].map(({ manifest }) => {
-            const { id, name, sources, control, settings, exports, data, kind, description } = manifest;
+            const { id, name, version, author, github, description, sources, control, settings, exports, data, kind } = manifest;
             // Inspection pages are on unless the producer turned them off (settings.inspectionsOff[module] lists routes).
             const off = app.settings.inspectionsOff?.[id] ?? [];
             const inspections = inspectionPages(manifest).map(({ title, route, matches }) => ({ title, path: sourcePath(id, route), enabled: !off.includes(route), matches }));
-            return { id, name, sources, control: !!control, inspections, settings, exports, inputs: data.inputs, kind, purpose: modulePurpose(manifest), description, values: moduleSettings(app, manifest) };
+            return { id, name, version, author, github, description, sources, control: !!control, inspections, settings, exports, inputs: data.inputs, kind, purpose: modulePurpose(manifest), values: moduleSettings(app, manifest) };
         }), errors: registry.errors, health: app.session?.modules.health() ?? [] });
         return true;
     }

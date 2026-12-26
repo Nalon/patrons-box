@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { CatalogModule, ManagerModule } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
+import { ModuleMeta } from '@/components/ModuleMeta';
 import { ModuleSettingsForm } from '@/components/ModuleSettingsForm';
 import { sourcePath, withTheme } from '@/lib/urls';
 import { useLive } from '@/state/LiveStore';
@@ -33,7 +34,8 @@ export function ModuleDetail({ row, catalog, onAction }: {
         <div className="page-title">
           <Link className="back-link" to="/modules">← Modules</Link>
           <h1>{row.name}</h1>
-          <p>{catalog?.description ?? [row.version && `Version ${row.version}`, row.id].filter(Boolean).join(' · ')}</p>
+          <ModuleMeta module={row} />
+          {row.description ? <p className="module-description">{row.description}</p> : null}
         </div>
         <div className="actions">
           {row.enabled && row.requests ? (

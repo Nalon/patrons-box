@@ -22,7 +22,7 @@ function install(id) {
     mkdirSync(path.join(folder, 'control'));
     writeFileSync(path.join(folder, 'control', 'page.html'), '<!doctype html><title>Pool fixture</title>');
     writeFileSync(path.join(folder, 'module.json'), JSON.stringify({
-        id, name: id, version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', kind: 'logic', permissions: ['logic'], server: 'server/index.js',
+        id, name: id, version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'logic', permissions: ['logic'], server: 'server/index.js',
         data: { use: ['kills'], inputs: ['replay', 'cdn'] }, sources: [], inspection: { title: 'Kills', page: 'control/page.html' },
         exports: [{ id: 'sum', title: 'Sum', extension: 'txt' }],
     }));

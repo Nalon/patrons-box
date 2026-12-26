@@ -94,7 +94,7 @@ export class ModuleManager {
             if (existsSync(path.join(this.root, id)) && !saved?.imported) throw new Error('This ID is already used by a bundled or locally authored module');
             if (saved?.imported && !saved.removed && semver.lt(manifest.version, saved.version)) throw new Error('Choose the same version or a newer one');
             const review = {
-                id, name: manifest.name, author: manifest.author ?? null, github: manifest.github ?? null, version: manifest.version, kind: manifest.kind,
+                id, name: manifest.name, author: manifest.author ?? null, github: manifest.github ?? null, description: manifest.description, version: manifest.version, kind: manifest.kind,
                 purpose: modulePurpose(manifest),
                 use: manifest.data.use, inputs: manifest.data.inputs, permissions: manifest.permissions ?? [],
                 sources: manifest.sources.map(({ id, title, size }) => ({ id, title, size })),
@@ -212,6 +212,7 @@ export class ModuleManager {
                 } catch { /* An invalid package can still be removed from the installed list. */ }
             }
             return { id, name: manifest?.name ?? id, version: manifest?.version ?? saved?.version, kind: manifest?.kind,
+                author: manifest?.author, github: manifest?.github, description: manifest?.description,
                 purpose: manifest ? modulePurpose(manifest) : undefined, enabled: !!module,
                 sources: manifest?.sources.map(({ id, title, size }) => ({ id, title, size })) ?? [], control: !!manifest?.control,
                 requests: module?.requests.size ?? 0, comms: manifest?.permissions?.includes('comms') ?? false,
