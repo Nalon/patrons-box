@@ -1,0 +1,726 @@
+/* Base styles for reports and control pages: the look of the app's own pages, for one <link>.
+
+     <link rel="stylesheet" href="/sdk/report.css">
+     <link rel="stylesheet" href="./files/control/inspection.css">   what only your report needs
+
+   It includes tokens.css. Not for browser sources: it paints a page background, which OBS would show.
+   The classes are listed in docs/module-guide.md under "Report styles".
+
+   A page is sections stacked from edge to edge, split by 1px seams. Colour carries meaning: a side, a state, a gain or a
+   loss. Everything else stays in the greys of the theme. */
+@import url("./tokens.css");
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--chassis);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+fieldset {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 18px;
+}
+
+h2 {
+  font-size: 15px;
+}
+
+h3 {
+  font-size: 13px;
+}
+
+small {
+  font-size: 12px;
+}
+
+b,
+strong {
+  font-weight: 600;
+}
+
+a {
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--text);
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--seam-strong) transparent;
+}
+
+/* Text */
+.muted {
+  color: var(--muted);
+}
+
+.pos {
+  color: var(--good);
+}
+
+.neg {
+  color: var(--danger);
+}
+
+.zero {
+  color: var(--muted);
+}
+
+/* Small capitals over a figure or a group of controls, like the lettering on a panel. */
+.label {
+  color: var(--muted);
+  font-family: var(--label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+/* Sections. `.split` puts panels side by side where there is room; the 1px gap shows the seam between them. */
+.report-head,
+.panel {
+  min-width: 0;
+  padding: var(--space-3) var(--gutter);
+  border-bottom: 1px solid var(--seam);
+}
+
+.report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.report-head p {
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+/* The second side of "one vs other". */
+.team-name:not(:first-child)::before {
+  margin-left: 4px;
+}
+
+.report-head .team-name {
+  color: var(--text);
+}
+
+.panel > h2:not(:only-child) {
+  margin-bottom: 10px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 1px;
+  border-bottom: 1px solid var(--seam);
+  background: var(--seam);
+}
+
+.split > .panel {
+  border-bottom: 0;
+  background: var(--chassis);
+}
+
+.foot {
+  padding: 10px var(--gutter) var(--space-4);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* One figure with its label, for the end of a report's heading. */
+.readout {
+  text-align: right;
+}
+
+.readout b {
+  display: block;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+/* A side is always its Deadlock colour, next to its name. */
+.team-2 {
+  --team: var(--team-2);
+  --team-text: var(--team-amber-text);
+  --team-surface: var(--team-amber-surface);
+  --team-field: var(--team-amber-field);
+  --team-border: var(--team-amber-border);
+}
+
+.team-3 {
+  --team: var(--team-3);
+  --team-text: var(--team-sapphire-text);
+  --team-surface: var(--team-sapphire-surface);
+  --team-field: var(--team-sapphire-field);
+  --team-border: var(--team-sapphire-border);
+}
+
+.team-name::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  background: var(--team, var(--muted));
+}
+
+/* A player: portrait and name. The ring is the team's colour. */
+.player {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.player > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--team, var(--seam-strong));
+  object-fit: cover;
+}
+
+/* Stat strip: figures side by side in one recessed row, split by seams. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--seam);
+  border-radius: var(--radius);
+}
+
+.stat {
+  min-width: 0;
+  padding: 7px 10px 8px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--seam);
+}
+
+.stat > * {
+  display: block;
+}
+
+.stat > b {
+  margin-top: 1px;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.stat > small {
+  color: var(--muted);
+}
+
+/* As a section of its own, the strip runs from edge to edge. */
+main > .stats {
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+main > .stats .stat {
+  padding: 10px var(--gutter) 11px;
+}
+
+/* Tables: hairline rows from edge to edge. Put a table in a .scroll, so a narrow window scrolls the table, not the page. */
+.scroll {
+  overflow-x: auto;
+}
+
+.panel > .scroll {
+  margin-inline: calc(-1 * var(--gutter));
+}
+
+.panel > .scroll:last-child {
+  margin-bottom: calc(-1 * var(--space-3));
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  height: 34px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--seam);
+  text-align: left;
+  vertical-align: middle;
+}
+
+:is(th, td):first-child {
+  padding-left: var(--gutter);
+}
+
+:is(th, td):last-child {
+  padding-right: var(--gutter);
+}
+
+table > :last-child > tr:last-child > * {
+  border-bottom: 0;
+}
+
+thead th {
+  height: 27px;
+  color: var(--muted);
+  font-family: var(--label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  vertical-align: bottom;
+}
+
+tbody th {
+  font-weight: 500;
+}
+
+tbody tr:hover > * {
+  background: var(--panel);
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.num .player {
+  justify-content: flex-end;
+}
+
+/* A side's name above its players, and the sum under them. */
+tr.group {
+  color: var(--team-text, var(--text));
+}
+
+tr.group > * {
+  background: var(--team-field, var(--panel));
+  font-weight: 600;
+}
+
+tr.total > * {
+  background: var(--panel);
+  font-weight: 600;
+}
+
+/* A heading that sorts: <th aria-sort="descending"><button type="button">Net</button></th> */
+th[aria-sort] button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-transform: inherit;
+}
+
+th[aria-sort] button:hover,
+:is(th[aria-sort="ascending"], th[aria-sort="descending"]) button {
+  background: none;
+  color: var(--text);
+}
+
+th[aria-sort="ascending"] button::after {
+  content: " ▲";
+  content: " ▲" / "";
+  font-size: 9px;
+}
+
+th[aria-sort="descending"] button::after {
+  content: " ▼";
+  content: " ▼" / "";
+  font-size: 9px;
+}
+
+/* A state in words with its lamp. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-family: var(--label);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.badge::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: currentcolor;
+}
+
+.badge.good {
+  color: var(--good);
+}
+
+.badge.warning {
+  color: var(--warning);
+}
+
+.badge.danger {
+  color: var(--danger);
+}
+
+.badge.accent {
+  color: var(--accent-text);
+}
+
+/* Controls */
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: inherit;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--key-edge);
+  border-radius: var(--radius);
+  background: var(--key);
+  box-shadow: inset 0 1px 0 var(--key-shine);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--key-hover);
+}
+
+button:active {
+  box-shadow: inset 0 1px 0 var(--key-edge);
+}
+
+button[aria-pressed="true"] {
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}
+
+button.primary {
+  background: var(--accent);
+  box-shadow: inset 0 1px 0 var(--accent-hover);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+button.primary:hover {
+  background: var(--accent-hover);
+}
+
+button.danger {
+  color: var(--danger);
+}
+
+button.danger:hover {
+  background: var(--danger-surface);
+}
+
+button:disabled {
+  border-color: var(--seam);
+  background: var(--panel);
+  box-shadow: none;
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+/* One choice out of a few: buttons with aria-pressed, joined in one strip. */
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.segmented button {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.segmented button:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--accent-surface);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text);
+}
+
+.segmented button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* First in a panel, the strip is the panel's top edge. */
+.panel > .segmented:first-child {
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--gutter)) 0;
+  border-bottom: 1px solid var(--seam);
+}
+
+.panel > .segmented:first-child:not(:last-child) {
+  margin-bottom: 10px;
+}
+
+/* Fields sit in a recessed well. */
+input:not([type="checkbox"], [type="radio"], [type="range"]),
+select,
+textarea {
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--seam);
+  border-radius: var(--radius);
+  background: var(--well);
+  color: var(--text);
+}
+
+:is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):hover {
+  border-color: var(--seam-strong);
+}
+
+:is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):focus-visible {
+  border-color: var(--accent-text);
+  outline: 1px solid var(--accent-text);
+  outline-offset: 0;
+}
+
+::placeholder {
+  color: var(--muted);
+}
+
+input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* Fader. */
+input[type="range"] {
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border: 1px solid var(--seam);
+  background: var(--well);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 2px;
+  border: 1px solid var(--seam);
+  background: var(--well);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  width: 10px;
+  height: 18px;
+  margin-top: -8px;
+  appearance: none;
+  border: 1px solid var(--key-edge);
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--accent) 0 3px, var(--ink) 3px 5px, var(--accent) 5px);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 8px;
+  height: 16px;
+  border: 1px solid var(--key-edge);
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--accent) 0 3px, var(--ink) 3px 5px, var(--accent) 5px);
+}
+
+/* A row of controls that wraps, and a field under its label. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.field {
+  display: inline-grid;
+  gap: 4px;
+  color: var(--muted);
+}
+
+/* A checkbox drawn as a key with a lamp: <label class="latch"><input type="checkbox"> Shrines</label> */
+.latch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 0 10px 0 9px;
+  border: 1px solid var(--key-edge);
+  border-radius: var(--radius);
+  background: var(--key);
+  box-shadow: inset 0 1px 0 var(--key-shine);
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.latch:hover {
+  background: var(--key-hover);
+}
+
+.latch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.latch::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--seam-strong);
+  background: var(--well);
+}
+
+.latch:has(input:checked) {
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}
+
+.latch:has(input:checked)::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.latch:has(input:focus-visible) {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+/* Something the reader should know, and a page with nothing to show (also while it loads or after it fails). */
+.notice {
+  padding: 8px var(--gutter);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-surface);
+}
+
+.notice.warning {
+  border-left-color: var(--warning);
+  background: var(--warning-surface);
+}
+
+.notice.danger {
+  border-left-color: var(--danger);
+  background: var(--danger-surface);
+}
+
+.empty {
+  padding: var(--space-4) var(--gutter);
+  color: var(--muted);
+}
+
+.empty:empty {
+  display: none;
+}
+
+.panel > .empty {
+  padding-inline: 0;
+}
+
+@media (max-width: 720px) {
+  th,
+  td {
+    padding-inline: 8px;
+  }
+
+  .readout {
+    text-align: left;
+  }
+}

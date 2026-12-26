@@ -98,6 +98,7 @@ Rules that keep modules portable:
 |---|---|
 | `id` | Unique, lower-case, `a-z0-9-`. Used in URLs and folders |
 | `author`, `github` | Required: the author's GitHub username and the GitHub URL where the module is hosted |
+| `description` | Required: what the module does, in 10 to 250 characters |
 | `version` | Semver. Importing a newer version upgrades |
 | `api` | Which module API versions it works with (semver range). The tool refuses modules it can't serve |
 | `kind` | `sources` or `logic` (section 1) |
@@ -189,7 +190,7 @@ How the tool handles requests:
 data/<match>/
   recording/               the lossless copy: CDN fragments, or a link to data/_replays/<id>.dem.compressed
   extract/
-    index.json             what was extracted: items, standardItems, requests, tool version, game build, time
+    index.json             what was extracted: items, standardItems, requests, gaps, tool version, game build, time
     standard/<item>.jsonl.zst
     requested/<request-hash>.jsonl.zst
     requested/<request-hash>.seek.json
@@ -198,9 +199,10 @@ data/<match>/
   meta.json                match info
 ```
 
-- **Recordings policy.** Keep all recordings. A CDN session archives the fragments it receives, including available backfill. Fragments that expired before the session started are unavailable.
+- **Recordings policy.** Keep all recordings. A CDN session archives the fragments it receives, including available backfill. Fragments that expired before the session started are unavailable. Each fragment is written to a temporary file and renamed, so an archived fragment is always complete. Requests time out after 10 seconds; the session then reports `waiting`, keeps retrying, and skips a fragment only when the CDN no longer has it (status `gap`). Reading an archive with missing fragments goes on at the next archived full fragment. `extract/index.json` lists what was missing as `gaps: [{ from, to }]`: `from` is the first missing fragment and `to` the one reading went on at (`null` if nothing after the gap could be read); fragments are 3 seconds each. `[]` means the archive had no gaps. Replays have no `gaps` entry, and neither do broadcasts extracted by an older version. `status` is `complete` either way: everything the archive holds was read.
+- **Re-extraction backups.** The `npm run reextract` script copies each match's `extract/` and `meta.json` to `data/_reextract-backup/run-*/<folder>/` before core touches it, and puts back whichever is missing when a match fails or the run is interrupted (`packages/cli/lib/reextract-backup.mjs`). A process killed in the middle of the `extract/` swap leaves the old folder as `.extract-previous-*`; the next `reextractMatch` on that match restores it, or deletes it when the new extract is complete.
 - **Selective standard streams.** Extraction can write a subset of `standard/` (CLI `--use`, or the union of installed modules' `data.use`). `data.use: ["*"]` means every standard stream. `extract/index.json` records `standardItems: [...]` for the streams that were written; helpers `getExtractedStandardItems` / `findMissingStandardItems` detect gaps when module demands grow.
-- **Re-extraction.** `npm run reextract` and core `reextractMatch(dataDir, folder, opts)` rebuild standard extracts from retained recordings into a staging directory, then atomically swap `extract/`. Provenance and operator annotations on `meta.json` (`tags`, `series`, `opponent`, `notes`) are preserved. Replay parsing can run in a `worker_threads` Worker (`--worker` / `useWorker: true`) so the HTTP/WS loop stays responsive. Requested files contain indexed Zstandard frames for clock-bounded reads. A replay's file header supplies the game build when available. A missing build is recorded as `null`.
+- **Re-extraction.** `npm run reextract` and core `reextractMatch(dataDir, folder, opts)` rebuild standard extracts from retained recordings into a staging directory, then atomically swap `extract/`. Provenance and operator annotations on `meta.json` (`tags`, `series`, `opponent`, `notes`) are preserved, including changes saved while it runs. Replay parsing can run in a `worker_threads` Worker (`--worker` / `useWorker: true`) so the HTTP/WS loop stays responsive. Requested files contain indexed Zstandard frames for clock-bounded reads. A replay's file header supplies the game build when available. A missing build is recorded as `null`.
 
 ## 4. Documenting the data: the generated reference
 
@@ -246,7 +248,7 @@ Every source and control page loads one script:
 | `m.settings` | Producer settings, updated live |
 | `m.options` | This source's URL options, parsed and defaulted from the manifest. With `?options=saved` the server redirects to the options saved in Studio, and the SDK reloads the page when they change |
 | `m.command(name, data)` | Calls a server command (Logic), e.g. a correction from the control panel |
-| `ui.*` | Shared look and helpers: hero icon URL, soul icon, team colours and names, number and clock formatting (`27.5k`, `16:55`), theme, fit-to-size, safe HTML escaping |
+| `ui.*` | Shared look and helpers: hero icon URL, soul icon, hero, item and team names, team colours, number and clock formatting (`27.5k`, `16:55`), theme, fit-to-size, safe HTML escaping |
 | `m.demo` | `true` with `&demo=1`: the SDK serves the module's sample data or a built-in sample match, so graphics can be designed without a game |
 
 The current SDK polls a per-page endpoint for live snapshots and events. Each page gets a scoped token and runs with an opaque origin. The policy admits its SDK and module assets, hero icons, and its own feed. `m.history(item, { from, to, limit })` returns records in match order within the requested clock range. The default limit is 250 and the maximum is 2,000. `m.historyAll` walks the same endpoint page by page (`paged=1`, oldest first). Its cursors carry the item and the timeline (`context`) they were counted in, so one from before a rewind or match switch gets a 409 and the SDK starts over. Use `m.on('$reset', …)` when a pin, match switch or rewind changes the timeline, and `m.on('$state', …)`, `m.on('$settings', …)` and `m.on('$match', …)` to redraw when those values change. On reports and control pages the SDK shows a loading indicator while reads are pending; broadcast sources never show one.
@@ -273,6 +275,8 @@ export default function setup(mod) {
 - **Module events are data items too:** other modules can `use` them as `"<module-id>.<item>"`.
 - **Errors are contained:** each call is wrapped; a module that keeps throwing is switched off for that match, and **Modules** says so. Slow modules are reported.
 - **Active match in the main process, stored matches in workers.** The active match runs through every enabled module in the app's own process. Stored matches (reports, a pinned overlay, exports, multi-match reads) are replayed in up to three worker threads (`packages/server/src/modules/stored-pool.js`), so a slow module can't hold up Studio or the live graphics. A module's reads always go to the same worker. A worker that answers nothing for 120 seconds is replaced, and the pages waiting on it get an error and retry.
+- **Finished matches are imported in their own worker.** A `final` import runs in one worker thread (`match-import.js` starts `import-worker.js`), beside the active match and without touching `App.session`. The worker runs the same `Session` class with every enabled Logic module, so `extract/`, `meta.json`, `events.jsonl` and `modules/<id>/` come out the same as when the match is opened. Changes to the installed modules and team names reach it while it reads.
+- **One writer per match folder.** Until the import is done, `App.importing` holds its folder, and the match list reports it as `downloaded`, so nothing opens a report on it, pins it, re-extracts it or prepares past-match data in it. An import of the active or pinned match fails with a reason. Opening a match that is being imported stops the worker first.
 - **Only what a page needs is replayed.** A stored match runs through the module that was opened, plus any modules whose events it reads. Each worker caches the result per match and module, so editing one module doesn't discard the others.
 - **State can be lazy.** `mod.setState(() => state)` builds the state when it is next read (a page poll, a save or an export), not on every call.
 
@@ -288,7 +292,7 @@ Logic callbacks run synchronously to preserve match order. A module can register
 | `logic` | Running a server script | **Not enforceable.** Server code can do anything the tool can (read files, use the network). The install dialog says so plainly, like installing any program |
 
 Importing someone else's module:
-1. The tool reads `module.json` and **shows** name, author, version, kind, data used and requested (with the extra size per match), permissions, the browser sources it adds, and a checksum of the package.
+1. The tool reads `module.json` and **shows** name, author, GitHub URL, description, version, kind, data used and requested (with the extra size per match), permissions, the browser sources it adds, and a checksum of the package.
 2. For `logic` modules, a clear warning: "This module runs code on this computer. Only import modules from people you trust."
 3. Only after confirmation is the module copied into `modules/<id>/`, switched on, and back-fill started. `modules.lock.json` records each installed module's version and checksum, so a setup can be reproduced on another PC.
 
@@ -365,7 +369,7 @@ Each step keeps the tool working and is tested on a replay and a CDN recording.
 - **Storage format:** compressed JSON lines (measured above, simple) or a binary/columnar format (smaller and faster for heavy requests)? JSON lines is enough for the standard set.
 - **A community index:** who hosts it, and should listed modules be reviewed?
 - **Several modules on one OBS source:** `/broadcast` layers every route in `settings.broadcastSources[]` (synced with `settings.broadcast`). Per-route `sourcePositions` can offset, resize, and scale each iframe against its native `sourceSizes` entry.
-- **Item and ability names** (decided 2026-12-19): the table comes from deadlock-api's public item list (`npm run data:items`), checked against the game's hash. It depends on deadlock-api updating after patches; the game files remain a fallback.
+- **Item and ability names** (decided 2026-12-19): the table comes from deadlock-api's public item list (`npm run data:items`), checked against the game's hash. It depends on deadlock-api updating after patches; the game files remain a fallback. Hero names come from the same service (`npm run data:heroes`). Both commands also write `packages/sdk/name-table.js`, which `ui.heroName` and `ui.itemName` read in the browser.
 - **TypeScript** (decided 2026-12-19): plain JS templates with type definitions (`/sdk/module.d.ts`) and a `jsconfig.json` for editor checking. No build step.
 
 ## 14. Producer SPA serving (`/app` and shell routes)
@@ -381,11 +385,11 @@ Unknown non-SPA paths (for example `/unknown`, `/api/unknown`, `/app/missing.js`
 
 ## 15. Match intake endpoints (Add Match)
 
-The producer's **Add match** dialog has three modes. Each one ends in the same `App.startSession(...)` queue, so a new match always closes the previous one cleanly. All are local-only `POST`s (the same `fromApp` origin check as other `/api/*` writes).
+The producer's **Add match** dialog has three modes. Each one that opens a match ends in the same `App.startSession(...)` queue, so a new match always closes the previous one cleanly. Match IDs read for their final stats don't open one: a worker reads them (section 6). All are local-only `POST`s (the same `fromApp` origin check as other `/api/*` writes).
 
 | Mode | Endpoint | Server code |
 |---|---|---|
-| Match IDs | `POST /api/finished-match`, `POST /api/matches/import-batch` | FIFO import queue in `main.js` (`enqueueFinishedMatches`) |
+| Match IDs | `POST /api/finished-match`, `POST /api/matches/import-batch` | FIFO import queue in `main.js` (`enqueueFinishedMatches`): `final` → `MatchImport` (worker), `follow` → `App.startSession` once no match is running, `download` → nothing more |
 | Manual CDN stream | `POST /api/connect` | `connect-input.js` → `App.command('connect')` → `Session({ kind: 'broadcast' })` |
 | Local replay file | `POST /api/replay-upload` | `replay-upload.js` (+ `multipart.js`) → `App.openUploadedReplay` → `Session({ kind: 'demo', uploaded: true })` |
 
@@ -438,9 +442,9 @@ Patron’s Box separates parsing, extraction and shared storage from the HTTP se
     server/                  the running app: HTTP + WebSocket, /api, module loader, /broadcast, producer SPA
       src/                   main.js, http.js, session.js and the module runtime
       public/                /broadcast, inspection-shell, shared static assets; built SPA under public/app/ (gitignored)
-    sdk/                     browser module SDK served at /sdk: module.js, ui.js and type definitions
+    sdk/                     browser module SDK served at /sdk: module.js, ui.js, tokens.css, report.css, fonts and type definitions
     ui/                      producer React SPA (`@patrons-box/ui`); Vite build output under server/public/app/
-    cli/                     reextract.mjs, data-reference.mjs, item-names.mjs, proto-coverage.mjs and module.mjs
+    cli/                     reextract.mjs, data-reference.mjs, item-names.mjs, hero-names.mjs, proto-coverage.mjs and module.mjs
       templates/             module templates (sources, logic, analytics)
       lib/                   module test, dev and headless screenshot helpers
 

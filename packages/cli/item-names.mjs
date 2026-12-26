@@ -1,4 +1,5 @@
-// Builds the item and ability name table used by the `items`, `abilities_used` and `damage` extracts.
+// Builds the item and ability name table used by the `items`, `abilities_used` and `damage` extracts, and by `ui.itemName`
+// in the browser SDK.
 //
 //   npm run data:items                      download deadlock-api's public item list (no personal details are sent)
 //   npm run data:items -- --file items.json use a list downloaded earlier
@@ -8,6 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { stringToken } from '@patrons-box/core/string-token';
+import { writeNameTable } from './lib/sdk-names.mjs';
 
 const SOURCE = 'https://api.deadlock-api.com/v1/assets/items';
 const target = path.resolve(import.meta.dirname, '../core/src/extract/item-names.json');
@@ -39,3 +41,4 @@ rows.sort((a, b) => a.id - b.id);
 const table = { source: SOURCE, built: new Date().toISOString().slice(0, 10), count: rows.length, items: rows };
 writeFileSync(target, `${JSON.stringify(table, null, 0).replace(/\},\{/g, '},\n{')}\n`);
 console.log(`Wrote ${rows.length} names to ${path.relative(process.cwd(), target)}${mismatched ? ` (${mismatched} rows skipped: ID did not match the name hash)` : ''}`);
+console.log(`Wrote ${path.relative(process.cwd(), writeNameTable())}`);

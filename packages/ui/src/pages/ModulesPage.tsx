@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { request } from '@/api/client';
 import type { CatalogModule, ManagerModule } from '@/api/types';
 import { ModuleDetail } from '@/components/ModuleDetail';
+import { ModuleMeta } from '@/components/ModuleMeta';
 import { SearchBar } from '@/components/SearchBar';
 import { matchesSearch, searchTerms } from '@/lib/search';
 import { useLive } from '@/state/LiveStore';
@@ -42,6 +43,10 @@ export function ModulesPage() {
       : modules.map((mod) => ({
         id: mod.id,
         name: mod.name,
+        version: mod.version,
+        author: mod.author,
+        github: mod.github,
+        description: mod.description,
         kind: mod.kind,
         purpose: purposeOf(mod),
         enabled: true,
@@ -71,7 +76,8 @@ export function ModulesPage() {
         purpose === 'both' ? 'broadcast analytics' : '',
         PURPOSE_LABELS[purpose],
         row.enabled ? 'enabled' : 'disabled',
-        catalog?.description,
+        row.author,
+        row.description,
         (catalog?.sources ?? row.sources ?? []).map((source) => source.title),
         (catalog?.inspections ?? []).map((page) => page.title),
       ], terms);
@@ -133,7 +139,7 @@ export function ModulesPage() {
           value={query}
           onChange={setQuery}
           label="Search modules"
-          placeholder="Search by name, description, ID, category…"
+          placeholder="Search by name, author, description, ID…"
           resultLabel={rows.length ? `${filtered.length} of ${rows.length}` : undefined}
         />
         <div className="segmented" role="group" aria-label="Module purpose filter">
@@ -208,7 +214,8 @@ function ModuleSection({
               <span className={`status-dot${row.enabled ? ' on' : ''}`} aria-hidden="true" />
               <div className="module-row-name">
                 <h3><Link to={`/modules/${encodeURIComponent(row.id)}`}>{row.name}</Link></h3>
-                {catalog?.description ? <p>{catalog.description}</p> : null}
+                <ModuleMeta module={row} />
+                {row.description ? <p className="module-row-description" title={row.description}>{row.description}</p> : null}
               </div>
               <code>{row.id}</code>
               <span>{PURPOSE_LABELS[purpose] ?? purpose}</span>

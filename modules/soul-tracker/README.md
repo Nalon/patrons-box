@@ -29,16 +29,18 @@ Tracks every soul bag in a Deadlock match: who dropped it, who picked it up, ste
 
 In Studio the options are in two groups: **Content** (what the card shows) and **Display** (theme, size, the clock and the Tracking since note), each with a short explanation under it. The full list is in the [operator guide](../../docs/operator-guide.md#overlay-url-options). `demo=1` (or Studio’s **Sample data**) previews with sample data.
 
+Colours and fonts come from `/sdk/tokens.css`. `theme=light` uses darker team, gain and loss colours, so they read on the light card.
+
 ## Settings (Modules)
 
 - **Clock label**: the text before the time in the “Stats as of …” stamp on every source. Show or hide the stamp and the Tracking since note per source, with the `clock` and `since` options.
 
 ## Report
 
-**Soul report** (a tab on each match in **Matches**), drawn in the look of the broadcast sources:
+**Soul report** (a tab on each match in **Matches**), in the app's look and theme (`/sdk/report.css`):
 
-- A header with the team names, the Total Soul Swing and, after a late join, the Tracking since note.
-- A card per team: its Net, Picked up / Dropped / Stolen / Lost with bag counts, and a bar of where its dropped souls went (Recovered, Lost to enemy, Expired, On ground, with shares).
+- A heading with the team names, the Total Soul Swing and, after a late join, the Tracking since note.
+- A section per team: its Net, Picked up / Dropped / Stolen / Lost with bag counts, and a bar of where its dropped souls went (Recovered, Lost to enemy, Expired, On ground, with shares).
 - The biggest drop by each team: amount, dropper, clock, what became of it, and who made the kill.
 - A player table per team with hero portraits and every column (Picked up, Dropped, Stolen, Recovered, Lost to enemy, Expired, On ground, Lost, Net) with bag counts and a team total. Click a column heading to sort.
 
@@ -57,6 +59,8 @@ npm run check-math -- <match-folder>
 ```
 
 `check-math` (also via `npm test` when stored matches exist) replays each match’s event journal through the tallies and checks that the ledger balances.
+
+The Logic script (`server/index.js`) announces every change with a function, `mod.setState(() => stats.snapshot())`. The app calls it only when the state is next read (a page poll, a save or an export), so a burst of events costs one snapshot instead of one each. `BagStats` (`server/bag-stats.js`) holds the tallies in between.
 
 ## Author
 

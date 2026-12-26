@@ -1,26 +1,18 @@
-/* OBS Browser Source: transparent background. Themes override the custom properties below:
+/* OBS Browser Source: transparent background. Colours and fonts come from /sdk/tokens.css; a theme overrides them:
    add &theme=<name> to the overlay URL and a body.theme-<name> block here. */
 :root {
-  --panel: #191d23;
   --panel-edge: rgba(255, 255, 255, 0.08);
-  --text: #f3f5f8;   /* text and muted: as in the parry tracker */
-  --muted: #abb5c1;
-  --team2: #e8a33d;   /* team 2 = Amber, The Hidden King */
-  --team3: #4f8fe6;   /* team 3 = Sapphire, The Archmother */
-  --good: #7fd18b;
-  --drop: #ef5b4f;   /* Dropped: red (souls lost) */
-  --pick: #6fcf7f;   /* Picked up: green (souls gained) */
-  --lost: #ef5b4f;   /* Lost To Enemy: red */
-  --recov: #f2c94c;  /* Recovered: yellow */
   --tile: rgba(255, 255, 255, 0.06); /* player rows */
-  --steal: #6fcf7f;  /* Stolen: green */
   --souls: #9affd6;  /* in-game soul colour: the biggest drop */
-  --bad: #ef6b5f;
-  --font: system-ui, "Segoe UI", sans-serif;
+  --recov: #f2c94c;  /* Recovered: yellower than Amber, so it does not read as a side */
   --shadow: 0 2px 6px rgba(0, 0, 0, 0.35); /* cards; the same as the parry tracker's */
   --shadow-room: 4px 6px 8px;              /* margin inside the source that the card shadow is drawn in */
 }
-body.theme-light { --tile: rgba(0, 0, 0, 0.05); --panel: #f0f2f5; --panel-edge: rgba(0,0,0,0.08); --text: #14181d; --muted: #59636e; }
+/* On a light card the same colours need to be darker to read. */
+body.theme-light {
+  --panel: #f0f2f5; --panel-edge: rgba(0, 0, 0, 0.08); --tile: rgba(0, 0, 0, 0.05); --text: #14181d; --muted: #59636e;
+  --team-2: #a35a00; --team-3: #1a68b0; --good: #1f7a42; --danger: #bf3527; --recov: #856000; --souls: #0a7a58;
+}
 
 html, body { margin: 0; background: transparent; color: var(--text); font-family: var(--font); font-variant-numeric: tabular-nums; }
 .overlay { padding: var(--shadow-room); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; width: max-content; transform-origin: top left; }
@@ -40,17 +32,17 @@ html, body { overflow: hidden; } /* scaled to fit (fill() in overlay.js), so nev
 /* table and team totals views: the look of the parry tracker's team view. The card plus the room for its shadow has the source's own size. */
 .stat-table { min-width: 768px; }
 .team-rows { min-width: 708px; }
-.bar { flex: none; width: 8px; height: 44px; border-radius: 4px; background: linear-gradient(var(--team2) 50%, var(--team3) 50%); }
+.bar { flex: none; width: 8px; height: 44px; border-radius: 4px; background: linear-gradient(var(--team-2) 50%, var(--team-3) 50%); }
 .about { flex: 1; min-width: 0; }
-h1 { margin: 0; color: var(--text); font-size: 24px; font-weight: 700; line-height: 1.15; }
+h1 { margin: 0; color: var(--text); font-size: 24px; font-weight: 600; line-height: 1.15; }
 .about p { margin: 1px 0 0; font-size: 14px; font-weight: 500; }
 .stat-table table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 16px; line-height: 20px; }
 .stat-table th { padding: 0 8px 1px; color: var(--muted); font-size: 11px; font-weight: 600; line-height: 15px; letter-spacing: 0.06em; text-align: right; text-transform: uppercase; white-space: nowrap; }
 .stat-table td { padding: 0 8px; text-align: right; vertical-align: middle; white-space: nowrap; }
 .stat-table :is(th, td):first-child { text-align: left; }
-.stat-table .t2 { --team: var(--team2); } .stat-table .t3 { --team: var(--team3); }
+.stat-table .t2 { --team: var(--team-2); } .stat-table .t3 { --team: var(--team-3); }
 .stat-table .team-head td { height: 26px; color: var(--team); font-size: 18px; }
-.stat-table .team-total td { height: 25px; padding-top: 2px; font-weight: 700; }
+.stat-table .team-total td { height: 25px; padding-top: 2px; font-weight: 600; }
 .stat-table tbody + tbody .team-head td { padding-top: 7px; }
 /* player rows: gray tiles of one height (36px, as in the parry tracker) with a 3px gap above each, drawn as a transparent border */
 .stat-table .row td { box-sizing: border-box; height: 39px; padding-bottom: 2px; border-top: 3px solid transparent; background: var(--tile) padding-box; }
@@ -64,18 +56,18 @@ h1 { margin: 0; color: var(--text); font-size: 24px; font-weight: 700; line-heig
 .stat-table .name .hero { width: 30px; height: 30px; position: absolute; top: 3px; left: 8px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--team, transparent); }
 .foot { display: flex; align-items: baseline; gap: 16px; margin-top: 9px; padding: 0 8px; line-height: 18px; }
 .foot .note { margin-top: 0; font-size: 14px; font-weight: 500; white-space: nowrap; }
-.pos { color: var(--good); } .neg { color: var(--bad); } .zero { color: var(--text) !important; }
-/* column colours (zeros: .zero) */
-td.c-drop { color: var(--drop); }
-td.c-pick { color: var(--pick); }
-td.c-steal { color: var(--steal); }
+.pos { color: var(--good); } .neg { color: var(--danger); } .zero { color: var(--text) !important; }
+/* column colours: green for souls gained, red for souls lost, yellow for recovered (zeros: .zero) */
+td.c-drop { color: var(--danger); }
+td.c-pick { color: var(--good); }
+td.c-steal { color: var(--good); }
 td.c-recov { color: var(--recov); }
-td.c-lost { color: var(--lost); }
+td.c-lost { color: var(--danger); }
 td.c-ground { color: var(--muted); } /* On Ground (&ground=1): not settled yet, so neutral */
 /* stat columns share one width (set by equalizeColumns() in overlay.js) */
 .bags { margin-left: 4px; font-size: 0.72em; font-weight: 400; color: var(--muted); white-space: nowrap; }
 .foot .legend { margin-left: auto; }
-.swing b { font-weight: 700; margin-left: 4px; }
+.swing b { font-weight: 600; margin-left: 4px; }
 .legend .unclaimed { color: var(--text); }
 .legend .bags { font-size: 1em; margin-left: 2px; }
 .legend .sep { margin: 0 8px; opacity: 0.5; }
@@ -92,7 +84,7 @@ td.c-ground { color: var(--muted); } /* On Ground (&ground=1): not settled yet, 
 .biggest .player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* top: the team that dropped the bag; bottom: the team that picked it up (the dropper's again when nobody did) */
 .biggest .bar { background: linear-gradient(var(--from, var(--muted)) 50%, var(--to, var(--from, var(--muted))) 50%); }
-.biggest .amount { font-size: 40px; font-weight: 800; color: var(--souls); letter-spacing: -0.01em; line-height: 1.15; white-space: nowrap; }
+.biggest .amount { font-size: 40px; font-weight: 600; color: var(--souls); letter-spacing: -0.01em; line-height: 1.15; white-space: nowrap; }
 /* Valve's HUD soul icon from the SDK, drawn in the souls colour before the amount. */
 /* Centred on the digits by their baseline and cap height (the height of a digit), not the line box: where the
    digits sit inside the line box depends on the font and browser (OBS vs Chrome vs Firefox). The icon is 1.2x
@@ -106,13 +98,13 @@ td.c-ground { color: var(--muted); } /* On Ground (&ground=1): not settled yet, 
 .biggest .hero { flex: none; width: 30px; height: 30px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--team, transparent); }
 .biggest .at { color: var(--muted); }
 .biggest .at b { color: inherit; font-weight: inherit; } /* muted, like the "Stats as of" time */
-.biggest .o-stolen { color: var(--lost); font-weight: 650; }
-.biggest .o-recov { color: var(--pick); font-weight: 650; }
-.biggest .o-picked { color: var(--text); font-weight: 650; }
+.biggest .o-stolen { color: var(--danger); font-weight: 600; }
+.biggest .o-recov { color: var(--good); font-weight: 600; }
+.biggest .o-picked { color: var(--text); font-weight: 600; }
 .biggest .o-expired, .biggest .o-ground { color: var(--muted); font-style: italic; }
 .biggest .mugged { gap: 8px; margin-top: 5px; padding: 10px 0 5px; border-top: 1px solid var(--panel-edge); }
-.biggest .mugged span { color: var(--lost); font-weight: 650; margin-right: 3px; }
-.biggest .mugged .kill-souls { margin-left: auto; padding-left: 14px; color: var(--souls); font-weight: 700; white-space: nowrap; }
+.biggest .mugged span { color: var(--danger); font-weight: 600; margin-right: 3px; }
+.biggest .mugged .kill-souls { margin-left: auto; padding-left: 14px; color: var(--souls); font-weight: 600; white-space: nowrap; }
 .biggest .mugged .kill-souls .soul-icon { margin-right: 0.12em; }
 .biggest .mugged .kill-souls small { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .biggest .nw { font-style: normal; font-weight: 600; font-size: 14px; color: var(--souls); white-space: nowrap; }

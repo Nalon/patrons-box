@@ -5,7 +5,8 @@ import { pipeline } from 'node:stream/promises';
 import { constants, createZstdCompress } from 'node:zlib';
 import { allStandardItemNames, resolveStandardItems } from '../extract/standard-selection.js';
 import { standardItems } from '../extract/standard-schema.js';
-import { extractDir, makeMatchLayout } from './match-layout.js';
+import { archiveGaps } from '../input/cdn.js';
+import { archiveFragments, extractDir, makeMatchLayout } from './match-layout.js';
 
 const compression = { params: { [constants.ZSTD_c_compressionLevel]: 3 } };
 export const stringify = (value) => JSON.stringify(value, (_key, field) => typeof field === 'bigint' ? String(field) : field);
@@ -47,6 +48,7 @@ export class StandardStore {
     constructor(match, onPressureOrOptions = () => {}, maybeOptions) {
         const options = normalizeStoreOptions(onPressureOrOptions, maybeOptions);
         makeMatchLayout(match);
+        this.match = match;
         this.dir = extractDir(match);
         this.index = path.join(this.dir, 'index.json');
         this.target = path.join(this.dir, 'standard');
@@ -127,6 +129,13 @@ export class StandardStore {
         };
     }
 
+    /** Gaps in the match's own broadcast recording, unless the caller read another one and says so itself. */
+    recordingGaps(details) {
+        if (details?.gaps || !['cdn', 'archive'].includes(details?.input)) return {};
+        const fragments = archiveFragments(this.match);
+        return fragments ? { gaps: archiveGaps(fragments) } : {};
+    }
+
     finish(status, details) {
         return this.completion ??= this.close(status, details);
     }
@@ -143,7 +152,7 @@ export class StandardStore {
         if (this.staged && (this.failure || status === 'failed' || (status === 'partial' && this.previous.status === 'complete'))) {
             rmSync(this.output, { recursive: true, force: true });
         } else {
-            const index = this.describe(this.failure ? 'failed' : status, { ...details, extractedAt: new Date().toISOString() });
+            const index = this.describe(this.failure ? 'failed' : status, { ...details, ...this.recordingGaps(details), extractedAt: new Date().toISOString() });
             if (!this.staged) writeJson(this.index, index);
             else replaceStandard(this.dir, this.output, index);
         }

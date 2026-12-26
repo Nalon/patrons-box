@@ -39,6 +39,7 @@ export function modulePurpose(manifest) {
 
 const validate = new Ajv({ allErrors: true, ownProperties: true }).compile(schema);
 const own = (object, key) => Object.hasOwn(object, key);
+const { minLength: descriptionMin, maxLength: descriptionMax } = schema.properties.description;
 
 export function inside(directory, name) {
     if (typeof name !== 'string' || !name || name.includes('\\') || path.isAbsolute(name) || name.includes(':') || name.split('/').some((part) => !part || part === '.' || part === '..')) return null;
@@ -75,6 +76,10 @@ export function readManifest(directory, { requireDirectoryId = true } = {}) {
             throw new Error('A module must declare at least one browser source or one inspection page');
         }
         throw new Error(validate.errors.map((error) => `${error.dataPath || 'manifest'} ${error.message}`).join('; '));
+    }
+    // The schema counts surrounding spaces, so "          " passes it. Counted in code points, as the schema does.
+    if ([...manifest.description.trim()].length < descriptionMin) {
+        throw new Error(`description must be ${descriptionMin} to ${descriptionMax} characters, not counting spaces at the start and end`);
     }
     if (requireDirectoryId && path.basename(directory) !== manifest.id) throw new Error('manifest ID must match the directory');
     if (!semver.satisfies('1.0.0', manifest.api)) throw new Error('unsupported module API version');

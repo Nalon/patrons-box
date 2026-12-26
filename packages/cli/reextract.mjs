@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Rebuild standard extracts for stored matches from retained recordings.
-// Delegates staging, atomic swap, and meta preservation to core reextractMatch.
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+// Copies each match's extract/ and meta.json first, then delegates staging, atomic swap, and meta preservation to core
+// reextractMatch.
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmdirSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-    defaultDataDir, matchFolders, reextractMatch, resolveStandardItems,
+    defaultDataDir, findRecording, matchFolders, reextractMatch, resolveStandardItems,
 } from '@patrons-box/core';
+import { MatchBackup } from './lib/reextract-backup.mjs';
 
 const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -25,7 +27,8 @@ if (values.help) {
 
 Re-extract standard streams for stored matches from retained recordings.
 Previous extract/ is replaced atomically; meta.json provenance and operator
-annotations (tags, series, opponent, notes) are preserved.`);
+annotations (tags, series, opponent, notes) are preserved. The previous
+extract/ and meta.json are copied to <data>/_reextract-backup/run-*/<folder>.`);
     process.exit(0);
 }
 
@@ -46,11 +49,37 @@ else items = resolveStandardItems(['*']);
 const backupRoot = path.join(data, '_reextract-backup');
 mkdirSync(backupRoot, { recursive: true });
 const backup = mkdtempSync(path.join(backupRoot, 'run-'));
+let saved = null; // MatchBackup of the match being re-extracted
+
+function putBack() {
+    const parts = saved?.restoreMissing() ?? [];
+    if (parts.length) console.error(`${path.basename(saved.matchDir)}: restored ${parts.join(' and ')} from the backup`);
+}
+
+function reportBackup() {
+    if (readdirSync(backup).length) console.log(`Previous extracts and meta.json are in ${backup}`);
+    else rmdirSync(backup);
+}
+
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.once(signal, () => {
+        if (saved) console.error(`${path.basename(saved.matchDir)}: interrupted, its previous extract is kept`);
+        try {
+            putBack();
+            saved?.removeStaging();
+            reportBackup();
+        } finally {
+            process.exit(130);
+        }
+    });
+}
 
 try {
     for (const match of matches) {
         const name = path.basename(match);
         try {
+            // Without a recording there is nothing to rebuild from, so nothing gets replaced.
+            if (findRecording(match, data)) saved = new MatchBackup(match, backup);
             const result = await reextractMatch(data, match, {
                 items,
                 force: values.force !== false,
@@ -68,10 +97,10 @@ try {
         } catch (error) {
             process.exitCode = 1;
             console.error(`${name}: ${error.message}`);
+            putBack();
         }
+        saved = null;
     }
 } finally {
-    // Core staging cleans itself; keep the backup marker directory for operators.
-    if (!existsSync(backup)) rmSync(backup, { recursive: true, force: true });
-    console.log(`Re-extract backup marker at ${backup}`);
+    reportBackup();
 }

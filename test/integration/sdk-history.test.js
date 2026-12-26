@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { zstdCompressSync } from 'node:zlib';
 import { moduleFile, replayFile, RequestedStore, requestSpec } from '@patrons-box/core';
-import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 import { connect } from '../../packages/sdk/module.js';
 
 const KILLS = 4500;
@@ -40,7 +40,7 @@ function writeModule(modules) {
     }\n`);
     writeFileSync(path.join(folder, 'module.json'), JSON.stringify({
         id: 'history-lab', name: 'History lab', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules',
-        kind: 'logic', permissions: ['logic'], server: 'server/index.js', demo: 'demo.json',
+        description: 'A module made for this test', kind: 'logic', permissions: ['logic'], server: 'server/index.js', demo: 'demo.json',
         data: { use: ['match', 'kills', 'moves', 'history-lab.count'], request: [REQUEST], inputs: ['replay', 'cdn'] },
         sources: [{ id: 'feed', title: 'Feed', page: 'sources/feed.html', size: [400, 300] }],
         inspection: { title: 'History', page: 'control/page.html' },
@@ -88,7 +88,7 @@ async function prepare(t) {
     const replay = replayFile(data, 401);
     mkdirSync(path.dirname(replay), { recursive: true });
     cpSync(fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url)), replay);
-    const server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    const server = await startServer({ data, modules, input: { args: [] } });
     const clients = [];
     const realFetch = globalThis.fetch;
     /** Every request pages sent, as [path, query]. */
@@ -119,7 +119,7 @@ async function prepare(t) {
         const result = await run();
         return { result, asked: sent.filter(([name]) => name === path).map(([, query]) => query) };
     };
-    return { ...match, server, open, requests, realFetch };
+    return { ...match, replay, server, open, requests, realFetch };
 }
 
 test('historyAll reads a whole match, where history keeps the latest records', async (t) => {
@@ -228,13 +228,13 @@ test('stateFor with forceRefresh works the state out again and leaves the saved 
 });
 
 test('historyAll works on sources: the active match and sample data', async (t) => {
-    const { open, server } = await prepare(t);
+    const { open, server, replay } = await prepare(t);
     const demo = await open('/m/history-lab/feed?demo=1');
     assert.equal((await demo.history('kills', { limit: 2000 })).length, 2000);
     assert.equal((await demo.historyAll('kills')).length, 2300);
 
     const post = async (route, body) => assert.equal((await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) })).status, 200);
-    await post('finished-match', { match: 401, mode: 'final' });
+    await post('replay', { kind: 'demo', input: replay, mode: 'final' });
     await waitFinished(server, 15000);
     const m = await open('/m/soul-tracker/table');
     for (const item of ['kills', 'players']) {

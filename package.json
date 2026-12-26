@@ -27,6 +27,7 @@
     "reextract": "node packages/cli/reextract.mjs",
     "reprocess": "node packages/cli/reextract.mjs",
     "data:items": "node packages/cli/item-names.mjs",
+    "data:heroes": "node packages/cli/hero-names.mjs",
     "data:protocol": "node packages/cli/proto-coverage.mjs"
   },
   "dependencies": {

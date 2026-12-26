@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createModule } from '@patrons-box/server/authoring';
-import { freePort, startServer } from '../../packages/cli/lib/inputs.mjs';
+import { startServer } from '../../packages/cli/lib/inputs.mjs';
 
 async function prepare(t) {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-source-sizes-'));
@@ -19,7 +19,7 @@ async function prepare(t) {
         version: 1,
         modules: { 'score-board': { enabled: true }, 'soul-tracker': { enabled: true } },
     }));
-    const server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    const server = await startServer({ data, modules, input: { args: [] } });
     t.after(async () => {
         await server.stop();
         rmSync(root, { recursive: true, force: true });

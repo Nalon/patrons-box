@@ -1,8 +1,11 @@
-:root { color-scheme: dark; --text: #f3f5f8; --muted: #abb5c1; --panel: rgb(16 19 24 / 88%); }
-body.theme-light { color-scheme: light; --text: #14181d; --muted: #59636e; --panel: rgb(246 247 249 / 92%); }
+:root { --card: color-mix(in srgb, var(--panel) 92%, transparent); }
+/* On a light card the team colours need to be darker to read. */
+body.theme-light { color-scheme: light; --text: #14181d; --muted: #59636e; --card: rgb(246 247 249 / 94%); --team-2: #a35a00; --team-3: #1a68b0; }
+.team-2 { --team: var(--team-2); }
+.team-3 { --team: var(--team-3); }
 html, body { margin: 0; background: transparent; }
-body { font: 600 18px/1.3 system-ui, "Segoe UI", sans-serif; color: var(--text); }
-main { width: 460px; padding: 10px; background: var(--panel); border-radius: 8px; }
+body { font: 600 18px/1.3 var(--font); color: var(--text); }
+main { width: 460px; padding: 10px; background: var(--card); border-radius: 8px; }
 header { display: flex; justify-content: space-between; align-items: baseline; }
 h1 { margin: 0 0 6px; font-size: 20px; }
 #clock { color: var(--muted); font-variant-numeric: tabular-nums; }

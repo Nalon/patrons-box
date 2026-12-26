@@ -62,7 +62,7 @@ To work on the producer UI, keep `npm start` running and run `npm run dev:ui` be
 
 To make a module, run `npm run module -- new <id>` (add `--kind logic` or `--kind analytics` when needed). Then run `npm run module -- dev <id>` and `npm run module -- test <id>`. Every module needs a complete, non-empty `README.md`. See the [module guide](docs/module-guide.md).
 
-Each match retains its recording and a compressed extract in `extract/standard/` and `extract/requested/`. Use `npm run reextract` to rebuild existing matches from their recordings after closing the app; staging swaps `extract/` atomically and keeps `meta.json` provenance and annotations. Pass `--use kills,damage` for selective streams, `--all` for every standard stream, or `--worker` to parse off the main event loop. Modules may declare `data.use: ["*"]` for the full standard set.
+Each match retains its recording and a compressed extract in `extract/standard/` and `extract/requested/`. Use `npm run reextract` to rebuild existing matches from their recordings after closing the app; it copies `extract/` and `meta.json` to `data/_reextract-backup/` first, staging swaps `extract/` atomically and keeps `meta.json` provenance and annotations. Pass `--use kills,damage` for selective streams, `--all` for every standard stream, or `--worker` to parse off the main event loop. Modules may declare `data.use: ["*"]` for the full standard set.
 
 **Documentation:** PR authors update docs in their change’s scope; QA gates doc completeness before merge.
 
@@ -78,6 +78,7 @@ Each match retains its recording and a compressed extract in `extract/standard/`
 - [Broadcast stream notes](docs/broadcast-stream.md) for connection and parser details.
 - [Architecture and build order](docs/architecture.md) for the module system design.
 - [Contributing](CONTRIBUTING.md) for testing and project rules.
+- [Bug reports and feature requests](https://github.com/Nalon/patrons-box/issues/new/choose) for problems and ideas. See [what to include](CONTRIBUTING.md#reporting-bugs-and-requesting-features).
 - [Roadmap](ROADMAP.md) for ideas worth exploring next.
 
 ## Special thanks 

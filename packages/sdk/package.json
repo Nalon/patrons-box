@@ -9,6 +9,8 @@
     "./module.js": "./module.js",
     "./ui.js": "./ui.js",
     "./module.d.ts": "./module.d.ts",
-    "./data.d.ts": "./data.d.ts"
+    "./data.d.ts": "./data.d.ts",
+    "./tokens.css": "./tokens.css",
+    "./report.css": "./report.css"
   }
 }
