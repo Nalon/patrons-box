@@ -7,9 +7,10 @@
 // bzip2 needs the bzip2 program (it comes with Git for Windows). If the API has no salt for a match,
 // download the replay in the game client and load that .dem file instead.
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readSync, closeSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { Readable, Transform } from 'node:stream';
+import { pipeline as pipe, Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createZstdDecompress } from 'node:zlib';
 
@@ -73,14 +74,22 @@ export function demoFormat(file) {
     throw new Error('not a Deadlock replay (.dem) file');
 }
 
-/** Stream a plain, Zstandard or bzip2 replay as .dem data. */
+/**
+ * Stream a plain, Zstandard or bzip2 replay as .dem data. Destroying the stream stops reading early.
+ * Its `released` promise resolves once nothing has the file open anymore, so it can be deleted on Windows too.
+ */
 export function openDemo(file) {
     const format = demoFormat(file);
-    if (format === 'demo') return createReadStream(file);
-    if (format === 'zstd') return createReadStream(file).pipe(createZstdDecompress());
+    if (format !== 'bzip2') {
+        const source = createReadStream(file);
+        const released = new Promise((resolve) => { source.once('close', resolve); });
+        const demo = format === 'zstd' ? pipe(source, createZstdDecompress(), () => {}) : source;
+        return Object.assign(demo, { released });
+    }
     const p = spawn('bzip2', ['-dc', file], { stdio: ['ignore', 'pipe', 'pipe'] });
     p.on('error', () => p.stdout.destroy(new Error('this replay is bzip2-compressed and the bzip2 program was not found: unpack it (e.g. with 7-Zip) and load the .dem file')));
-    return p.stdout;
+    p.stdout.once('close', () => p.kill());
+    return Object.assign(p.stdout, { released: once(p, 'exit').then(() => {}, () => {}) }); // rejects when bzip2 can't be started
 }
 
 /** Match ID from a replay file name: 151783842.dem, 151783842.dem.compressed, 151783842_1818160680.dem.bz2 ... */

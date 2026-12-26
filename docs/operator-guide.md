@@ -183,7 +183,7 @@ The reply is `{ ok: true, session: { id, kind: "broadcast", url, matchId } }`, w
 A **report** is a page a module makes about one match, such as the soul report, the parry report or the map replay. Click a match in **Matches** to open it at `/matches/<folder>` (`/control?match=<folder>` links still work). It shows the teams, match ID, state and length, with one tab for each report. **Open in new tab ↗** gives the report the whole window. The button at the top right of that page changes the match: search by match ID, team, player, tag or series.
 
 - **Pin to graphics** makes your stream graphics show this match instead of the active one; **Unpin from graphics** goes back.
-- **More** holds the rest: edit team names, tags and notes; load the recording as the active match; play it in real time; reconnect to its broadcast; re-extract its data; and download module exports such as CSV files. Only what applies to the match is offered.
+- **More** holds the rest: edit team names, tags and notes; load the recording as the active match; play it in real time; reconnect to its broadcast; re-extract its data; download module exports such as CSV files; and, at the bottom, [delete the match](#deleting-a-match). Only what applies to the match is offered.
 - A replay that is downloaded but not read yet has no reports. The page offers to read it.
 - To hide a report, open the module under **Modules** and untick it under **Reports**.
 
@@ -195,9 +195,22 @@ A **report** is a page a module makes about one match, such as the soul report, 
 
 Reports and control pages show a **Loading** spinner while they read a match, with a note when it takes more than a few seconds. A match takes longest the first time you open it in a module, and again after you restart the app, edit that module or select **Refresh report data**. Stored matches load in the background, so Studio and the on-air graphics keep working meanwhile. The spinner never appears on broadcast sources.
 
-**Matches** lists stored recordings one per row, newest first, with the teams, match ID, date, source, state, clock and details such as tags and series; click anywhere on a row to open the match. The search bar filters as you type by match ID, folder, team names, player names, hero ID (`hero #12`), tags, series, opponent and notes; every word must match, and **×** or **Esc** clears it. The **Tag**, **Series** and **Opponent** menus narrow the list further; each appears once a stored match has something to choose. **Edit details** sets a match’s team names, tags, series, opponent and notes, saved in its `meta.json`. **Pin / Unpin** pins the graphics to that match in one click (the pinned match is highlighted, and the Studio match strip updates straight away). The live match and download-only matches can’t be pinned. **Modules** has a search bar too (name, author, description, ID, category, source and report titles) that works together with its filters.
+**Matches** lists stored recordings one per row, newest first, with the teams, match ID, date, source, state, clock and details such as tags and series; click anywhere on a row to open the match. The search bar filters as you type by match ID, folder, team names, player names, hero ID (`hero #12`), tags, series, opponent and notes; every word must match, and **×** or **Esc** clears it. The **Tag**, **Series** and **Opponent** menus narrow the list further; each appears once a stored match has something to choose. **Edit details** sets a match’s team names, tags, series, opponent and notes, saved in its `meta.json`. **Pin / Unpin** pins the graphics to that match in one click (the pinned match is highlighted, and the Studio match strip updates straight away). The live match and download-only matches can’t be pinned. **Delete** removes the match for good, after you confirm (see [Deleting a match](#deleting-a-match)). **Modules** has a search bar too (name, author, description, ID, category, source and report titles) that works together with its filters.
 
 When you switch matches or stop the app with Ctrl+C, the current match is saved after it releases events held by clock sync. On a new match, check any team names carried over from the previous game. If the sides changed, select **Swap sides**, then **Save names**. Reopening a saved match restores its team names and producer corrections.
+
+### Deleting a match
+
+Select **Delete** on its row in **Matches**, or open the match and choose **More → Delete match**. A dialog names the match and what will be removed, and warns you if the match is active or pinned to graphics. Select **Delete match** to go ahead. This can't be undone: the match's recording, extracted data, module results, tags and notes are deleted for good, and a recorded live broadcast can't be downloaded again. The app calls `DELETE /api/matches/<folder>`.
+
+While the match is being deleted, the dialog shows **Deleting…** and can't be closed. If it can't be deleted, the dialog stays open with the reason, so you can fix that and select **Delete match** again, or **Cancel**. Deleting a match also unticks it for **Compare**, and deleting it from its own page takes you back to **Matches**.
+
+- The downloaded replay in `data/_replays/` goes too, unless another stored match uses it. A replay you only downloaded can be deleted the same way.
+- If the match is active, it is cleared from Studio first. If the observer is still watching that broadcast, Following turns off, as with **Clear match**; otherwise the app would start recording it again.
+- If it is pinned, the graphics go back to the active match. If it is waiting in the import queue, it leaves the queue. If it is being read, reading stops and the queue shows that import as failed.
+- A match that is downloading or being re-extracted can't be deleted until that is done.
+- If Windows won't delete a file because another program has it open, the error names the file. Part of the match may be gone by then. It stays in **Matches** so you can close that program and delete it again.
+- Only files inside the data folder are deleted, never replays in the Deadlock folder. Copies in `data/_request-backup/` and `data/_reextract-backup/` are kept.
 
 ### When the live broadcast stalls
 
@@ -205,7 +218,7 @@ If the broadcast server stops answering or falls behind, the match shows **Waiti
 
 ## Data written (`data/<matchId_key>/`)
 
-- `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. All recordings are kept.
+- `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. Recordings are kept until you delete the match.
 - `extract/index.json` lists the extracted items, row counts, sizes, game build when available, tool version and extraction status. For a recorded broadcast, `gaps` lists the pieces missing from the recording (`from` is the first missing piece, `to` the one where reading went on, 3 seconds each; `to` is `null` if nothing after it could be read). An empty list means nothing is missing between the first and the last piece. Reading or re-extracting a recording with a gap covers both sides of it. Replays have no `gaps` entry.
 - `extract/standard/<item>.jsonl.zst` contains the standard data and `extract/requested/` contains data requested by modules. [Generated data reference](data-reference.md)
 - `modules/soul-tracker/` contains the soul tracker’s tallies and producer corrections. The match event journal lives at `events.jsonl` (not under a module folder).

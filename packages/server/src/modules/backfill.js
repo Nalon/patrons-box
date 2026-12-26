@@ -100,7 +100,7 @@ export class Backfill {
                     rmSync(work, { recursive: true, force: true });
                 }
             } catch (error) {
-                status.failures.push(`${name}: ${error.message}`);
+                if (existsSync(match)) status.failures.push(`${name}: ${error.message}`); // otherwise it was deleted meanwhile
             } finally {
                 status.done++;
             }

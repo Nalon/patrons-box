@@ -221,11 +221,16 @@ export class Session extends EventEmitter {
         return this.scheduler.manual(type, data, (event) => appendFileSync(file, `${JSON.stringify(event)}\n`));
     }
 
-    async run() {
+    run() {
+        return this.reading = this.read();
+    }
+
+    async read() {
         this._setStatus({ state: this.kind === 'broadcast' ? 'waiting' : 'replaying', id: this.id });
         try {
-            if (this.kind === 'demo') await this.engine.runDemo(openDemo(this.file));
-            else await this.engine.runBroadcast(this.agent.stream());
+            this.source = this.kind === 'demo' ? openDemo(this.file) : this.agent.stream();
+            if (this.kind === 'demo') await this.engine.runDemo(this.source);
+            else await this.engine.runBroadcast(this.source);
             if (this.closed) return;
             if (this.status.state === 'error') throw new Error(this.status.reason);
             this.recordMatchState('finished');
@@ -265,7 +270,10 @@ export class Session extends EventEmitter {
         this.clock.setManual(tick);
     }
 
-    /** Close this match (a new one is starting, or the app is shutting down): keep its final data. */
+    /**
+     * Close this match (a new one is starting, it is being deleted, or the app is shutting down): keep its final data.
+     * Resolves once nothing reads its recording or writes to its folder anymore.
+     */
     stop() {
         return this.stopping ??= this.close();
     }
@@ -282,9 +290,13 @@ export class Session extends EventEmitter {
         this.meta.closedAt = Date.now();
         this.writeMeta();
         this.log.close();
-        await Promise.all([extraction, finished(this.log.out)]);
+        this.engine.parser.abort();
+        this.source?.destroy(); // the parser only knows its source once it has started
+        const ended = await Promise.allSettled([extraction, finished(this.log.out), this.agent?.done, this.reading, this.source?.released]);
         this.requested.finish(true);
         this.settle();
+        const failed = ended.find(({ status }) => status === 'rejected');
+        if (failed) throw failed.reason;
     }
 
     info() {

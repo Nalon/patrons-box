@@ -20,6 +20,8 @@ export async function reextractMatch(app, folder) {
         throw error;
     }
 
+    const running = { folder };
+    app.reextracting?.add(running);
     try {
         const result = await coreReextractMatch(app.args.data, folder, {
             force: true,
@@ -35,5 +37,7 @@ export async function reextractMatch(app, folder) {
             error.status = error.message.includes('not found') ? 404 : 400;
         }
         throw error;
+    } finally {
+        app.reextracting?.delete(running);
     }
 }

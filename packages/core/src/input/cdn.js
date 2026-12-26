@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { BroadcastAgent, BroadcastFragmentType, BroadcastGateway, Logger } from 'deadem';
 
 // Backfill starts this many fragments (3 s each) after the oldest one on the CDN, which is about to expire.
@@ -29,7 +30,6 @@ const ENDED_RCVAGE_S = 30;
 const WAITING_REPEAT_MS = 10_000;
 
 const T = BroadcastFragmentType;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class HttpError extends Error {
     constructor(status, message) { super(message); this.status = status; }
@@ -81,8 +81,12 @@ export class ArchivingGateway extends BroadcastGateway {
         this.dir = dir;
         this.offline = offline;
         this.timeoutMs = timeoutMs;
+        this.closing = new AbortController();
         mkdirSync(dir, { recursive: true });
     }
+
+    /** Gives up on every request still under way. A fragment that already arrived is still written. */
+    close() { this.closing.abort(); }
 
     file(type, n) { return path.join(this.dir, `${n}_${type.endpoint}.bin`); }
 
@@ -94,7 +98,7 @@ export class ArchivingGateway extends BroadcastGateway {
     /** Requests `<match>/<route>` and reads the reply with `read`, all within the deadline. */
     async request(match, route, read, method = 'GET') {
         try {
-            const res = await fetch(`${this.scheme}://${this.base}/${match}/${route}`, { method, signal: AbortSignal.timeout(this.timeoutMs) });
+            const res = await fetch(`${this.scheme}://${this.base}/${match}/${route}`, { method, signal: AbortSignal.any([AbortSignal.timeout(this.timeoutMs), this.closing.signal]) });
             return await read(res);
         } catch (e) {
             if (e.name === 'TimeoutError') throw new Error(`no answer from the CDN within ${this.timeoutMs / 1000} s for ${route}`, { cause: e });
@@ -152,10 +156,14 @@ export class LiveBroadcastAgent extends BroadcastAgent {
         this.onStatus = onStatus;
         this.pollMs = pollMs;
         this.stopRequested = false;
+        this._stopping = new AbortController();
+        /** Resolves once the agent has ended and writes nothing to the archive anymore. */
+        this.done = Promise.resolve();
         this._reported = { state: null, reason: null, at: 0 };
     }
 
     status(state, extra = {}) {
+        if (this.stopRequested) return;
         this._reported = { state, reason: extra.reason ?? null, at: Date.now() };
         this.onStatus({ state, id: this._match, ...extra });
     }
@@ -169,8 +177,14 @@ export class LiveBroadcastAgent extends BroadcastAgent {
 
     stop() {
         this.stopRequested = true;
+        this._stopping.abort();
+        this._gateway.close();
         if (!this._finished && this._started) super.stop();
+        this._pause.resolve(); // a paused parser won't ask for more
     }
+
+    /** Waits, but no longer than until `stop()`. */
+    _wait(ms) { return delay(ms, undefined, { signal: this._stopping.signal }).catch(() => {}); }
 
     /** Repeats a step until it succeeds; null once stopped. An archive won't change, so there an error is final. */
     async _persist(step) {
@@ -180,7 +194,7 @@ export class LiveBroadcastAgent extends BroadcastAgent {
             } catch (e) {
                 if (this._gateway.offline) throw e;
                 this._waiting(e.message, { attempt });
-                await wait(Math.min(10, 2 + attempt * 0.5) * this.pollMs);
+                await this._wait(Math.min(10, 2 + attempt * 0.5) * this.pollMs);
             }
         }
         return null;
@@ -219,7 +233,7 @@ export class LiveBroadcastAgent extends BroadcastAgent {
     start() {
         if (this._started) throw new Error('already started');
         this._started = true;
-        this._run().catch((e) => {
+        this.done = this._run().catch((e) => {
             this.status('error', { reason: e.message });
             if (!this._finished) super.stop();
         });
@@ -280,7 +294,7 @@ export class LiveBroadcastAgent extends BroadcastAgent {
             }
 
             // Caught up, or the fragment can't be had right now. The CDN's newest state tells which, and what to do.
-            if (!error) await wait(this.pollMs);
+            if (!error) await this._wait(this.pollMs);
             try {
                 sync = await g.getSync(this._match);
                 const position = { fragment: current, liveFragment: sync.fragment };
@@ -304,7 +318,7 @@ export class LiveBroadcastAgent extends BroadcastAgent {
             } catch (e) {
                 this._waiting(e.message, { fragment: current });
             }
-            if (error) await wait(this.pollMs);
+            if (error) await this._wait(this.pollMs);
         }
         if (!this._finished) { this._send(null); this._finished = true; }
     }
