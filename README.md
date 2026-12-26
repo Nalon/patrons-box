@@ -78,6 +78,7 @@ Each match retains its recording and a compressed extract in `extract/standard/`
 - [Broadcast stream notes](docs/broadcast-stream.md) for connection and parser details.
 - [Architecture and build order](docs/architecture.md) for the module system design.
 - [Contributing](CONTRIBUTING.md) for testing and project rules.
+- [Bug reports and feature requests](https://github.com/Nalon/patrons-box/issues/new/choose) for problems and ideas. See [what to include](CONTRIBUTING.md#reporting-bugs-and-requesting-features).
 - [Roadmap](ROADMAP.md) for ideas worth exploring next.
 
 ## Special thanks 

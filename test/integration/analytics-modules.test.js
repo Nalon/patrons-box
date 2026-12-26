@@ -27,7 +27,7 @@ function writeModule(root, id, manifest, files = {}) {
 }
 
 const base = {
-    name: 'Fixture', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', kind: 'sources',
+    name: 'Fixture', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'sources',
     data: { use: [], inputs: ['replay', 'cdn'] },
 };
 
@@ -87,7 +87,7 @@ test('infers and validates purpose for broadcast, analytics and both', async (t)
 test('analytics-only modules load with logic, exports, settings and stay out of source lists', async (t) => {
     const root = scratch(t);
     writeModule(root, 'review-board', {
-        id: 'review-board', name: 'Review board', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules',
+        id: 'review-board', name: 'Review board', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test',
         kind: 'logic', purpose: 'analytics', permissions: ['logic'], server: 'server.js',
         data: { use: [], inputs: ['replay', 'cdn'] },
         sources: [],
@@ -118,7 +118,7 @@ test('analytics-only modules load with logic, exports, settings and stay out of 
 
     const candidate = path.join(root, 'candidate');
     writeModule(candidate, 'review-board', {
-        id: 'review-board', name: 'Review board', version: '1.0.1', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules',
+        id: 'review-board', name: 'Review board', version: '1.0.1', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test',
         kind: 'logic', purpose: 'analytics', permissions: ['logic'], server: 'server.js',
         data: { use: [], inputs: ['replay', 'cdn'] },
         sources: [],

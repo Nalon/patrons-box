@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "author": "Nalon",
   "github": "https://github.com/Nalon/patrons-box/tree/main/modules/soul-tracker",
+  "description": "Tracks every soul bag in a match: who dropped it, who picked it up, steals, recoveries, bags still on the ground and bags that expired.",
   "license": "Apache-2.0",
   "api": "^1.0.0",
   "kind": "logic",
