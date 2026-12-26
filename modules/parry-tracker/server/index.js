@@ -30,13 +30,16 @@ const REBUTTAL_BUFF_SECONDS = 6;        // observed; used when no removal arrive
 const REFLECT_TICKS = 16;               // a Rebuttal hit within a quarter second of the parry belongs to it
 const PUBLISH_TICKS = 16;                // while someone is parried, publish at most 4 times a second
 
+/** @typedef {{ damage: number, reflect: number, buffed: number }} Damage */
+/** @typedef {Damage & { count: number, deaths: number }} Tally */
+/** @typedef {Tally & { landed: number, caused: number, by: Record<string, Tally> }} PlayerTally */
+/** @typedef {{ clock: number | null, killer: number | null, after: number }} Death  after: seconds after the parry ended (0 while parried) */
+/** @typedef {{ clock: number | null, tick: number, victim: number, parrier: number | null, seconds: number, damage: number, reflect: number, buffed: number, hits: number, death: Death | null }} Parry */
+/** @typedef {{ parrier: number | null, clock: number | null, damage: number }} Active */
+/** @typedef {{ players: Record<string, PlayerTally>, parries: Parry[], active: Record<string, Active>, seconds: number, deathSeconds: number }} State  what pages read as m.state */
+
 /** @param {import('/sdk/module.js').LogicApi} mod */
 export default function setup(mod) {
-    /** @typedef {{ damage: number, reflect: number, buffed: number }} Damage */
-    /** @typedef {Damage & { count: number, deaths: number }} Tally */
-    /** @typedef {Tally & { landed: number, caused: number, by: Record<string, Tally> }} PlayerTally */
-    /** @typedef {{ clock: number | null, killer: number | null, after: number }} Death  after: seconds after the parry ended (0 while parried) */
-    /** @typedef {{ clock: number | null, tick: number, victim: number, parrier: number | null, seconds: number, damage: number, reflect: number, buffed: number, hits: number, death: Death | null }} Parry */
     /** @type {Record<string, PlayerTally>} */
     let players = {};
     /** @type {Parry[]} */
@@ -82,6 +85,7 @@ export default function setup(mod) {
 
     const publish = () => {
         mod.setState(() => {
+            /** @type {State['active']} */
             const active = {};
             for (const [victim, entry] of open) active[victim] = { parrier: entry.parry.parrier, clock: entry.parry.clock, damage: entry.parry.damage };
             return { players, parries, active, seconds: PARRIED_SECONDS, deathSeconds: DEATH_SECONDS };
