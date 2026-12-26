@@ -68,7 +68,7 @@ export function useImportQueue(): ImportQueue {
 }
 
 export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onClose: () => void }) {
-  const { snapshot, run, notify } = useLive();
+  const { snapshot, run, notify, beginReplaceAttempt, announceReplaceTerminal, clearReplaceProgress } = useLive();
   const fetching = snapshot?.fetching;
   const waiting = queue.items.filter(removable).length;
   const session = snapshot?.session;
@@ -96,11 +96,21 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
     }
     const key = keyOf(item);
     setRetrying(key);
+    // Allow a fresh failure toast for this attempt; WS and HTTP share announceReplaceTerminal.
+    beginReplaceAttempt(item.folder);
     try {
-      // Progress and completion toast via WS replace-progress (Matches/Match pages) and queue status.
-      await replaceMatchWithReplay(item.folder);
+      const result = await replaceMatchWithReplay(item.folder);
+      announceReplaceTerminal({ folder: item.folder, matchId: result.matchId, stage: 'done' });
+      clearReplaceProgress(item.folder);
     } catch (error) {
-      notify(error instanceof Error ? error.message : 'Replace failed', true);
+      const message = error instanceof Error ? error.message : 'Replace failed';
+      announceReplaceTerminal({
+        folder: item.folder,
+        matchId: item.matchId,
+        stage: 'error',
+        error: message,
+      });
+      clearReplaceProgress(item.folder);
     } finally {
       setRetrying(null);
     }

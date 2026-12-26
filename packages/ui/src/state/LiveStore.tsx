@@ -29,6 +29,14 @@ export type ModuleIssue = { id: string; message: string };
 
 type Toast = { id: number; message: string; error?: boolean };
 
+/** Terminal replace outcome shared by WS `replace-progress`, HTTP resolve/reject, and Import Queue Retry. */
+export type ReplaceTerminal = {
+  folder: string;
+  matchId: string;
+  stage: 'done' | 'error';
+  error?: string | null;
+};
+
 type LiveState = {
   connection: ConnectionState;
   snapshot: Snapshot | null;
@@ -47,12 +55,31 @@ type LiveState = {
   notify: (message: string, error?: boolean) => void;
   dismissToast: (id: number) => void;
   clearReplaceProgress: (folder: string) => void;
+  /**
+   * Mark that a replace dialog is showing UI for this folder.
+   * While open, error terminals are recorded but not toasted (the dialog shows them).
+   */
+  setReplaceDialogOpen: (folder: string, open: boolean) => void;
+  /** Drop prior done/error announcement keys for a folder so a new attempt can toast again. */
+  beginReplaceAttempt: (folder: string) => void;
+  /**
+   * Announce a terminal replace once across WS, HTTP, and Import Queue Retry.
+   * Returns true the first time this outcome is seen (caller may run side-effects);
+   * false if already announced or an open dialog is handling an error (no toast).
+   */
+  announceReplaceTerminal: (event: ReplaceTerminal) => boolean;
   refreshModules: () => Promise<void>;
   command: <T = unknown>(action: string, body?: unknown) => Promise<T>;
   /** `command` for buttons: errors are already shown as a toast, so it answers whether it worked instead of throwing. */
   run: (action: string, body?: unknown, done?: string) => Promise<boolean>;
   sourceSizeFor: (route: string) => NativeSize;
 };
+
+function replaceTerminalKey(event: Pick<ReplaceTerminal, 'folder' | 'matchId' | 'stage' | 'error'>): string {
+  return event.stage === 'done'
+    ? `done:${event.folder}:${event.matchId}`
+    : `error:${event.folder}:${event.error ?? ''}`;
+}
 
 const DEFAULT_SIZE: NativeSize = { width: 1920, height: 1080 };
 
@@ -102,6 +129,12 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
   const backoff = useRef(500);
   const wsRef = useRef<WebSocket | null>(null);
   const closed = useRef(false);
+  /** Keys already toasted/claimed for a replace terminal (`done:folder:id` / `error:folder:msg`). */
+  const replaceAnnounced = useRef(new Set<string>());
+  /** Folders whose replace dialog is open — errors stay in the dialog, not the toast stack. */
+  const replaceDialogOpen = useRef(new Set<string>());
+  // Keep announce reachable from the WS handler without re-binding the socket.
+  const announceReplaceRef = useRef<(event: ReplaceTerminal) => boolean>(() => false);
 
   const notify = useCallback((message: string, error = false) => {
     const id = ++toastId.current;
@@ -123,6 +156,37 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
+
+  const setReplaceDialogOpen = useCallback((folder: string, open: boolean) => {
+    if (open) replaceDialogOpen.current.add(folder);
+    else replaceDialogOpen.current.delete(folder);
+  }, []);
+
+  const beginReplaceAttempt = useCallback((folder: string) => {
+    for (const key of [...replaceAnnounced.current]) {
+      if (key.startsWith(`done:${folder}:`) || key.startsWith(`error:${folder}:`)) {
+        replaceAnnounced.current.delete(key);
+      }
+    }
+    clearReplaceProgress(folder);
+  }, [clearReplaceProgress]);
+
+  const announceReplaceTerminal = useCallback((event: ReplaceTerminal) => {
+    const key = replaceTerminalKey(event);
+    if (replaceAnnounced.current.has(key)) return false;
+    replaceAnnounced.current.add(key);
+    if (event.stage === 'error' && replaceDialogOpen.current.has(event.folder)) {
+      // Dialog shows the error; claiming the key still blocks a later HTTP/WS duplicate toast.
+      return false;
+    }
+    if (event.stage === 'done') {
+      notify(`Match ${event.matchId} now uses the full replay`);
+    } else {
+      notify(event.error ?? 'Replace failed', true);
+    }
+    return true;
+  }, [notify]);
+  announceReplaceRef.current = announceReplaceTerminal;
 
   const refreshModules = useCallback(async () => {
     const [catalog, manager] = await Promise.all([
@@ -232,6 +296,14 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
           const progress = data as ReplaceProgress;
           if (progress?.folder) {
             setReplaceProgress((prev) => ({ ...prev, [progress.folder]: progress }));
+            if (progress.stage === 'done' || progress.stage === 'error') {
+              announceReplaceRef.current({
+                folder: progress.folder,
+                matchId: progress.matchId,
+                stage: progress.stage,
+                error: progress.error,
+              });
+            }
           }
         }
       });
@@ -289,6 +361,9 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
     notify,
     dismissToast,
     clearReplaceProgress,
+    setReplaceDialogOpen,
+    beginReplaceAttempt,
+    announceReplaceTerminal,
     refreshModules,
     command,
     run,
@@ -296,6 +371,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
   }), [
     connection, snapshot, clock, modules, managerRows, matchCount, moduleCount, moduleIssues,
     importQueue, replaceProgress, sourceSizes, toasts, notify, dismissToast, clearReplaceProgress,
+    setReplaceDialogOpen, beginReplaceAttempt, announceReplaceTerminal,
     refreshModules, command, run, sourceSizeFor,
   ]);
 

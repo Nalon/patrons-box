@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { normalizeAutoPurge } from '@/api/autoPurge';
 import { request } from '@/api/client';
@@ -44,7 +44,10 @@ function rowClock(match: MatchRow): string {
 }
 
 export function MatchesPage() {
-  const { snapshot, modules, notify, command, replaceProgress, clearReplaceProgress } = useLive();
+  const {
+    snapshot, modules, notify, command, replaceProgress, clearReplaceProgress,
+    setReplaceDialogOpen, announceReplaceTerminal,
+  } = useLive();
   const matches = snapshot?.history?.matches ?? [];
   const openAddMatch = useAddMatch();
   const navigate = useNavigate();
@@ -59,7 +62,6 @@ export function MatchesPage() {
   const deferredQuery = useDeferredValue(query);
   const overlay = snapshot?.history?.overlay ?? null;
   const autoPurge = normalizeAutoPurge(snapshot?.settings?.autoPurge);
-  const handledReplace = useRef<string | null>(null);
 
   const rows = useMemo(
     () => [...matches].sort((a, b) => startedAtOf(b) - startedAtOf(a)),
@@ -93,30 +95,24 @@ export function MatchesPage() {
     if (kept.length !== saved.length) setTicked(kept);
   }, [snapshot, deleting, searchParams]);
 
-  // Background replace completions/errors for rows started from this page (dialog closed or another folder).
+  // Keep LiveStore's dialog-suppress set in sync so Retry/WS errors toast only when the dialog is closed.
+  useEffect(() => {
+    if (!replacingFolder) return;
+    setReplaceDialogOpen(replacingFolder, true);
+    return () => setReplaceDialogOpen(replacingFolder, false);
+  }, [replacingFolder, setReplaceDialogOpen]);
+
+  // Close the dialog and clear terminal progress; toasts are owned by LiveStore.announceReplaceTerminal.
   useEffect(() => {
     for (const [folder, progress] of Object.entries(replaceProgress)) {
       if (progress.stage === 'done') {
-        const key = `done:${folder}:${progress.matchId}`;
-        if (handledReplace.current !== key) {
-          handledReplace.current = key;
-          notify(`Match ${progress.matchId} now uses the full replay`);
-        }
         clearReplaceProgress(folder);
         if (replacingFolder === folder) setReplacingFolder(null);
-      } else if (progress.stage === 'error') {
-        if (replacingFolder === folder) continue; // dialog shows the error
-        const key = `error:${folder}:${progress.error ?? ''}`;
-        if (handledReplace.current === key) {
-          clearReplaceProgress(folder);
-          continue;
-        }
-        handledReplace.current = key;
-        notify(progress.error ?? 'Replace failed', true);
+      } else if (progress.stage === 'error' && replacingFolder !== folder) {
         clearReplaceProgress(folder);
       }
     }
-  }, [replaceProgress, replacingFolder, notify, clearReplaceProgress]);
+  }, [replaceProgress, replacingFolder, clearReplaceProgress]);
 
   const togglePin = async (match: MatchRow) => {
     const pinned = overlay === match.folder;
@@ -143,11 +139,7 @@ export function MatchesPage() {
   const onReplaceSuccess = (result: ReplaceWithReplayResult) => {
     const folder = replacingFolder;
     if (!folder) return;
-    const key = `done:${folder}:${result.matchId}`;
-    if (handledReplace.current !== key) {
-      handledReplace.current = key;
-      notify(`Match ${result.matchId} now uses the full replay`);
-    }
+    announceReplaceTerminal({ folder, matchId: result.matchId, stage: 'done' });
     if (result.archivedManualCorrections) {
       notify('Prior manual corrections were backed up to manual.before-replace.jsonl');
     }

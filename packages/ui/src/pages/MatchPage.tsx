@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getJson, request } from '@/api/client';
 import { replayMatchId } from '@/api/replaceWithReplay';
@@ -47,7 +47,10 @@ export function MatchPage() {
 }
 
 function MatchView({ folder }: { folder: string }) {
-  const { modules, snapshot, run, notify, replaceProgress, clearReplaceProgress } = useLive();
+  const {
+    modules, snapshot, run, notify, replaceProgress, clearReplaceProgress,
+    setReplaceDialogOpen, announceReplaceTerminal,
+  } = useLive();
   const { theme } = useTheme();
   const navigate = useNavigate();
   const [detail, setDetail] = useState<MatchDetail | null>(null);
@@ -59,7 +62,6 @@ function MatchView({ folder }: { folder: string }) {
   const [reextracting, setReextracting] = useState(false);
   const [replacingOpen, setReplacingOpen] = useState(false);
   const [revision, setRevision] = useState(0); // reloads the report after its data was rebuilt
-  const handledReplace = useRef<string | null>(null);
 
   const row = snapshot?.history?.matches?.find((match) => match.folder === folder);
   const overlay = snapshot?.history?.overlay ?? null;
@@ -92,32 +94,24 @@ function MatchView({ folder }: { folder: string }) {
   // A match being deleted already counts as gone on the server, so it can't be read again until that has failed.
   useEffect(() => { if (!removing) void load(); }, [load, state, kind, removing]);
 
-  // Terminal replace-progress: always close any open dialog on done; toast errors only when the dialog is closed.
+  // Suppress error toasts while this page's replace dialog is open (dialog shows the error instead).
+  useEffect(() => {
+    setReplaceDialogOpen(folder, replacingOpen);
+    return () => setReplaceDialogOpen(folder, false);
+  }, [folder, replacingOpen, setReplaceDialogOpen]);
+
+  // Terminal replace-progress: reload reports on done; toasts are owned by LiveStore.
   useEffect(() => {
     if (!progress) return;
     if (progress.stage === 'done') {
-      const key = `done:${folder}:${progress.matchId}`;
-      if (handledReplace.current !== key) {
-        handledReplace.current = key;
-        notify(`Match ${progress.matchId} now uses the full replay`);
-        void load();
-        setRevision((value) => value + 1);
-      }
+      void load();
+      setRevision((value) => value + 1);
       clearReplaceProgress(folder);
       setReplacingOpen(false);
-    } else if (progress.stage === 'error') {
-      // Dialog open: it shows the error; dismissing clears progress. Background: toast once.
-      if (replacingOpen) return;
-      const key = `error:${folder}:${progress.error ?? ''}`;
-      if (handledReplace.current === key) {
-        clearReplaceProgress(folder);
-        return;
-      }
-      handledReplace.current = key;
-      notify(progress.error ?? 'Replace failed', true);
+    } else if (progress.stage === 'error' && !replacingOpen) {
       clearReplaceProgress(folder);
     }
-  }, [progress, replacingOpen, folder, notify, clearReplaceProgress, load]);
+  }, [progress, replacingOpen, folder, clearReplaceProgress, load]);
 
   const inputKind = kind === 'demo' ? 'replay' : 'cdn';
   const readable = modules.filter((mod) => !mod.inputs?.length || mod.inputs.includes(inputKind));
@@ -152,13 +146,9 @@ function MatchView({ folder }: { folder: string }) {
   };
 
   const onReplaceSuccess = (result: ReplaceWithReplayResult) => {
-    const key = `done:${folder}:${result.matchId}`;
-    if (handledReplace.current !== key) {
-      handledReplace.current = key;
-      notify(`Match ${result.matchId} now uses the full replay`);
-      void load();
-      setRevision((value) => value + 1);
-    }
+    announceReplaceTerminal({ folder, matchId: result.matchId, stage: 'done' });
+    void load();
+    setRevision((value) => value + 1);
     if (result.archivedManualCorrections) {
       notify('Prior manual corrections were backed up to manual.before-replace.jsonl');
     }
