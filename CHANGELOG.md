@@ -8,6 +8,7 @@
 - **Soul Urn tracking works.** Pickups, drops, steals and deliveries were never recorded: the game removes the grounded Urn on pickup and gives the carrier a Golden Idol ability instead, and does the reverse on a drop, so drops also showed up as extra spawns. The `objectives` stream now follows the Urn across both, and adds `urn_expire` for a carried Urn that runs out (90 s after pickup) away from the drop-off. Checked on a replay and a recorded live broadcast. Re-extract a match (`npm run reextract`) to fix its Urn records.
 - **Match details survive reopening.** Opening a stored match again dropped its tags, series, opponent and notes, and everything else in `meta.json` that the app does not set itself. They are kept now. Reading a finished match again also keeps when it ended; playing it in real time or reconnecting to its broadcast clears that until it ends again.
 - **A finished match is no longer saved every second.** `meta.json` was rewritten once a second for as long as a finished match stayed open. It is now saved when something changes. Corrections made after the match are still saved.
+- **Re-extracting keeps changes made meanwhile.** Tags, series, opponent, notes and team names saved while a match was being re-extracted were replaced by the values from before it started.
 
 ## 2026-12-21
 
