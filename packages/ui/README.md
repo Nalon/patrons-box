@@ -24,6 +24,8 @@ Patron’s Box producer SPA — React 19 + Vite 6 + TypeScript + `react-router-d
 
 Theme: click the top-left brand logo (Archmother default ↔ Hidden King). It is saved in `localStorage['patrons-box-theme']`, and `?theme=archmother` or `?theme=hidden-king` in the URL overrides the saved one. The default is set in three places that must agree: `data-theme` in `index.html` (the first paint, since the CSP rules out an inline script), `DEFAULT_THEME` in `theme/ThemeProvider.tsx`, and the bare `:root` in `tokens.css`.
 
+The logo is a keycap in a recessed socket. Both themes share its shape in `shell.css`; its tones are the `--cap-*` tokens, picked so each portrait stands out: bone behind the dark Hidden King, obsidian behind the pale Archmother.
+
 ## Layout and styles
 
 The UI is drawn as a hardware desk: matte surfaces, 1px seams between parts, 2px radii, and no shadows, glows or pills. Pages run from edge to edge and are split by seams, not into cards.
