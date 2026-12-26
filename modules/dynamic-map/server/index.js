@@ -6,6 +6,8 @@ import { apply, emptyState, ITEMS, settle, snapshot } from '../sources/map-state
 
 const KEYFRAME = 10; // match seconds between keyframes
 
+/** @typedef {{ zipGeo: ReturnType<typeof emptyState>['zipGeo'], keyframeSeconds: number }} State  what pages read as m.state */
+
 /** @param {import('/sdk/module.js').LogicApi} mod */
 export default function setup(mod) {
     let state = emptyState();

@@ -20,28 +20,8 @@ const GROWING = new Set(['starting', 'waiting', 'streaming', 'replaying']);
 const LONGEST_FRAME = 0.25;   // seconds; a tab that was hidden goes on where it was
 const CAUGHT_UP = 1.5;        // match seconds behind a growing match that count as its latest moment
 
-const PAGE = 2000;   // history() returns at most this many records
-
-/** Records of one item between two clocks, paging backwards when there are more than one request returns. */
-async function range(m, item, from, to) {
-    const pages = [];
-    let upper = to;
-    while (true) {
-        const records = await m.history(item, { from, to: upper, limit: PAGE });
-        const first = records[0]?.clock;
-        if (records.length < PAGE || first == null) { pages.unshift(records); break; }
-        // The first second can be shared by several records, especially across a pause.
-        // Read the whole boundary separately before moving to the preceding clock.
-        const boundary = first === upper ? records : await m.history(item, { from: first, to: first, limit: PAGE });
-        pages.unshift([...boundary, ...records.filter((record) => record.clock > first)]);
-        if (from != null && first <= from) break;
-        upper = first - 1e-7;
-    }
-    return pages.flat();
-}
-
 /**
- * @param {import('/sdk/module.js').ModuleClient} m
+ * @param {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} m
  * @param {HTMLCanvasElement} canvas
  * @param {{ layers: () => Record<string, boolean>, perspective: () => number | null, onMoment?: (clock: number | null, live: boolean) => void,
  *   onPlayback?: (playing: boolean, error?: any) => void }} options
@@ -73,7 +53,7 @@ export function createMapView(m, canvas, options) {
     let heldTick = null;
     const end = () => m.match?.displayClock ?? 0;
     const player = new Player(async (from, to) => {
-        const lists = await Promise.all(ITEMS.map((item) => range(m, item, from, to)));
+        const lists = await Promise.all(ITEMS.map((item) => m.historyAll(item, { from, to })));
         return lists.flatMap((list, index) => list.filter((record) => record.clock > from).map((record) => /** @type {[string, any]} */ ([ITEMS[index], record])))
             .sort((a, b) => a[1].tick - b[1].tick);
     }, end, (error) => stop(error));
@@ -167,12 +147,12 @@ export function createMapView(m, canvas, options) {
             const [keyframe] = await m.history(`${m.id}.keyframe`, { to: moment, limit: 1 });
             if (token !== loading) return;
             const from = keyframe?.clock ?? undefined;
-            const lists = await Promise.all(ITEMS.map((item) => range(m, item, from, moment)));
+            const lists = await Promise.all(ITEMS.map((item) => m.historyAll(item, { from, to: moment })));
             if (token !== loading) return;
             const next = restore(keyframe?.state, m.state?.zipGeo);
             const after = keyframe?.tick ?? -1;
             const lastTick = new Map(ITEMS.map((item, index) => [item, lists[index].at(-1)?.tick ?? after]));
-            const records = lists.flatMap((list, index) => list.filter((record) => record.tick > after).map((record) => [ITEMS[index], record]));
+            const records = lists.flatMap((list, index) => list.filter((record) => record.tick > after).map((record) => /** @type {[string, any]} */ ([ITEMS[index], record])));
             if (target == null) records.push(...buffered.filter(([item, record]) => record.tick > lastTick.get(item)));
             records.sort((a, b) => a[1].tick - b[1].tick);
             for (const [item, record] of records) apply(next, item, record);
@@ -220,8 +200,8 @@ export function createMapView(m, canvas, options) {
         at: jump,
         /** The first moment the recording covers: later than 0 when the app joined the match in progress. */
         async start() {
-            const joined = (await m.history('match', { limit: PAGE })).find(({ type, clock }) => type === 'match' && clock != null);
-            const first = joined ?? (await m.history(`${m.id}.keyframe`, { limit: PAGE })).find(({ clock }) => clock != null);
+            const joined = (await m.historyAll('match')).find(({ type, clock }) => type === 'match' && clock != null);
+            const first = joined ?? (await m.historyAll(`${m.id}.keyframe`)).find(({ clock }) => clock != null);
             return Math.max(0, first?.clock ?? 0);
         },
         /** Whether more of the match is still to come. */
