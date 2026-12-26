@@ -32,6 +32,7 @@ import { matchSummary } from './modules/library.js';
 import { MatchImport } from './match-import.js';
 import { inspectionPages, modulesRoot, refreshModules, registry, settingValue } from './modules/loader.js';
 import { publicMatchId } from './modules/world.js';
+import { recoverReplacements, stopReplacements } from './replace-with-replay.js';
 
 const DEFAULT_PORT = 8787;
 
@@ -100,6 +101,9 @@ class App {
         this.importDownloading = false;
         this.importReading = new Set(); // the kinds of import being read: 'final' and/or 'follow'
         this.importing = null; // MatchImport: the finished match a worker is reading
+        this.replacing = new Map(); // match folder -> { reading: MatchImport|null }: broadcasts being replaced with Valve's replay
+        this.replaceQueue = null; // resolves when the replay being read for one is done
+        this.reextracting = new Set(); // { folder } for each re-extraction running
         this.fetching = null; // current import job (backward-compatible single-fetch snapshot)
         this._matchesListCache = null; // { fingerprint, payload }
         setInterval(() => this.broadcast('matches', this.matchesPayload(), 'control'), 5000);
@@ -174,10 +178,11 @@ class App {
             out.push({ ...meta, folder: name, live, recording: this.recording(dir)?.kind ?? null });
         }
         const cache = path.join(this.args.data, '_replays');
+        const replaced = new Set(out.filter((match) => match.replacedFrom).map((match) => publicMatchId(match.id)));
         const namedMatches = new Map(out.filter((match) => match.teamNames).map((match) => [publicMatchId(match.id), match.teamNames]));
         for (const entry of existsSync(cache) ? readdirSync(cache, { withFileTypes: true }) : []) {
             const id = /^(\d{1,12})\.dem\.compressed$/.exec(entry.name)?.[1];
-            if (!entry.isFile() || !id || folders.has(`${id}-demo`)) continue;
+            if (!entry.isFile() || !id || folders.has(`${id}-demo`) || replaced.has(id)) continue;
             const folder = `${id}-demo`;
             const stored = lstatSync(path.join(this.args.data, folder), { throwIfNoEntry: false });
             if (stored && !stored.isDirectory()) continue;
@@ -393,6 +398,7 @@ class App {
                 this.importing.setTeamNames(names);
                 continue;
             }
+            this.replacing.get(row.folder)?.reading?.setTeamNames(names);
             const dir = path.join(this.args.data, row.folder);
             mkdirSync(dir, { recursive: true });
             const meta = readMeta(dir) ?? this.cachedReplay(row.folder);
@@ -549,7 +555,7 @@ class App {
         }
         if (this.closing) return;
         // Never two writers in one match folder: opening a match takes over from an import reading it.
-        while (opts.kind === 'demo' && this.importing?.folder === `${demoId(opts.input)}-demo`) {
+        while (opts.kind === 'demo' && this.importing?.folder === (opts.outputDir ? path.basename(opts.outputDir) : `${demoId(opts.input)}-demo`)) {
             await this.importing.stop('It was opened in Studio while it was being read');
         }
         const s = new Session({ ...this.sessionOptions(opts), namesForMatch: (id) => this.savedTeamNames(id) });
@@ -722,6 +728,7 @@ class App {
         const reload = async () => {
             await refreshModules(id);
             this.importing?.refreshModules();
+            for (const { reading } of this.replacing.values()) reading?.refreshModules();
             const s = this.session;
             if (s) {
                 s.refreshModules(registry);
@@ -813,7 +820,9 @@ class App {
                 }
                 if (!recording) throw new Error('recording is unavailable');
                 this.selectInput();
-                await this.startSession({ ...recording, speed: body.mode === 'final' ? FINAL_SPEED : 1 });
+                // A replay plays in the folder it was opened from: a replaced broadcast is not <matchId>-demo.
+                const outputDir = recording.kind === 'demo' ? { outputDir: match.dir } : {};
+                await this.startSession({ ...recording, ...outputDir, speed: body.mode === 'final' ? FINAL_SPEED : 1 });
                 return {};
             }
             case 'finished-match': {
@@ -1016,6 +1025,7 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
         app.closing = true;
         await app.sessionChange;
         await app.importing?.stop('The app was closed before it was fully read. Retry to read it again');
+        await stopReplacements(app);
         try {
             if (app.session) {
                 app.log(`saving match ${app.session.id} before exit`);
@@ -1034,6 +1044,7 @@ await once(server, 'listening');
 args.port = server.address().port;
 app.log(`broadcast: http://127.0.0.1:${args.port}/broadcast`);
 app.log(`control:  http://127.0.0.1:${args.port}/control`);
+recoverReplacements(app);
 if (args.dev) app.watchModule(args.dev);
 if (app.settings.followConsole === true && !args.noLog) await app.startObserverLog();
 if (args.match) {

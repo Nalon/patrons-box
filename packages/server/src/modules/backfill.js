@@ -45,6 +45,7 @@ export class Backfill {
         this.active = active;
         this.status = new Map();
         this.queue = Promise.resolve();
+        this.working = null; // the match folder being prepared
     }
 
     add(id, requests, inputs, stillWanted = () => true) {
@@ -69,7 +70,7 @@ export class Backfill {
             const recording = findRecording(match, this.data);
             if (!recording) { status.skipped++; continue; }
             const input = recording.kind === 'demo' ? 'replay' : 'cdn';
-            if (inputs.includes(input) && missingRequests(dir, requests, input).length) jobs.push({ match, dir, recording, input });
+            if (inputs.includes(input) && missingRequests(dir, requests, input).length) jobs.push({ match, dir });
         }
         status.total = jobs.length;
         if (!jobs.length) return;
@@ -79,9 +80,15 @@ export class Backfill {
         while (jobs.length && stillWanted()) {
             const next = jobs.findIndex(({ match }) => !this.active(match));
             if (next < 0) { await setTimeout(1000, undefined, { ref: false }); continue; }
-            const [{ match, dir, recording, input }] = jobs.splice(next, 1);
+            const [{ match, dir }] = jobs.splice(next, 1);
             const name = path.basename(match);
+            this.working = match;
             try {
+                // Look again: a broadcast may have been replaced with its replay since the jobs were listed.
+                const recording = findRecording(match, this.data);
+                if (!recording) throw new Error('Its recording is no longer there');
+                const input = recording.kind === 'demo' ? 'replay' : 'cdn';
+                if (!inputs.includes(input)) continue;
                 const pending = missingRequests(dir, requests, input);
                 if (!pending.length) continue;
                 const work = mkdtempSync(path.join(this.data, '_request-work-'));
@@ -102,6 +109,7 @@ export class Backfill {
             } catch (error) {
                 status.failures.push(`${name}: ${error.message}`);
             } finally {
+                this.working = null;
                 status.done++;
             }
         }

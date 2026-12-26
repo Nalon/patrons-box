@@ -151,6 +151,14 @@ Use **Match IDs** to download one or many replays. Paste comma-, space-, or newl
 
 On a match, **More → Re-extract data** runs `POST /api/matches/<folder>/reextract` (rebuild from the retained recording, clear that folder’s caches, reload the report). In **Matches**, **More → Refresh report data** runs `POST /api/cache/refresh`. Reports can also pass `forceRefresh` / `?refresh=1`.
 
+**Replacing a partial broadcast with the full replay.** A broadcast you joined late, or that has gaps, can be replaced with Valve's replay of the same match once Valve has published it: `POST /api/matches/<folder>/replace-with-replay`. The match keeps its place in **Matches**, its team names, start time, tags, series, opponent and notes. Its data, reports and module tallies then come from the whole match.
+
+- The replay is downloaded (or taken from `data/_replays/`) and read in the background, so a live match and the graphics carry on. If anything fails, such as a lookup limit or an expired replay, the match stays as it was and you can try again.
+- It is refused while the match is open in Studio, pinned to the graphics, being imported or being re-extracted. Clear or unpin it first.
+- **The recorded broadcast is deleted** when the replay takes its place. The replay contains the whole match, but there is no way back to the recording.
+- Producer corrections are not applied to the replay. They are kept in `manual.before-replace.jsonl`, next to where `manual.jsonl` was.
+- A copy of the same match you imported by Match ID (`<matchId>-demo`) stays as it is.
+
 The app looks up the replay with the Deadlock API and downloads the recording from Valve into `data/_replays/<id>.dem.compressed`. Download progress appears in **Matches**. If the lookup fails or the replay is unavailable, download it in the game client. Under **Add match → Local Replay File**, drop a `.dem` or `.dem.bz2` file on the dropzone or click it to browse (`.dem.zst` and `.dem.compressed` work too, up to 4 GB). The dialog shows the file name and size, with **Replace** and **Clear**. Choose **Read final stats** (default) or **Follow along**, then select **Upload replay**. The file streams to `POST /api/replay-upload?name=<file>&mode=<final|follow>` as `application/octet-stream`. A progress bar tracks the upload and switches to **Ingesting replay…** once every byte is sent. **Cancel upload** stops an upload in flight. When the replay is ready, **Open match** opens the new match. The dialog explains each rejection: the file isn't a Deadlock demo (`400`), another upload is already running (`409`), the file is over 4 GB (`413`), the page isn't the local producer page (`403`), or the connection dropped. The app keeps a copy with the match. The game client usually saves replays in `Steam\steamapps\common\Deadlock\game\citadel\replays\`. Older bzip2 recordings require the `bzip2` program, which comes with Git for Windows.
 
 Local replays are sent to `POST /api/replay-upload`, which streams the file straight to disk (it is never held in memory) and opens it as the next match:
@@ -205,11 +213,11 @@ If the broadcast server stops answering or falls behind, the match shows **Waiti
 
 ## Data written (`data/<matchId_key>/`)
 
-- `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. All recordings are kept.
+- `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. All recordings are kept, except a broadcast you replace with its full replay.
 - `extract/index.json` lists the extracted items, row counts, sizes, game build when available, tool version and extraction status. For a recorded broadcast, `gaps` lists the pieces missing from the recording (`from` is the first missing piece, `to` the one where reading went on, 3 seconds each; `to` is `null` if nothing after it could be read). An empty list means nothing is missing between the first and the last piece. Reading or re-extracting a recording with a gap covers both sides of it. Replays have no `gaps` entry.
 - `extract/standard/<item>.jsonl.zst` contains the standard data and `extract/requested/` contains data requested by modules. [Generated data reference](data-reference.md)
 - `modules/soul-tracker/` contains the soul tracker’s tallies and producer corrections. The match event journal lives at `events.jsonl` (not under a module folder).
-- `meta.json` contains times, status, last clock, team names, team totals, and optional operator annotations (`tags`, `series`, `opponent`, `notes`).
+- `meta.json` contains times, status, last clock, team names, team totals, and optional operator annotations (`tags`, `series`, `opponent`, `notes`). `replacedFrom` and `replacedAt` say that a broadcast was replaced with its replay, and when.
 
 `data/_hero-icons/` holds the cached hero minimap icons and hero list. The match library includes replay files from `data/_replays/` as soon as they finish downloading.
 

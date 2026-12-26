@@ -72,8 +72,9 @@ export function findRecording(match, data) {
     if (existsSync(descriptor)) {
         const { file } = JSON.parse(readFileSync(descriptor, 'utf8'));
         const candidate = path.resolve(path.dirname(descriptor), file);
-        const cached = replayFile(data, name.replace(/-demo$/, ''));
-        if ((path.dirname(candidate) === path.dirname(descriptor) || candidate === cached) && existsSync(candidate)) {
+        // A broadcast replaced with Valve's replay keeps its folder name: <matchId>_<key>, or <matchId>_<key>-replay.
+        const cached = [name.replace(/-demo$/, ''), /^(\d+)_\d+(-replay)?$/.exec(name)?.[1]].filter(Boolean).map((id) => replayFile(data, id));
+        if ((path.dirname(candidate) === path.dirname(descriptor) || cached.includes(candidate)) && existsSync(candidate)) {
             return { kind: 'demo', input: candidate };
         }
     }

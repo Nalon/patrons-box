@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A partial broadcast can be replaced with the full replay.** `POST /api/matches/<folder>/replace-with-replay` downloads Valve's replay of a recorded broadcast, reads it in the background and puts it in the same match folder. Team names, start time, tags, series, opponent and notes stay. The recorded broadcast is deleted once the replay has taken its place; until then a failure changes nothing. Producer corrections are kept in `manual.before-replace.jsonl` and not applied. The **More** menu does not have it yet.
 - Two downloads of the same replay at once share one, instead of writing over each other.
 - **Modules can use the app's look.** Two stylesheets come with the SDK: `/sdk/tokens.css` has the colours, fonts and spacing of the Archmother and Hidden King themes, and `/sdk/report.css` styles a whole report or control page. New modules made with `npm run module -- new` use them.
 - **Reports look like the rest of Matches.** The Soul, Parry and Map reports and the soul tracker's control page follow the app's theme. The bundled overlays use Barlow and the app's Amber and Sapphire. On `theme=light`, team colours and gains and losses are darker, so they are easier to read.
