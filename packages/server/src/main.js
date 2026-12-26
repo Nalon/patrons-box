@@ -20,7 +20,7 @@ import {
 import { parseConnectRequest } from './connect-input.js';
 import { startServer } from './http.js';
 import { canBrowse, pickDeadlockFile } from './pick-file.js';
-import { Session } from './session.js';
+import { FINAL_SPEED, Session } from './session.js';
 import { randomUUID } from 'node:crypto';
 import {
     moduleSettings, programSource, programSources, pruneBroadcastSources,
@@ -33,9 +33,6 @@ import { publicMatchId } from './modules/world.js';
 
 const DEFAULT_PORT = 8787;
 
-// "Final numbers" for a finished match: replay so fast that the clock is always past what has been read,
-// so the whole match is processed as quickly as it can be parsed (about a minute) and ends on the final tallies.
-const FINAL_SPEED = 1e6;
 /** A console.log untouched for this long is probably from an earlier launch. */
 const LOG_QUIET_MS = 15 * 60_000;
 
