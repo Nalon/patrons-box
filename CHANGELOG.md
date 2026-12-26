@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Stored matches can be deleted.** `DELETE /api/matches/<folder>` removes a match's folder and its downloaded replay, so the match no longer comes back as a download. A replay that another stored match uses is kept. A match that is open, pinned, being imported or waiting in the import queue is closed, unpinned, stopped or taken off the queue first; one that is downloading or being re-extracted is refused. If a file can't be deleted, the reply names it, and the match stays listed so you can try again. **Matches** has no button for this yet.
+- **Closing a match lets go of its recording at once.** The app went on reading a replay in the background after its match was closed, and a request for a live broadcast could still save a piece after that. Both now end before the match counts as closed.
 - **Modules can use the app's look.** Two stylesheets come with the SDK: `/sdk/tokens.css` has the colours, fonts and spacing of the Archmother and Hidden King themes, and `/sdk/report.css` styles a whole report or control page. New modules made with `npm run module -- new` use them.
 - **Reports look like the rest of Matches.** The Soul, Parry and Map reports and the soul tracker's control page follow the app's theme. The bundled overlays use Barlow and the app's Amber and Sapphire. On `theme=light`, team colours and gains and losses are darker, so they are easier to read.
 - **`ui.heroName` and `ui.itemName`** give modules the game's hero, item and ability names from an ID or an internal name. Something the tables don't have yet still gets a readable name. `npm run data:heroes` rebuilds the hero list after a patch. `ui.teamColor` returns the same colours as before.

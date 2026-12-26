@@ -199,13 +199,24 @@ Reports and control pages show a **Loading** spinner while they read a match, wi
 
 When you switch matches or stop the app with Ctrl+C, the current match is saved after it releases events held by clock sync. On a new match, check any team names carried over from the previous game. If the sides changed, select **Swap sides**, then **Save names**. Reopening a saved match restores its team names and producer corrections.
 
+### Deleting a match
+
+`DELETE /api/matches/<folder>` deletes a stored match for good: its recording, extracted data, module results, tags and notes. **Matches** has no button for it yet.
+
+- The downloaded replay in `data/_replays/` goes too, unless another stored match uses it. A replay you only downloaded can be deleted the same way.
+- If the match is active, it is cleared from Studio first. If the observer is still watching that broadcast, Following turns off, as with **Clear match**; otherwise the app would start recording it again.
+- If it is pinned, the graphics go back to the active match. If it is waiting in the import queue, it leaves the queue. If it is being read, reading stops and the queue shows that import as failed.
+- A match that is downloading or being re-extracted can't be deleted until that is done.
+- If Windows won't delete a file because another program has it open, the error names the file. Part of the match may be gone by then. It stays in **Matches** so you can close that program and delete it again.
+- Only files inside the data folder are deleted, never replays in the Deadlock folder. Copies in `data/_request-backup/` and `data/_reextract-backup/` are kept.
+
 ### When the live broadcast stalls
 
 If the broadcast server stops answering or falls behind, the match shows **Waiting for data** and the app keeps asking; you don't need to reconnect. It goes back to **Streaming** when data arrives. Graphics hold their last numbers meanwhile. A request that hangs is given up after 10 seconds. If a 3-second piece of the match never arrives, the app skips it once the server has moved past it: totals such as souls and KDA are right again straight away, but events from the missing seconds (a bag drop, a kill) are not recorded. **Waiting for data** also shows for a short while when a match ends, until the app can tell that it is over.
 
 ## Data written (`data/<matchId_key>/`)
 
-- `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. All recordings are kept.
+- `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. Recordings are kept until you delete the match.
 - `extract/index.json` lists the extracted items, row counts, sizes, game build when available, tool version and extraction status. For a recorded broadcast, `gaps` lists the pieces missing from the recording (`from` is the first missing piece, `to` the one where reading went on, 3 seconds each; `to` is `null` if nothing after it could be read). An empty list means nothing is missing between the first and the last piece. Reading or re-extracting a recording with a gap covers both sides of it. Replays have no `gaps` entry.
 - `extract/standard/<item>.jsonl.zst` contains the standard data and `extract/requested/` contains data requested by modules. [Generated data reference](data-reference.md)
 - `modules/soul-tracker/` contains the soul tracker’s tallies and producer corrections. The match event journal lives at `events.jsonl` (not under a module folder).

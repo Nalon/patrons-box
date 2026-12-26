@@ -199,7 +199,7 @@ data/<match>/
   meta.json                match info
 ```
 
-- **Recordings policy.** Keep all recordings. A CDN session archives the fragments it receives, including available backfill. Fragments that expired before the session started are unavailable. Each fragment is written to a temporary file and renamed, so an archived fragment is always complete. Requests time out after 10 seconds; the session then reports `waiting`, keeps retrying, and skips a fragment only when the CDN no longer has it (status `gap`). Reading an archive with missing fragments goes on at the next archived full fragment. `extract/index.json` lists what was missing as `gaps: [{ from, to }]`: `from` is the first missing fragment and `to` the one reading went on at (`null` if nothing after the gap could be read); fragments are 3 seconds each. `[]` means the archive had no gaps. Replays have no `gaps` entry, and neither do broadcasts extracted by an older version. `status` is `complete` either way: everything the archive holds was read.
+- **Recordings policy.** Keep all recordings until the producer deletes the match (section 15). A CDN session archives the fragments it receives, including available backfill. Fragments that expired before the session started are unavailable. Each fragment is written to a temporary file and renamed, so an archived fragment is always complete. Requests time out after 10 seconds; the session then reports `waiting`, keeps retrying, and skips a fragment only when the CDN no longer has it (status `gap`). Reading an archive with missing fragments goes on at the next archived full fragment. `extract/index.json` lists what was missing as `gaps: [{ from, to }]`: `from` is the first missing fragment and `to` the one reading went on at (`null` if nothing after the gap could be read); fragments are 3 seconds each. `[]` means the archive had no gaps. Replays have no `gaps` entry, and neither do broadcasts extracted by an older version. `status` is `complete` either way: everything the archive holds was read.
 - **Re-extraction backups.** The `npm run reextract` script copies each match's `extract/` and `meta.json` to `data/_reextract-backup/run-*/<folder>/` before core touches it, and puts back whichever is missing when a match fails or the run is interrupted (`packages/cli/lib/reextract-backup.mjs`). A process killed in the middle of the `extract/` swap leaves the old folder as `.extract-previous-*`; the next `reextractMatch` on that match restores it, or deletes it when the new extract is complete.
 - **Selective standard streams.** Extraction can write a subset of `standard/` (CLI `--use`, or the union of installed modules' `data.use`). `data.use: ["*"]` means every standard stream. `extract/index.json` records `standardItems: [...]` for the streams that were written; helpers `getExtractedStandardItems` / `findMissingStandardItems` detect gaps when module demands grow.
 - **Re-extraction.** `npm run reextract` and core `reextractMatch(dataDir, folder, opts)` rebuild standard extracts from retained recordings into a staging directory, then atomically swap `extract/`. Provenance and operator annotations on `meta.json` (`tags`, `series`, `opponent`, `notes`) are preserved, including changes saved while it runs. Replay parsing can run in a `worker_threads` Worker (`--worker` / `useWorker: true`) so the HTTP/WS loop stays responsive. Requested files contain indexed Zstandard frames for clock-bounded reads. A replay's file header supplies the game build when available. A missing build is recorded as `null`.
@@ -276,7 +276,7 @@ export default function setup(mod) {
 - **Errors are contained:** each call is wrapped; a module that keeps throwing is switched off for that match, and **Modules** says so. Slow modules are reported.
 - **Active match in the main process, stored matches in workers.** The active match runs through every enabled module in the app's own process. Stored matches (reports, a pinned overlay, exports, multi-match reads) are replayed in up to three worker threads (`packages/server/src/modules/stored-pool.js`), so a slow module can't hold up Studio or the live graphics. A module's reads always go to the same worker. A worker that answers nothing for 120 seconds is replaced, and the pages waiting on it get an error and retry.
 - **Finished matches are imported in their own worker.** A `final` import runs in one worker thread (`match-import.js` starts `import-worker.js`), beside the active match and without touching `App.session`. The worker runs the same `Session` class with every enabled Logic module, so `extract/`, `meta.json`, `events.jsonl` and `modules/<id>/` come out the same as when the match is opened. Changes to the installed modules and team names reach it while it reads.
-- **One writer per match folder.** Until the import is done, `App.importing` holds its folder, and the match list reports it as `downloaded`, so nothing opens a report on it, pins it, re-extracts it or prepares past-match data in it. An import of the active or pinned match fails with a reason. Opening a match that is being imported stops the worker first.
+- **One writer per match folder.** Until the import is done, `App.importing` holds its folder, and the match list reports it as `downloaded`, so nothing opens a report on it, pins it, re-extracts it or prepares past-match data in it. An import of the active or pinned match fails with a reason. Opening a match that is being imported stops the worker first. While a match is being deleted, `App.deletions` holds its folder and it counts as gone, and the deletion takes its turn in the same `App.sessionChange` queue as opening and closing matches. `Session.stop()` and `MatchImport.stop()` resolve once nothing reads the recording or writes to the folder anymore: parser, `bzip2`, CDN requests and write streams included.
 - **Only what a page needs is replayed.** A stored match runs through the module that was opened, plus any modules whose events it reads. Each worker caches the result per match and module, so editing one module doesn't discard the others.
 - **State can be lazy.** `mod.setState(() => state)` builds the state when it is next read (a page poll, a save or an export), not on every call.
 
@@ -413,6 +413,25 @@ Rules, in order:
 - When a request is rejected before its body was read, the server drains the rest for a grace period before closing the socket, so clients see the JSON error instead of a connection reset.
 
 Reply: `{ ok: true, match: { id, folder, filename, mode, size } }`.
+
+### Deleting a match
+
+**`DELETE /api/matches/<folder>`** (same origin check) calls `deleteMatch(app, folder)` in `packages/server/src/match-deletion.js`. Anything else that removes matches must call that function too, so there is one set of rules for what may be removed.
+
+1. **Check.** `assertSafeMatchId`, then: something is stored (a real folder in the data folder, or `_replays/<id>.dem.compressed` for `<id>-demo`), its real path is inside the data folder, it isn't downloading, and it isn't being re-extracted through the app. A refusal changes nothing.
+2. **Tear down.** Waiting imports of the match leave the queue and the overlay is unpinned. Then, in turn with other session changes, the active session is closed and an import reading the match is stopped.
+3. **Remove.** The folder goes first, then its `_replays` file: the one with its own ID (`<id>-demo`) and the one `recording/replay.json` names. A file that another match folder refers to in either way, or that an import has yet to read, stays. Each removal is retried for a moment and then checked. If the folder can't be removed completely, its `meta.json` is put back, so it stays listed and can be deleted again.
+4. **Tell.** The match list and analytics caches are invalidated and `matches` is broadcast to control clients, after a failure too. Closing or unpinning also sends `hello` to every client.
+
+Two requests for the same folder share one deletion. Reply: `{ ok: true, deleted: "<folder>", deletedCachedReplay: boolean }`, or `{ error }`:
+
+| Status | When |
+|---|---|
+| `400` | The folder name is invalid (path separators, `..`, a leading `_`, …) |
+| `403` | The request doesn't come from the local producer page |
+| `404` | Nothing is stored under that name; links don't count |
+| `409` | It is downloading or being re-extracted, or its replay is really outside the data folder (`_replays` is a link) |
+| `500` | The disk refused. The message names the path and the error code |
 
 ## 16. Repository layout
 

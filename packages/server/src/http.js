@@ -17,6 +17,7 @@
 //   POST /api/matches/import-batch {matches, mode?}                enqueue many finished match IDs (default mode: final)
 //   POST /api/import-remove {items: [{batchId, matchId}]} | {all}  take waiting imports off the queue
 //   GET  /api/matches/<id>, /api/matches/<id>/events.jsonl
+//   DELETE /api/matches/<id>                                       delete a stored match -> {ok, deleted, deletedCachedReplay}
 //   POST /api/matches/<id>/annotations                             update tags / series / opponent / notes
 //   POST /api/matches/<id>/reextract                               re-extract a stored match from its recording
 //   POST /api/cache/refresh {folder?}                              invalidate analytics memory + on-disk summary caches
@@ -37,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { createZstdDecompress } from 'node:zlib';
 import { annotationsFromMeta, eventLogFile, filterStoredMatches, stringify } from '@patrons-box/core';
+import { deleteMatch } from './match-deletion.js';
 import { routeModules } from './modules/browser.js';
 import { invalidateCaches } from './modules/cache.js';
 import { matchSearchIndex } from './modules/library.js';
@@ -278,6 +280,10 @@ export function startServer(app, port, options = {}) {
                 return json(res, 200, result);
             }
             const mm = /^\/api\/matches\/([^/]+)(\/events\.jsonl)?$/.exec(p);
+            if (req.method === 'DELETE' && mm && !mm[2]) {
+                if (!fromApp(req)) return json(res, 403, { error: 'Open the local producer page to change settings' });
+                return json(res, 200, await deleteMatch(app, assertSafeMatchId(decodeURIComponent(mm[1]))));
+            }
             if (req.method === 'GET' && mm) {
                 const id = assertSafeMatchId(decodeURIComponent(mm[1]));
                 const match = app.getMatch(id);
