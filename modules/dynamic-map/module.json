@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "author": "Nalon",
   "github": "https://github.com/Nalon/patrons-box/tree/main/modules/dynamic-map",
-  "description": "The Midtown minimap rebuilt from the game state: every hero, objective health, zip lines, troopers, camps, buffs, Mid Boss, the Unstable Rift and the urn, live or at any moment of the match.",
+  "description": "The Midtown minimap rebuilt from the game state: objectives with their health, zip lines, troopers, camps, sinners, buffs, shops, Mid Boss, the Unstable Rift, the urn and every hero, live or at any moment of the match.",
   "license": "Apache-2.0",
   "api": "^1.0.0",
   "kind": "logic",

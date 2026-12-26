@@ -61,7 +61,7 @@ test('every module needs an author (a GitHub username) and a GitHub link', async
     }
 });
 
-test('every module needs a description of 10 to 200 characters', async (t) => {
+test('every module needs a description of 10 to 250 characters', async (t) => {
     const root = scratch(t);
     const { dir } = createModule({ author: 'test-author', github: 'https://github.com/test-author/modules', id: 'described', root });
     const file = path.join(dir, 'module.json');
@@ -73,12 +73,12 @@ test('every module needs a description of 10 to 200 characters', async (t) => {
         ['not text', 12345678901, /description should be string/],
         ['empty', '', /description should NOT be shorter than 10 characters/],
         ['9 characters', 'a'.repeat(9), /description should NOT be shorter than 10 characters/],
-        ['only spaces', ' '.repeat(10), /description must be 10 to 200 characters/],
-        ['only line breaks and tabs', '\n\t'.repeat(10), /description must be 10 to 200 characters/],
+        ['only spaces', ' '.repeat(10), /description must be 10 to 250 characters/],
+        ['only line breaks and tabs', '\n\t'.repeat(10), /description must be 10 to 250 characters/],
         ['short with spaces around it', '   abc   ', /description should NOT be shorter than 10 characters/],
-        ['short with enough spaces around it to reach 10', '   short   ', /description must be 10 to 200 characters/],
-        ['9 characters with spaces around them', `  ${'a'.repeat(9)}  `, /description must be 10 to 200 characters/],
-        ['201 characters', 'a'.repeat(201), /description should NOT be longer than 200 characters/],
+        ['short with enough spaces around it to reach 10', '   short   ', /description must be 10 to 250 characters/],
+        ['9 characters with spaces around them', `  ${'a'.repeat(9)}  `, /description must be 10 to 250 characters/],
+        ['251 characters', 'a'.repeat(251), /description should NOT be longer than 250 characters/],
     ]) {
         write(description);
         assert.throws(() => readManifest(dir), message, name);
@@ -90,7 +90,7 @@ test('every module needs a description of 10 to 200 characters', async (t) => {
     assert.equal(modules.size, 0);
     assert.deepEqual(errors.map(({ id }) => id), ['described']);
 
-    for (const description of ['a'.repeat(10), 'a'.repeat(200), `  ${'a'.repeat(10)}  `, 'Shows the latest kill.']) {
+    for (const description of ['a'.repeat(10), 'a'.repeat(250), `  ${'a'.repeat(10)}  `, 'Shows the latest kill.']) {
         write(description);
         assert.equal(readManifest(dir).manifest.description, description);
         assert.deepEqual((await checkModule(dir)).errors, []);
