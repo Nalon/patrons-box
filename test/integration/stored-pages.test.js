@@ -62,7 +62,7 @@ test('stored match pages load off the main thread and return the same data as th
     };
 
     // What the active match shows is the reference for the same match once it is stored.
-    await post('finished-match', { match: 123, mode: 'final' });
+    await post('replay', { kind: 'demo', input: replay, mode: 'final' });
     await waitFinished(server, 10000);
     const table = await feedOf('/m/soul-tracker/table');
     const active = await server.get(`${table}/snapshot`);

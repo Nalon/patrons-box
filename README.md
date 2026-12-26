@@ -62,7 +62,7 @@ To work on the producer UI, keep `npm start` running and run `npm run dev:ui` be
 
 To make a module, run `npm run module -- new <id>` (add `--kind logic` or `--kind analytics` when needed). Then run `npm run module -- dev <id>` and `npm run module -- test <id>`. Every module needs a complete, non-empty `README.md`. See the [module guide](docs/module-guide.md).
 
-Each match retains its recording and a compressed extract in `extract/standard/` and `extract/requested/`. Use `npm run reextract` to rebuild existing matches from their recordings after closing the app; staging swaps `extract/` atomically and keeps `meta.json` provenance and annotations. Pass `--use kills,damage` for selective streams, `--all` for every standard stream, or `--worker` to parse off the main event loop. Modules may declare `data.use: ["*"]` for the full standard set.
+Each match retains its recording and a compressed extract in `extract/standard/` and `extract/requested/`. Use `npm run reextract` to rebuild existing matches from their recordings after closing the app; it copies `extract/` and `meta.json` to `data/_reextract-backup/` first, staging swaps `extract/` atomically and keeps `meta.json` provenance and annotations. Pass `--use kills,damage` for selective streams, `--all` for every standard stream, or `--worker` to parse off the main event loop. Modules may declare `data.use: ["*"]` for the full standard set.
 
 **Documentation:** PR authors update docs in their change’s scope; QA gates doc completeness before merge.
 

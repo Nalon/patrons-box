@@ -261,7 +261,7 @@ test('waiting imports can be removed from the queue, started ones cannot', async
     assert.ok(!existsSync(path.join(data, '829-demo')) && !existsSync(path.join(data, '830-demo')));
 });
 
-test('a batch reads every match to its end, and never cuts off the match before it', async (t) => {
+test('a batch reads every match to its end, and never cuts off the active match', async (t) => {
     const { server, post, data } = await prepare(t);
     const ids = ['801', '802', '803'];
     mkdirSync(path.dirname(replayFile(data, 1)), { recursive: true });
@@ -273,14 +273,10 @@ test('a batch reads every match to its end, and never cuts off the match before 
     assert.equal(batch.status, 202);
 
     const statusOf = async (id) => (await server.get('/api/matches/import-queue')).queue.find((row) => row.matchId === id)?.status;
-    for (let i = 0; i < 100 && await statusOf('803') !== 'waiting'; i++) await delay(50);
-    await delay(500);
-    assert.deepEqual([await statusOf('802'), await statusOf('803')], ['waiting', 'waiting'], 'both are downloaded, neither is read yet');
-    assert.equal((await server.get('/api/state')).session.id, '801', 'the match being followed stays open');
-
-    await post('clear-match', {});
     for (let i = 0; i < 300 && await statusOf('803') !== 'done'; i++) await delay(100);
     assert.deepEqual([await statusOf('802'), await statusOf('803')], ['done', 'done']);
+    const { session } = await server.get('/api/state');
+    assert.deepEqual([session.id, session.status.state], ['801', 'replaying'], 'the match being followed plays on');
     for (const id of ['802', '803']) {
         const index = JSON.parse(readFileSync(path.join(data, `${id}-demo`, 'extract', 'index.json'), 'utf8'));
         assert.equal(index.status, 'complete', `match ${id} was read to its end`);
