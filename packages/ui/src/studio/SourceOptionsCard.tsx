@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { AppSettings, CatalogModule, ModuleSource } from '@/api/types';
+import { SourceUrlField } from '@/components/SourceUrlField';
 import { playerChoices } from '@/lib/players';
 import { byGroup, optionField, presetValues, sameValues } from '@/lib/sourceOptions';
-import { followingUrl, sourceUrl } from '@/lib/urls';
+import { dedicatedUrl } from '@/lib/urls';
 import { useLive } from '@/state/LiveStore';
 
 type Values = Record<string, string>;
@@ -57,9 +58,6 @@ function SourceForm({ path, mod, source, onDraft }: {
   }, [path, draft, dirty, onDraft]);
   useEffect(() => () => onDraft(path, null), [path, onDraft]);
 
-  const relative = fixed || !options.length ? sourceUrl(path, settings, snapshot?.program ?? '') : followingUrl(path);
-  const full = `${window.location.origin}${relative}`;
-
   const save = async () => {
     setBusy(true);
     try {
@@ -70,15 +68,6 @@ function SourceForm({ path, mod, source, onDraft }: {
       /* notified */
     } finally {
       setBusy(false);
-    }
-  };
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(full);
-      notify('Source URL copied');
-    } catch {
-      notify('Copy the URL from the field', true);
     }
   };
 
@@ -150,11 +139,7 @@ function SourceForm({ path, mod, source, onDraft }: {
       <div className="source-url">
         <label className="source-url-row">
           <span className="legend">Dedicated OBS URL</span>
-          <span className="input-combo">
-            <input type="text" readOnly value={full} aria-label="Source URL" />
-            <button type="button" className="secondary" onClick={() => void copy()}>Copy</button>
-            <a className="button-link" href={relative} target="_blank" rel="noopener noreferrer">Open ↗</a>
-          </span>
+          <SourceUrlField url={dedicatedUrl(path, source, settings, snapshot?.program ?? '', fixed)} label="Source URL" />
         </label>
         {options.length ? (
           <>

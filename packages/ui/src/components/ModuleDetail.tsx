@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import type { CatalogModule, ManagerModule } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
 import { ModuleSettingsForm } from '@/components/ModuleSettingsForm';
-import { sourcePath, withTheme } from '@/lib/urls';
+import { SourceUrlField } from '@/components/SourceUrlField';
+import { dedicatedUrl, sourcePath, withTheme } from '@/lib/urls';
 import { useLive } from '@/state/LiveStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -80,13 +81,23 @@ export function ModuleDetail({ row, catalog, onAction }: {
         <section className="detail-section">
           <header><h2>Browser sources</h2><p>Graphics you can put on Program.</p></header>
           <div className="source-list">
-            {sources.map((source) => (
-              <div className="source-list-row" key={source.id}>
-                <strong>{source.title}</strong>
-                <span className="muted">{source.size.join(' × ')}</span>
-                {catalog ? <Link className="button-link" to="/" state={{ source: sourcePath(row.id, source.id) }}>Configure in Studio →</Link> : null}
-              </div>
-            ))}
+            {sources.map((source) => {
+              const path = sourcePath(row.id, source.id);
+              return (
+                <div className="source-list-row" key={source.id}>
+                  <div className="source-list-name">
+                    <strong>{source.title}</strong>
+                    <span className="muted">{source.size.join(' × ')}</span>
+                  </div>
+                  {catalog ? (
+                    <>
+                      <SourceUrlField url={dedicatedUrl(path, source, snapshot?.settings ?? {}, snapshot?.program ?? '')} label={`OBS URL of ${source.title}`} />
+                      <Link className="button-link" to="/" state={{ source: path }}>Configure in Studio →</Link>
+                    </>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         </section>
       ) : null}
