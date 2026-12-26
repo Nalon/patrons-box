@@ -12,9 +12,21 @@ import { routeKey } from '@/lib/urls';
 type PurposeFilter = 'all' | 'broadcast' | 'analytics';
 type StatusFilter = 'all' | 'enabled' | 'disabled';
 
-const PURPOSE_LABELS: Record<string, string> = { broadcast: 'Graphics', analytics: 'Reports', both: 'Graphics + reports' };
+const PURPOSE_LABELS: Record<string, string> = {
+  broadcast: 'Graphics',
+  analytics: 'Reports',
+  both: 'Graphics + reports',
+};
 
-function purposeOf(mod: CatalogModule | ManagerModule): 'broadcast' | 'analytics' | 'both' {
+const SECTION_TITLES: Record<'both' | 'broadcast' | 'analytics', string> = {
+  both: 'Graphics & reports',
+  broadcast: 'Graphics',
+  analytics: 'Reports',
+};
+
+type ModulePurpose = 'broadcast' | 'analytics' | 'both';
+
+function purposeOf(mod: CatalogModule | ManagerModule): ModulePurpose {
   if (mod.purpose === 'analytics' || mod.purpose === 'broadcast' || mod.purpose === 'both') return mod.purpose;
   const sources = 'sources' in mod ? (mod.sources?.length ?? 0) : 0;
   const inspections = 'inspections' in mod ? ((mod as CatalogModule).inspections?.length ?? 0) : 0;
@@ -23,8 +35,16 @@ function purposeOf(mod: CatalogModule | ManagerModule): 'broadcast' | 'analytics
   return 'broadcast';
 }
 
-function groupBucket(purpose: 'broadcast' | 'analytics' | 'both'): 'broadcast' | 'analytics' {
-  return purpose === 'analytics' ? 'analytics' : 'broadcast';
+function providesGraphics(purpose: ModulePurpose): boolean {
+  return purpose === 'broadcast' || purpose === 'both';
+}
+
+function providesReports(purpose: ModulePurpose): boolean {
+  return purpose === 'analytics' || purpose === 'both';
+}
+
+function sortModules<T extends { row: ManagerModule }>(items: T[]): T[] {
+  return [...items].sort((a, b) => Number(b.row.enabled) - Number(a.row.enabled) || a.row.name.localeCompare(b.row.name));
 }
 
 export function ModulesPage() {
@@ -57,15 +77,15 @@ export function ModulesPage() {
     return base.map((row) => {
       const catalog = catalogById.get(row.id);
       const purpose = purposeOf(catalog ?? row);
-      return { row, catalog, purpose, bucket: groupBucket(purpose) };
+      return { row, catalog, purpose };
     });
   }, [managerRows, modules, catalogById]);
 
   const filtered = useMemo(() => {
     const terms = searchTerms(deferredQuery);
     return rows.filter(({ purpose, row, catalog }) => {
-      if (purposeFilter === 'broadcast' && purpose === 'analytics') return false;
-      if (purposeFilter === 'analytics' && purpose === 'broadcast') return false;
+      if (purposeFilter === 'broadcast' && !providesGraphics(purpose)) return false;
+      if (purposeFilter === 'analytics' && !providesReports(purpose)) return false;
       if (statusFilter === 'enabled' && !row.enabled) return false;
       if (statusFilter === 'disabled' && row.enabled) return false;
       return matchesSearch([
@@ -84,12 +104,20 @@ export function ModulesPage() {
     });
   }, [rows, purposeFilter, statusFilter, deferredQuery]);
 
-  const broadcast = filtered
-    .filter((item) => item.bucket === 'broadcast')
-    .sort((a, b) => Number(b.row.enabled) - Number(a.row.enabled) || a.row.name.localeCompare(b.row.name));
-  const analytics = filtered
-    .filter((item) => item.bucket === 'analytics')
-    .sort((a, b) => Number(b.row.enabled) - Number(a.row.enabled) || a.row.name.localeCompare(b.row.name));
+  const sections = useMemo(() => {
+    if (purposeFilter === 'broadcast') {
+      return [{ title: SECTION_TITLES.broadcast, items: sortModules(filtered) }];
+    }
+    if (purposeFilter === 'analytics') {
+      return [{ title: SECTION_TITLES.analytics, items: sortModules(filtered) }];
+    }
+    return (['both', 'broadcast', 'analytics'] as const)
+      .map((purpose) => ({
+        title: SECTION_TITLES[purpose],
+        items: sortModules(filtered.filter((item) => item.purpose === purpose)),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [filtered, purposeFilter]);
 
   const selected = id ? rows.find((item) => item.row.id === id) ?? null : null;
 
@@ -166,23 +194,16 @@ export function ModulesPage() {
         </div>
       </div>
 
-      {purposeFilter !== 'analytics' ? (
+      {sections.map((section) => (
         <ModuleSection
-          title="Graphics"
-          items={broadcast}
+          key={section.title}
+          title={section.title}
+          items={section.items}
           onToggle={toggle}
         />
-      ) : null}
+      ))}
 
-      {purposeFilter !== 'broadcast' ? (
-        <ModuleSection
-          title="Reports only"
-          items={analytics}
-          onToggle={toggle}
-        />
-      ) : null}
-
-      {broadcast.length === 0 && analytics.length === 0 ? (
+      {filtered.length === 0 ? (
         <p className="empty-state muted" id="module-empty">
           {query.trim() ? `No modules match “${query.trim()}” with these filters.` : 'No modules match these filters.'}
         </p>

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Modules → Reports shows graphics+reports modules again.** The **Reports** filter hid every bundled module that also ships OBS sources, because those were filed only under **Graphics**. **Reports** now lists every module with a report (`purpose` `analytics` or `both`); **Graphics** lists every module with sources (`broadcast` or `both`). With **All** selected (the default), sections are labelled **Graphics & reports**, **Graphics**, and **Reports**.
+- **Bundled `dynamic-map` and `parry-tracker` are `1.0.0`**, matching `soul-tracker`.
 - **Stored matches can be deleted.** Select **Delete** in **Matches**, or **More → Delete match** on a match, and confirm. This (or `DELETE /api/matches/<folder>`) removes a match's folder and its downloaded replay, so the match no longer comes back as a download. A replay that another stored match uses is kept. A match that is open, pinned, being imported or waiting in the import queue is closed, unpinned, stopped or taken off the queue first; one that is downloading or being re-extracted is refused. If a file can't be deleted, the dialog names it, and the match stays listed so you can try again.
 - **Closing a match lets go of its recording at once.** The app went on reading a replay in the background after its match was closed, and a request for a live broadcast could still save a piece after that. Both now end before the match counts as closed.
 - **Modules can use the app's look.** Two stylesheets come with the SDK: `/sdk/tokens.css` has the colours, fonts and spacing of the Archmother and Hidden King themes, and `/sdk/report.css` styles a whole report or control page. New modules made with `npm run module -- new` use them.
