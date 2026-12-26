@@ -18,6 +18,7 @@ import {
     checkConsoleLog, consoleLogAt, defaultDataDir, DEFAULT_CDN_BASE, DEFAULT_TEAM_NAMES, demoId, findRecording, fetchReplay, HeroIcons,
     locateConsoleLog, ObserverLog, parseBroadcastInput, replayFile, writeJson,
 } from '@patrons-box/core';
+import { AutoPurge, changedAutoPurge, DEFAULT_AUTO_PURGE, savedAutoPurge } from './auto-purge.js';
 import { parseConnectRequest } from './connect-input.js';
 import { startServer } from './http.js';
 import { canBrowse, pickDeadlockFile } from './pick-file.js';
@@ -83,9 +84,10 @@ class App {
         this.args = args;
         mkdirSync(args.data, { recursive: true });
         this.settingsFile = path.join(args.data, 'settings.json');
-        this.settings = { broadcast: '', broadcastSources: [], teamNames: { ...DEFAULT_TEAM_NAMES } };
+        this.settings = { broadcast: '', broadcastSources: [], teamNames: { ...DEFAULT_TEAM_NAMES }, autoPurge: { ...DEFAULT_AUTO_PURGE } };
         if (existsSync(this.settingsFile)) Object.assign(this.settings, JSON.parse(readFileSync(this.settingsFile, 'utf8')));
         pruneBroadcastSources(this.settings);
+        this.settings.autoPurge = savedAutoPurge(this.settings.autoPurge);
         this.session = null;
         this.overlayMatch = null; // null = overlay follows the live match; otherwise a past match id
         this.observer = { log: null, lastUrl: null, anchor: null, stopped: false };
@@ -103,6 +105,8 @@ class App {
         this.fetching = null; // current import job (backward-compatible single-fetch snapshot)
         this.deletions = new Map(); // folder -> the deletion under way (match-deletion.js)
         this.reextracting = new Set(); // { folder } for each match whose extract is being rebuilt
+        this.autoPurge = new AutoPurge(this);
+        this.lastAutoPurge = null; // { at, deletedCount, skippedCount, errors } of the last pass since the app started
         this._matchesListCache = null; // { fingerprint, payload }
         setInterval(() => this.broadcast('matches', this.matchesPayload(), 'control'), 5000);
     }
@@ -436,6 +440,7 @@ class App {
                 teamNamesCarried: !!s?.teamNamesCarried,
                 fetching: this.fetching ?? null,
                 importQueue: this.importQueueStatus(),
+                lastAutoPurge: this.lastAutoPurge,
             } : {}),
         };
     }
@@ -895,6 +900,8 @@ class App {
                 return { sync: s.scheduler.status() };
             case 'settings': {
                 if ('broadcastBlank' in body && typeof body.broadcastBlank !== 'boolean') throw new Error('broadcastBlank must be true or false');
+                const purge = this.settings.autoPurge;
+                const nextPurge = 'autoPurge' in body ? changedAutoPurge(purge, body.autoPurge) : purge;
                 if ('broadcastSources' in body) {
                     syncBroadcastSettings(this.settings, { broadcastSources: body.broadcastSources });
                 } else if ('broadcast' in body) {
@@ -925,8 +932,10 @@ class App {
                     if (s) this.storeMatchTeams(s, names);
                     this.settings.teamNames = names;
                 }
+                this.settings.autoPurge = nextPurge;
                 this.saveSettings();
                 this.helloAll();
+                if (nextPurge.enabled && (!purge.enabled || nextPurge.days < purge.days)) this.autoPurge.run();
                 return { settings: this.settings, program: programSource(this.settings) };
             }
             case 'source-settings': {
@@ -1020,6 +1029,7 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.on(sig, async () => {
         if (app.closing) return;
         app.closing = true;
+        app.autoPurge.stop();
         await app.sessionChange;
         await app.importing?.stop('The app was closed before it was fully read. Retry to read it again');
         try {
@@ -1053,3 +1063,5 @@ else if (args.url) await app.startSession({ kind: 'broadcast', input: args.url }
 else if (!app.session) app.log(app.followLog
     ? 'waiting for the observer to open a match from the Watch tab (or paste a URL on the control page)'
     : 'Following is off: add a match on the control page, or turn Following on to open the observer\'s live match');
+// Last, so the match the app was started with is open or queued by now.
+app.autoPurge.start();

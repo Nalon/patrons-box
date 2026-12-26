@@ -210,6 +210,15 @@ When you switch matches or stop the app with Ctrl+C, the current match is saved 
 - If Windows won't delete a file because another program has it open, the error names the file. Part of the match may be gone by then. It stays in **Matches** so you can close that program and delete it again.
 - Only files inside the data folder are deleted, never replays in the Deadlock folder. Copies in `data/_request-backup/` and `data/_reextract-backup/` are kept.
 
+### Auto-purge of old matches
+
+Auto-purge is **off by default**. When you turn it on (settings API for now; **Matches** has no control yet), the app deletes stored matches older than the number of days you set (1–3650), including replays you only downloaded.
+
+- Age is when the match was first opened (`startedAt` in `meta.json`), not when it was last updated. A download-only replay uses the file's modification time.
+- The live match, a match pinned to graphics, and one that is downloading, waiting in the import queue, being read, or being re-extracted are left alone. A match with no usable date is left alone too.
+- A pass runs when the app starts (if enabled), about every hour, and when you enable it or lower the number of days. `GET /api/matches/purge-preview?days=N` shows how many would go before you confirm.
+- If a file can't be deleted, that match is skipped and named in `lastAutoPurge.errors`; the rest still go.
+
 ### When the live broadcast stalls
 
 If the broadcast server stops answering or falls behind, the match shows **Waiting for data** and the app keeps asking; you don't need to reconnect. It goes back to **Streaming** when data arrives. Graphics hold their last numbers meanwhile. A request that hangs is given up after 10 seconds. If a 3-second piece of the match never arrives, the app skips it once the server has moved past it: totals such as souls and KDA are right again straight away, but events from the missing seconds (a bag drop, a kill) are not recorded. **Waiting for data** also shows for a short while when a match ends, until the app can tell that it is over.

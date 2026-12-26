@@ -75,7 +75,7 @@ async function run(app, folder) {
 }
 
 /** Throws unless there is something to delete, all of it is inside the data folder, and nothing else is writing it. */
-function assertDeletable(app, folder) {
+export function assertDeletable(app, folder) {
     const data = app.args.data;
     const ids = cachedReplayIds(data, folder);
     if (app.importQueue.some((job) => job.status === 'downloading' && ids.has(job.matchId))) {
@@ -106,7 +106,7 @@ function storedReplay(data, id) {
 }
 
 /** The IDs of the downloaded replays a match folder may read: its own, and the one its `replay.json` names. */
-function cachedReplayIds(data, folder) {
+export function cachedReplayIds(data, folder) {
     const ids = new Set();
     const own = /^(\d{1,12})-demo$/.exec(folder)?.[1];
     if (own) ids.add(own);
