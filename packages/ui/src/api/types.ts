@@ -88,6 +88,15 @@ export type ManagerModule = {
   } | null;
 };
 
+/** Recording coverage on stored broadcast/archive rows (omitted for live, demos, replacedFrom). */
+export type MatchCoverage = {
+  partial: boolean;
+  reasons: Array<'late-start' | 'gaps' | 'ended-early'>;
+  recordedFromClock: number | null;
+  recordedToClock: number | null;
+  gapCount: number;
+};
+
 export type MatchRow = {
   id: string;
   folder: string;
@@ -107,6 +116,8 @@ export type MatchRow = {
   replacedFrom?: 'broadcast' | string;
   /** ISO time of that replacement. */
   replacedAt?: string;
+  /** Present on stored broadcast/archive matches that are not live and not already replaced. */
+  coverage?: MatchCoverage;
 };
 
 /** WebSocket `replace-progress` payload for POST /api/matches/<folder>/replace-with-replay. */
@@ -138,14 +149,22 @@ export type MatchSearchIndexRow = {
   heroes: Array<number | string>;
 };
 
+/** FIFO finished-match import, or a projected replace-with-replay job (`kind: 'replace'`). */
 export type ImportQueueItem = {
-  batchId: string;
+  /** Present on finished-match FIFO rows; omitted on `kind: 'replace'`. */
+  batchId?: string;
   matchId: string;
   mode: string;
   status: string;
   error?: string | null;
   enqueuedAt?: number;
   updatedAt?: number;
+  /** Replace-with-replay projection from `importQueueStatus()`; omitted on FIFO imports. */
+  kind?: 'replace';
+  folder?: string;
+  stage?: 'lookup' | 'download' | 'ready' | 'waiting' | 'extracting' | 'done' | 'error';
+  received?: number | null;
+  total?: number | null;
 };
 
 export type SessionSync = {

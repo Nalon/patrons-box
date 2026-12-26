@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getJson, request } from '@/api/client';
 import { replayMatchId } from '@/api/replaceWithReplay';
-import type { ReplaceWithReplayResult } from '@/api/types';
+import type { MatchCoverage, ReplaceWithReplayResult } from '@/api/types';
 import { DeleteMatchDialog } from '@/components/DeleteMatchDialog';
 import { MatchDetailsDialog } from '@/components/MatchDetailsDialog';
 import { MatchLabels } from '@/components/MatchLabels';
@@ -10,7 +10,8 @@ import { Menu } from '@/components/Menu';
 import { ReplaceWithReplayDialog } from '@/components/ReplaceWithReplayDialog';
 import { ReportTabs } from '@/components/ReportTabs';
 import { TeamNames } from '@/components/TeamNames';
-import { clockText } from '@/lib/clock';
+import { clockText, recordedClockRange } from '@/lib/clock';
+import { coverageReasonText } from '@/lib/coverage';
 import { isRunning, kindLabel, stateLabel } from '@/lib/match';
 import { matchReports } from '@/lib/reports';
 import { withTheme } from '@/lib/urls';
@@ -35,6 +36,8 @@ type MatchDetail = {
   };
   teamNames?: { 2?: string; 3?: string };
   recording?: string | null;
+  /** Present on stored broadcast/archive matches that are not live and not already replaced. */
+  coverage?: MatchCoverage;
 };
 
 export function MatchPage() {
@@ -70,6 +73,12 @@ function MatchView({ folder }: { folder: string }) {
   const progress = replaceProgress[folder];
   const replacing = !!progress && progress.stage !== 'done' && progress.stage !== 'error';
   const canGetFullReplay = kind === 'broadcast' || kind === 'archive';
+  const coverage = row?.coverage ?? detail?.coverage;
+  const partial = coverage?.partial === true;
+  const partialReasons = coverageReasonText(coverage);
+  const recordedRange = coverage?.recordedFromClock != null
+    ? recordedClockRange(coverage.recordedFromClock, coverage.recordedToClock)
+    : '';
   const matchId = replayMatchId(row?.id ?? detail?.id ?? folder);
 
   const load = useCallback(async () => {
@@ -242,6 +251,27 @@ function MatchView({ folder }: { folder: string }) {
           </Menu>
         </div>
       </div>
+
+      {partial && !replacing ? (
+        <div className="notice warning partial-banner" role="status" id="partial-recording-banner">
+          <div className="partial-banner-copy">
+            <strong>Partial recording</strong>
+            <p>
+              {[partialReasons, recordedRange ? `Recorded ${recordedRange}` : ''].filter(Boolean).join(' · ')
+                || 'This broadcast did not capture the whole match.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            disabled={live || unread || reextracting || removing}
+            title={live ? 'Not while this is the active match' : 'Download Valve’s full replay and replace this partial recording'}
+            onClick={() => setReplacingOpen(true)}
+          >
+            Get full replay
+          </button>
+        </div>
+      ) : null}
 
       {reports.length && !replacing ? <ReportTabs reports={reports} hrefFor={hrefFor} revision={revision} unloaded={removing} /> : (
         <div className="empty-state">

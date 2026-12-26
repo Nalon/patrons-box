@@ -217,6 +217,37 @@
   min-width: 62px;
 }
 
+.match-row-actions .replace-button {
+  position: relative;
+  z-index: 1;
+}
+
+.partial-tag {
+  color: var(--warning);
+}
+
+.partial-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  border-top: 1px solid var(--seam);
+  border-bottom: 1px solid var(--seam);
+}
+
+.partial-banner-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.partial-banner-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .match-labels {
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -646,6 +677,10 @@
     gap: 2px 14px;
     padding-block: 9px;
     padding-right: 226px;
+  }
+
+  .match-row.partial {
+    padding-right: 340px;
   }
 
   .match-row-teams {
