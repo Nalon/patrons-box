@@ -441,19 +441,32 @@
 
 .source-list-row {
   display: grid;
-  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  min-height: 42px;
-  padding: 6px var(--gutter);
+  gap: 7px 14px;
+  padding: 10px var(--gutter) 11px;
 }
 
 .source-list-row + .source-list-row {
   border-top: 1px solid var(--seam);
 }
 
-.source-list-row strong {
+/* The name has its own line, so the whole URL fits beside the keys. */
+.source-list-name {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+
+.source-list-name strong {
   font-weight: 500;
+}
+
+.source-list-row input {
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
 .report-toggles {
@@ -600,10 +613,6 @@
   }
 
   .source-list-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .source-list-row .button-link {
-    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

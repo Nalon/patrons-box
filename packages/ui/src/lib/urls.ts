@@ -1,4 +1,4 @@
-import type { AppSettings, ThemeName } from '@/api/types';
+import type { AppSettings, ModuleSource, ThemeName } from '@/api/types';
 
 export function sourcePath(moduleId: string, sourceId: string): string {
   return `/m/${moduleId}/${sourceId}`;
@@ -16,9 +16,12 @@ export function sourceUrl(path: string, settings: AppSettings, program: string):
   return options.size ? `${path}?${options}` : path;
 }
 
-/** The address of a source page that keeps following the options saved in Studio. */
-export function followingUrl(path: string): string {
-  return `${path}?options=saved`;
+/**
+ * The address of a source page as its own OBS browser source. It keeps following the options saved in Studio,
+ * unless the source has none or the options saved now are kept `fixed` in it.
+ */
+export function dedicatedUrl(path: string, source: ModuleSource, settings: AppSettings, program: string, fixed = false): string {
+  return fixed || !source.options?.length ? sourceUrl(path, settings, program) : `${path}?options=saved`;
 }
 
 export function withTheme(path: string, theme: ThemeName): string {
