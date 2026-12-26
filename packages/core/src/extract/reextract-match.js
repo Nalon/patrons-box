@@ -79,8 +79,8 @@ export async function reextractMatch(dataDir, folder, opts = {}) {
     const recording = findRecording(matchDir, dataDir);
     if (!recording) throw new Error(`No recording retained for ${path.basename(matchDir)}`);
 
-    const oldMeta = readJson(path.join(matchDir, 'meta.json')) ?? {};
-    const annotations = annotationsFromMeta(oldMeta);
+    const metaFile = path.join(matchDir, 'meta.json');
+    const startMeta = readJson(metaFile) ?? {};
     const stageRoot = path.join(matchDir, `.staging-${randomUUID()}`);
     const stageMatch = path.join(stageRoot, 'match');
     mkdirSync(stageMatch, { recursive: true });
@@ -92,7 +92,7 @@ export async function reextractMatch(dataDir, folder, opts = {}) {
             items,
             all: opts.all,
             onProgress: opts.onProgress,
-            matchId: oldMeta.id ?? path.basename(matchDir).replace(/-demo$/, '').replace(/-replay$/, ''),
+            matchId: startMeta.id ?? path.basename(matchDir).replace(/-demo$/, '').replace(/-replay$/, ''),
         });
 
         // Carry forward any requested-extract index entries from the live match.
@@ -114,6 +114,8 @@ export async function reextractMatch(dataDir, folder, opts = {}) {
 
         replaceExtractDir(matchDir, path.join(stageMatch, 'extract'));
 
+        // Read again: tags, notes or team names may have been saved while the recording was being read.
+        const oldMeta = readJson(metaFile) ?? startMeta;
         const refreshed = {
             matchClock: oldMeta.matchClock ?? null,
             gameStart: oldMeta.gameStart ?? null,
@@ -122,8 +124,8 @@ export async function reextractMatch(dataDir, folder, opts = {}) {
             players: oldMeta.players ?? 0,
         };
         const merged = mergeReextractMeta(oldMeta, refreshed);
-        Object.assign(merged, annotations);
-        writeJson(path.join(matchDir, 'meta.json'), merged);
+        Object.assign(merged, annotationsFromMeta(oldMeta));
+        writeJson(metaFile, merged);
 
         opts.onProgress?.({ stage: 'reextract-complete', items: result.items });
         return {

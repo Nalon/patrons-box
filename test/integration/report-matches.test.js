@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { freePort, startServer } from '../../packages/cli/lib/inputs.mjs';
+import { startServer } from '../../packages/cli/lib/inputs.mjs';
 
 const library = fileURLToPath(new URL('../fixtures/match-library/matches', import.meta.url));
 const configOf = (html, name) => JSON.parse(Buffer.from(new RegExp(`<meta name="${name}" content="([\\w-]+)">`).exec(html)[1], 'base64url').toString('utf8'));
@@ -26,7 +26,7 @@ test('a report only gets as many matches as it declares, and only ones it can re
         inspection: [{ id: 'one', title: 'One', page: 'control/one.html' }, { id: 'more', title: 'More', page: 'control/more.html', matches: 'many' }],
     }));
     writeFileSync(path.join(root, 'modules.lock.json'), JSON.stringify({ version: 1, modules: { form: { enabled: true } } }));
-    server = await startServer({ port: await freePort(), data, modules: path.join(root, 'modules'), input: { args: [] } });
+    server = await startServer({ data, modules: path.join(root, 'modules'), input: { args: [] } });
 
     const open = async (route, dest = 'iframe') => {
         const response = await fetch(`${server.base}/m/form/${route}`, { headers: { 'sec-fetch-dest': dest } });

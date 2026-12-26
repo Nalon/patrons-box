@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { zstdCompressSync } from 'node:zlib';
 import { replayFile } from '@patrons-box/core';
 import { createModule } from '@patrons-box/server/authoring';
-import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 
 const publicDir = fileURLToPath(new URL('../../packages/server/public', import.meta.url));
 const fixtureDem = fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url));
@@ -37,7 +37,7 @@ async function prepare(t) {
     mkdirSync(path.dirname(replay), { recursive: true });
     cpSync(fixtureDem, replay);
 
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const post = async (route, body, status = 200) => {
         const response = await fetch(`${server.base}/api/${route}`, {
             method: 'POST',

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { replayFile } from '@patrons-box/core';
-import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 
 const publicDir = fileURLToPath(new URL('../../packages/server/public', import.meta.url));
 
@@ -87,7 +87,7 @@ test('multi-page inspection uses a full-page shell for document navigations', as
     mkdirSync(path.dirname(replay), { recursive: true });
     cpSync(fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url)), replay);
 
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const post = async (route, body) => {
         const response = await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });
         const result = await response.json();
@@ -175,7 +175,7 @@ test('served shell config keeps non-ASCII titles for the browser decoder', async
     }));
     mkdirSync(data, { recursive: true });
 
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const shell = await (await fetch(`${server.base}/m/resume/inspect-overview?match=demo-folder&theme=archmother`, {
         headers: { 'sec-fetch-dest': 'document' },
     })).text();
@@ -208,7 +208,7 @@ test('a single report opened as a page of its own gets the match picker too', as
     }));
     mkdirSync(data, { recursive: true });
 
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const page = await (await fetch(`${server.base}/m/ledger/inspect?match=missing`, {
         headers: { 'sec-fetch-dest': 'document' },
     })).text();

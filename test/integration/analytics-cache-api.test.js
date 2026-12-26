@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { zstdCompressSync } from 'node:zlib';
 import { replayFile } from '@patrons-box/core';
 import { createModule } from '@patrons-box/server/authoring';
-import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 import { SUMMARY_CACHE_FILE } from '../../packages/server/src/modules/cache.js';
 
 const fixtureDem = fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url));
@@ -57,7 +57,7 @@ async function prepare(t) {
         requests: [],
     }, null, 2));
 
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const post = async (route, body, status = 200) => {
         const response = await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });
         const result = await response.json();

@@ -135,7 +135,7 @@ npm start -- --match 151783842 --speed 1          ...or play at real time (follo
 npm start -- --demo test/fixtures/livetest_partial.dem --speed 4    replay a .dem (plain or compressed; --final works too)
 npm start -- --archive data/<matchId_key> --speed 4                 replay an archived broadcast
 ```
-Other options: `--port 8787`, `--data ./data`, `--log <console.log>`, `--no-log`, `--cdn <base>`.
+Other options: `--port 8787` (`0` takes any free port and prints the address), `--data ./data`, `--log <console.log>`, `--no-log`, `--cdn <base>`.
 
 ## Adding and reopening matches
 
