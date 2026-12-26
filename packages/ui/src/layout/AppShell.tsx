@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import type { Snapshot } from '@/api/types';
 import { Icon } from '@/components/Icon';
@@ -30,14 +30,17 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const { connection, matchCount, moduleCount, toasts, dismissToast } = useLive();
   const queue = useImportQueue();
   const location = useLocation();
-  const [iconHidden, setIconHidden] = useState(true);
+  const [loadedIcon, setLoadedIcon] = useState('');
+  const iconRef = useRef<HTMLImageElement>(null);
   const [buhSrc, setBuhSrc] = useState<string | null>(null);
   const clicksRef = useRef<number[]>([]);
   const buhReadyAt = useRef(0);
   const [queueOpen, setQueueOpen] = useState(false);
 
-  useEffect(() => {
-    setIconHidden(true);
+  // A cached portrait can be complete before its load event reaches React.
+  useLayoutEffect(() => {
+    const icon = iconRef.current;
+    if (icon?.complete && icon.naturalWidth > 0) setLoadedIcon(themeIconUrl);
   }, [themeIconUrl]);
 
   const onLogoClick = () => {
@@ -75,14 +78,16 @@ export function AppShell({ children }: { children?: ReactNode }) {
               <span className="brand-mark" aria-hidden="true">
                 <i /><i /><i />
                 <img
+                  key={themeIconUrl}
+                  ref={iconRef}
                   src={themeIconUrl}
                   alt=""
                   width={36}
                   height={36}
                   referrerPolicy="no-referrer"
-                  hidden={iconHidden}
-                  onLoad={() => setIconHidden(false)}
-                  onError={() => setIconHidden(true)}
+                  hidden={loadedIcon !== themeIconUrl}
+                  onLoad={() => setLoadedIcon(themeIconUrl)}
+                  onError={() => setLoadedIcon('')}
                 />
               </span>
             </button>
