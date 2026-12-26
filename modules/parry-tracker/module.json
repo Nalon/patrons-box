@@ -2,7 +2,7 @@
   "$schema": "/schema/module.schema.json",
   "id": "parry-tracker",
   "name": "Parry tracker",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "author": "Nalon",
   "github": "https://github.com/Nalon/patrons-box/tree/main/modules/parry-tracker",
   "description": "How often each player got parried, who parried them, the damage they took while parried, how much of it was the +25% parry amplification, and how much came from Rebuttal.",
