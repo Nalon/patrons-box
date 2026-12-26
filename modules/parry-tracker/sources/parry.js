@@ -1,6 +1,11 @@
 // @ts-check
 // Shared by the sources and the report: reading the server's tally and splitting the extra damage.
 
+import { ui } from '/sdk/module.js';
+
+/** The item's name in the game. */
+export const REBUTTAL = ui.itemName('upgrade_melee_rebuttal');
+
 const percent = (/** @type {unknown} */ value, /** @type {number} */ fallback) => {
     const p = Number(value);
     return value === 0 ? 0 : Number.isFinite(p) && p > 0 ? p : fallback;

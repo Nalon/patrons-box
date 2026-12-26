@@ -26,7 +26,7 @@ In **Modules → Dynamic map**, the settings are grouped:
 
 Each layer has its own switch. These cover both Patron phases, shrines, walkers, lane and base guardians, destroyed objectives, zip lines, lane shops and Curiosity shops, neutral camps, Sinner’s Sacrifices, bridge buffs, Mid Boss, Rejuvenator crystals, the Unstable Rift, troopers, Rift troopers, Rem-enhanced troopers, the urn, allies, and enemies. Objective markers fill according to their recorded health.
 
-Open a match in **Matches** and choose the **Map replay** tab. It shows one match at a time (`"matches": "single"`). It shows the team names and the clock in a header card, the map, the perspective and layer toggles (pills that light up when shown), and a player that stays in view at the bottom. These controls change only that report.
+Open a match in **Matches** and choose the **Map replay** tab. It shows one match at a time (`"matches": "single"`). It shows the team names and the clock, the map, the perspective and layer toggles (keys that light up when shown), and a player that stays in view at the bottom. These controls change only that report. The page has the app's look and theme (`/sdk/report.css`); the map keeps the colours of the game's minimap.
 
 - **Play** (or Space) plays the match on the map from the moment shown, at 0.5× to 16×. Pressed at the end, it starts from the beginning of the segment. The slider jumps to any moment, also while playing. Pauses in the match are skipped.
 - **Segment**: drag the two handles under the slider, type **From** and **to** (`12:34`), or use **Start here** and **End here** (`[` and `]`) at the moment shown. The segment then loops; turn **Loop** off to play it once. **Whole match** clears it.
