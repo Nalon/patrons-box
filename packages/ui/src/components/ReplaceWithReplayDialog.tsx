@@ -38,21 +38,33 @@ export function ReplaceWithReplayDialog({
   onSuccess: (result: ReplaceWithReplayResult) => void;
 }) {
   const titleId = useId();
-  const { replaceProgress, clearReplaceProgress, notify } = useLive();
+  const { replaceProgress, clearReplaceProgress } = useLive();
   const progress = replaceProgress[folder];
-  const [step, setStep] = useState<Step>(() => (inFlight(progress) ? 'progress' : 'confirm'));
+  const [step, setStep] = useState<Step>(() => {
+    if (inFlight(progress)) return 'progress';
+    if (progress?.stage === 'error') return 'error';
+    return 'confirm';
+  });
   const [error, setError] = useState(progress?.stage === 'error' ? (progress.error ?? 'Replace failed') : '');
   const [busy, setBusy] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
   const closed = useRef(false);
-  // Keep the latest handlers without re-subscribing the run effect.
+  // Keep the latest handlers without re-subscribing effects.
   const onSuccessRef = useRef(onSuccess);
   const onCloseRef = useRef(onClose);
   onSuccessRef.current = onSuccess;
   onCloseRef.current = onClose;
 
   const locked = step === 'progress' && (busy || inFlight(progress));
+
+  /** Close the dialog. Clearing progress on error dismisses prevents a duplicate toast in MatchPage. */
+  const dismiss = () => {
+    if (step === 'error') clearReplaceProgress(folder);
+    onClose();
+  };
+  const dismissRef = useRef(dismiss);
+  dismissRef.current = dismiss;
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -64,7 +76,7 @@ export function ReplaceWithReplayDialog({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (locked) return;
-      onCloseRef.current();
+      dismissRef.current();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -77,12 +89,23 @@ export function ReplaceWithReplayDialog({
     if (inFlight(progress) && step === 'confirm') setStep('progress');
   }, [progress, step]);
 
-  // Surface a WS error that arrived while the dialog was closed, then cleared.
+  // Reopened (or background) dialog: surface a WS error into the error step without toasting.
   useEffect(() => {
-    if (progress?.stage === 'error' && step === 'progress' && !busy) {
+    if (progress?.stage === 'error' && step === 'progress') {
       setError(progress.error ?? 'Replace failed');
       setStep('error');
+      setBusy(false);
     }
+  }, [progress, step]);
+
+  // Swap finished while this dialog is only watching (reopened after Continue in background):
+  // the owner instance already called onSuccess and cleared progress, or WS reported done.
+  // Only auto-close after we have seen an in-flight stage, so a fresh open does not bounce shut.
+  const sawFlight = useRef(false);
+  useEffect(() => {
+    if (inFlight(progress) || busy) sawFlight.current = true;
+    if (!sawFlight.current || busy || step !== 'progress' || closed.current) return;
+    if (progress?.stage === 'done' || !progress) onCloseRef.current();
   }, [progress, step, busy]);
 
   const run = async () => {
@@ -99,8 +122,7 @@ export function ReplaceWithReplayDialog({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Replace failed';
       if (closed.current) {
-        notify(message, true);
-        clearReplaceProgress(folder);
+        // MatchPage toasts from WS `error` when the dialog is closed; do not double-toast here.
         return;
       }
       setError(message);
@@ -131,7 +153,7 @@ export function ReplaceWithReplayDialog({
       className="dialog-backdrop"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !locked) onClose();
+        if (event.target === event.currentTarget && !locked) dismiss();
       }}
     >
       <div
@@ -159,7 +181,7 @@ export function ReplaceWithReplayDialog({
             </ul>
             <p className="muted">This can take a few minutes. You can leave this page; the swap continues in the background.</p>
             <div className="actions dialog-actions">
-              <button type="button" className="text-button" onClick={onClose}>Cancel</button>
+              <button type="button" className="text-button" onClick={dismiss}>Cancel</button>
               <button type="button" className="primary" onClick={() => void run()}>Get full replay</button>
             </div>
           </>
@@ -190,7 +212,7 @@ export function ReplaceWithReplayDialog({
               and reappears if you open <strong>Get full replay</strong> again.
             </p>
             <div className="actions dialog-actions">
-              <button type="button" className="secondary" onClick={onClose}>Continue in background</button>
+              <button type="button" className="secondary" onClick={dismiss}>Continue in background</button>
             </div>
           </>
         ) : null}
@@ -202,7 +224,7 @@ export function ReplaceWithReplayDialog({
               <p>The partial match was not changed.</p>
             </div>
             <div className="actions dialog-actions">
-              <button type="button" className="text-button" onClick={onClose}>Cancel</button>
+              <button type="button" className="text-button" onClick={dismiss}>Cancel</button>
               <button type="button" className="primary" onClick={retry}>Retry</button>
             </div>
           </>

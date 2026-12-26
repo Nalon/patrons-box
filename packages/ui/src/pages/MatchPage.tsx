@@ -77,21 +77,22 @@ function MatchView({ folder }: { folder: string }) {
   }, [folder]);
   useEffect(() => { void load(); }, [load, state, kind]);
 
-  // Background swap finished while the dialog was closed: refresh reports and toast once.
+  // Terminal replace-progress: always close any open dialog on done; toast errors only when the dialog is closed.
   useEffect(() => {
-    if (!progress || replacingOpen) return;
+    if (!progress) return;
     if (progress.stage === 'done') {
       const key = `done:${folder}:${progress.matchId}`;
-      if (handledReplace.current === key) {
-        clearReplaceProgress(folder);
-        return;
+      if (handledReplace.current !== key) {
+        handledReplace.current = key;
+        notify(`Match ${progress.matchId} now uses the full replay`);
+        void load();
+        setRevision((value) => value + 1);
       }
-      handledReplace.current = key;
-      notify(`Match ${progress.matchId} now uses the full replay`);
       clearReplaceProgress(folder);
-      void load();
-      setRevision((value) => value + 1);
+      setReplacingOpen(false);
     } else if (progress.stage === 'error') {
+      // Dialog open: it shows the error; dismissing clears progress. Background: toast once.
+      if (replacingOpen) return;
       const key = `error:${folder}:${progress.error ?? ''}`;
       if (handledReplace.current === key) {
         clearReplaceProgress(folder);
@@ -140,13 +141,14 @@ function MatchView({ folder }: { folder: string }) {
     if (handledReplace.current !== key) {
       handledReplace.current = key;
       notify(`Match ${result.matchId} now uses the full replay`);
+      void load();
+      setRevision((value) => value + 1);
     }
     if (result.archivedManualCorrections) {
       notify('Prior manual corrections were backed up to manual.before-replace.jsonl');
     }
     clearReplaceProgress(folder);
-    void load();
-    setRevision((value) => value + 1);
+    setReplacingOpen(false);
   };
 
   if (missing && !row && !detail) {
