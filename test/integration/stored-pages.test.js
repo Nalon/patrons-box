@@ -27,7 +27,7 @@ function installSlowModule(modules) {
         });
     }\n`);
     writeFileSync(path.join(folder, 'module.json'), JSON.stringify({
-        id: 'slow-lab', name: 'Slow lab', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', kind: 'logic', permissions: ['logic'], server: 'server/index.js',
+        id: 'slow-lab', name: 'Slow lab', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'logic', permissions: ['logic'], server: 'server/index.js',
         data: { use: ['kills', 'slow-lab.count'], inputs: ['replay', 'cdn'] }, sources: [], inspection: { title: 'Slow', page: 'control/page.html' },
     }));
 }

@@ -4,6 +4,7 @@
   "name": "Input Lab",
   "author": "Nalon",
   "github": "https://github.com/Nalon/patrons-box",
+  "description": "Test fixture: shows each player's inputs and hero aim.",
   "version": "1.0.0",
   "api": "^1.0.0",
   "kind": "sources",

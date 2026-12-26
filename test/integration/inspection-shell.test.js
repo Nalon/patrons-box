@@ -157,7 +157,7 @@ test('served shell config keeps non-ASCII titles for the browser decoder', async
     const modules = path.join(root, 'modules');
     mkdirSync(path.join(modules, 'resume'), { recursive: true });
     writeFileSync(path.join(modules, 'resume', 'module.json'), JSON.stringify({
-        id: 'resume', name: 'Résumé du match — café', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules',
+        id: 'resume', name: 'Résumé du match — café', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test',
         kind: 'logic', purpose: 'analytics', permissions: ['logic'], server: 'server.js',
         data: { use: [], inputs: ['replay', 'cdn'] },
         sources: [],
@@ -194,7 +194,7 @@ test('a single report opened as a page of its own gets the match picker too', as
     const modules = path.join(root, 'modules');
     mkdirSync(path.join(modules, 'ledger'), { recursive: true });
     writeFileSync(path.join(modules, 'ledger', 'module.json'), JSON.stringify({
-        id: 'ledger', name: 'Ledger', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules',
+        id: 'ledger', name: 'Ledger', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test',
         kind: 'logic', purpose: 'analytics', permissions: ['logic'], server: 'server.js',
         data: { use: [], inputs: ['replay', 'cdn'] },
         sources: [],

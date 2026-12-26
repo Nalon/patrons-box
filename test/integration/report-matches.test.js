@@ -21,7 +21,7 @@ test('a report only gets as many matches as it declares, and only ones it can re
     mkdirSync(path.join(folder, 'control'), { recursive: true });
     for (const name of ['one', 'more']) writeFileSync(path.join(folder, 'control', `${name}.html`), `<!doctype html><title>${name}</title>`);
     writeFileSync(path.join(folder, 'module.json'), JSON.stringify({
-        id: 'form', name: 'Form', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', kind: 'sources',
+        id: 'form', name: 'Form', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'sources',
         data: { use: ['match', 'players'], inputs: ['replay'] }, sources: [],
         inspection: [{ id: 'one', title: 'One', page: 'control/one.html' }, { id: 'more', title: 'More', page: 'control/more.html', matches: 'many' }],
     }));

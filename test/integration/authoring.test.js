@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { createModule } from '@patrons-box/server/authoring';
 import { checkModule } from '@patrons-box/server/check';
-import { loadModules } from '@patrons-box/server/modules';
+import { loadModules, readManifest } from '@patrons-box/server/modules';
 
 function scratch(t) {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-authoring-'));
@@ -58,6 +58,42 @@ test('every module needs an author (a GitHub username) and a GitHub link', async
         const { ok, errors } = await checkModule(dir);
         assert.equal(ok, false, `${key}=${value}`);
         assert.match(errors.join('\n'), new RegExp(key), `${key}=${value}`);
+    }
+});
+
+test('every module needs a description of 10 to 200 characters', async (t) => {
+    const root = scratch(t);
+    const { dir } = createModule({ author: 'test-author', github: 'https://github.com/test-author/modules', id: 'described', root });
+    const file = path.join(dir, 'module.json');
+    const manifest = JSON.parse(readFileSync(file, 'utf8'));
+    const write = (description) => writeFileSync(file, JSON.stringify({ ...manifest, description }, null, 2));
+
+    for (const [name, description, message] of [
+        ['missing', undefined, /should have required property 'description'/],
+        ['not text', 12345678901, /description should be string/],
+        ['empty', '', /description should NOT be shorter than 10 characters/],
+        ['9 characters', 'a'.repeat(9), /description should NOT be shorter than 10 characters/],
+        ['only spaces', ' '.repeat(10), /description must be 10 to 200 characters/],
+        ['only line breaks and tabs', '\n\t'.repeat(10), /description must be 10 to 200 characters/],
+        ['short with spaces around it', '   abc   ', /description should NOT be shorter than 10 characters/],
+        ['short with enough spaces around it to reach 10', '   short   ', /description must be 10 to 200 characters/],
+        ['9 characters with spaces around them', `  ${'a'.repeat(9)}  `, /description must be 10 to 200 characters/],
+        ['201 characters', 'a'.repeat(201), /description should NOT be longer than 200 characters/],
+    ]) {
+        write(description);
+        assert.throws(() => readManifest(dir), message, name);
+        const { ok, errors } = await checkModule(dir);
+        assert.equal(ok, false, name);
+        assert.match(errors.join('\n'), message, name);
+    }
+    const { modules, errors } = await loadModules(root);
+    assert.equal(modules.size, 0);
+    assert.deepEqual(errors.map(({ id }) => id), ['described']);
+
+    for (const description of ['a'.repeat(10), 'a'.repeat(200), `  ${'a'.repeat(10)}  `, 'Shows the latest kill.']) {
+        write(description);
+        assert.equal(readManifest(dir).manifest.description, description);
+        assert.deepEqual((await checkModule(dir)).errors, []);
     }
 });
 

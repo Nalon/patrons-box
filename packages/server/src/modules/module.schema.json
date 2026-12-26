@@ -4,7 +4,7 @@
   "title": "Patron's Box module manifest",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "name", "version", "author", "github", "api", "kind", "data", "sources"],
+  "required": ["id", "name", "version", "author", "github", "description", "api", "kind", "data", "sources"],
   "properties": {
     "$schema": { "type": "string" },
     "id": { "$ref": "#/definitions/id" },
@@ -15,7 +15,7 @@
     "purpose": { "enum": ["broadcast", "analytics", "both"] },
     "author": { "type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$", "description": "Who made the module: their GitHub username, without @. Required." },
     "github": { "type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+(?:/[^\\s]*)?$", "description": "Where the module is hosted on GitHub: https://github.com/<owner>/<repo>, optionally down to the module folder. Required." },
-    "description": { "type": "string" },
+    "description": { "type": "string", "minLength": 10, "maxLength": 200, "description": "What the module does, in 10 to 200 characters. Spaces at the start and end don't count towards the minimum. Required." },
     "license": { "type": "string" },
     "control": { "type": ["string", "null"] },
     "inspection": {

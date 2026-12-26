@@ -98,6 +98,7 @@ Rules that keep modules portable:
 |---|---|
 | `id` | Unique, lower-case, `a-z0-9-`. Used in URLs and folders |
 | `author`, `github` | Required: the author's GitHub username and the GitHub URL where the module is hosted |
+| `description` | Required: what the module does, in 10 to 200 characters |
 | `version` | Semver. Importing a newer version upgrades |
 | `api` | Which module API versions it works with (semver range). The tool refuses modules it can't serve |
 | `kind` | `sources` or `logic` (section 1) |
