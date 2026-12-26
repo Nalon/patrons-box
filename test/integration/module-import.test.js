@@ -21,6 +21,8 @@ test('a reviewed folder and its ZIP have the same checksum and can be installed 
     const folder = await manager.inspect(source);
     const review = await manager.inspect(zip.target);
     assert.equal(folder.checksum, review.checksum);
+    const { version, author, github, description } = JSON.parse(readFileSync(path.join(source, 'module.json'), 'utf8'));
+    assert.deepEqual({ version: review.version, author: review.author, github: review.github, description: review.description }, { version, author, github, description });
     assert.equal(zip.checksum, review.checksum);
     assert.equal(review.requests.length, 2);
     assert.equal(registry.modules.has('input-lab'), false);

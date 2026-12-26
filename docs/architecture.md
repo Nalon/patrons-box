@@ -287,7 +287,7 @@ Logic callbacks run synchronously to preserve match order. A module can register
 | `logic` | Running a server script | **Not enforceable.** Server code can do anything the tool can (read files, use the network). The install dialog says so plainly, like installing any program |
 
 Importing someone else's module:
-1. The tool reads `module.json` and **shows** name, author, version, kind, data used and requested (with the extra size per match), permissions, the browser sources it adds, and a checksum of the package.
+1. The tool reads `module.json` and **shows** name, author, GitHub URL, description, version, kind, data used and requested (with the extra size per match), permissions, the browser sources it adds, and a checksum of the package.
 2. For `logic` modules, a clear warning: "This module runs code on this computer. Only import modules from people you trust."
 3. Only after confirmation is the module copied into `modules/<id>/`, switched on, and back-fill started. `modules.lock.json` records each installed module's version and checksum, so a setup can be reproduced on another PC.
 

@@ -10,6 +10,8 @@ import { ObserverLog, replayFile } from '@patrons-box/core';
 import { createModule } from '@patrons-box/server/authoring';
 import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 
+const metadata = ({ version, author, github, description }) => ({ version, author, github, description });
+
 test('a fresh install starts with a blank on-air source', async (t) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-blank-air-'));
     let server;
@@ -120,6 +122,7 @@ test('the control API reopens cached recordings and retains team names and page 
     assert.equal(disabled.enabled, false);
     assert.equal(disabled.name, 'Score Board');
     assert.deepEqual(disabled.sources.map(({ id }) => id), ['main']);
+    assert.deepEqual(metadata(disabled), metadata(JSON.parse(readFileSync(path.join(modules, 'score-board', 'module.json'), 'utf8'))));
     await post('module-manager/action', { id: 'score-board', action: 'enable' });
     assert.equal((await server.get('/api/state')).program, '');
     assert.deepEqual((await server.get('/api/state')).settings.sourcePositions[positionSource], position);
@@ -154,6 +157,13 @@ test('the control API reopens cached recordings and retains team names and page 
     }
     const catalog = await server.get('/api/modules');
     const tracker = catalog.modules.find(({ id }) => id === 'soul-tracker');
+    const { modules: rows } = await server.get('/api/module-manager/list');
+    for (const id of ['soul-tracker', 'score-board']) {
+        const declared = metadata(JSON.parse(readFileSync(path.join(modules, id, 'module.json'), 'utf8')));
+        assert.ok(Object.values(declared).every((value) => typeof value === 'string' && value), id);
+        assert.deepEqual(metadata(catalog.modules.find((module) => module.id === id)), declared);
+        assert.deepEqual(metadata(rows.find((module) => module.id === id)), declared);
+    }
     assert.deepEqual(tracker.inspections, [
         { title: 'Test match summary', path: '/m/soul-tracker/inspect-summary', enabled: true, matches: 'single' },
         { title: 'Test drops', path: '/m/soul-tracker/inspect-drops', enabled: true, matches: 'single' },
