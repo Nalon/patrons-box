@@ -89,6 +89,8 @@ The [generated data reference](data-reference.md) lists the standard items in `d
 
 **Other files per match:** `meta.json` (match ID, kind, teams' totals, players, `matchClock` (the last clock shown), `gameStart`, `clockAnchors` (the game's clock anchors, so a past match converts clock and tick the same way), state), `events.jsonl` (detected-event journal), and per-module files under `modules/<id>/` (e.g. soul-tracker's `state.json` with per-player tallies and the biggest drop).
 
+**Partial recording coverage (API):** for stored non-live `broadcast` / `archive` matches that have not been upgraded with `replacedFrom`, match list and detail responses may include `coverage: { partial, reasons, recordedFromClock, recordedToClock, gapCount }`. `reasons` lists `'late-start'`, `'gaps'`, and/or `'ended-early'`. Live recordings, `.dem` replays, and `replacedFrom: 'broadcast'` matches omit the field. See [architecture.md](architecture.md) (Partial recording coverage).
+
 **Live access:** the app's WebSocket and `/api/state` / `/api/events.jsonl` serve match status and the event journal; module CSV and other exports use `/api/modules/<id>/export/<name>`; see [operator guide](operator-guide.md).
 
 **Adding your own detector:** write a class with `onMessage(mp, ctx)` and/or `onPacket(ctx)` in `packages/core/src/extract/` and call `ctx.emit(type, data, tick)`. `ctx` gives `demo` (the deadem parser), `tick`, `controllerOfPawn`, `player`, `clockOf` and `roster`. Register it in `createDetectors()` in `packages/core/src/extract/create-detectors.js`. The scheduler releases events in step with the match clock, so the same detector works live and on replays. See [kills.js](../packages/core/src/extract/kills.js) for a small example.

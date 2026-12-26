@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { clockText, recordedClockRange } from '../../packages/ui/src/lib/clock.ts';
+import { coverageReasonLabels, coverageReasonText } from '../../packages/ui/src/lib/coverage.ts';
 import { isLiveBroadcast, isRunning, stateLabel, teamsLabel } from '../../packages/ui/src/lib/match.ts';
 import { playerChoices } from '../../packages/ui/src/lib/players.ts';
 import { byGroup, optionField, presetValues, sameValues } from '../../packages/ui/src/lib/sourceOptions.ts';
@@ -45,4 +47,16 @@ test('match labels separate live, replayed and interrupted matches', () => {
     assert.ok(!isLiveBroadcast({ kind: 'demo', status: { state: 'replaying' } }));
     assert.ok(!isLiveBroadcast(null));
     assert.equal(teamsLabel({ 2: 'Copper' }), 'Copper vs Archmother');
+});
+
+test('partial coverage reasons and recorded clock ranges', () => {
+    assert.deepEqual(coverageReasonLabels({ reasons: ['late-start', 'gaps', 'ended-early'], gapCount: 2 }), [
+        'Joined late', '2 gaps', 'Ended early',
+    ]);
+    assert.equal(coverageReasonLabels({ reasons: ['gaps'], gapCount: 1 })[0], '1 gap');
+    assert.equal(coverageReasonText({ reasons: ['late-start'], gapCount: 0 }), 'Joined late');
+    assert.equal(clockText(724), '12:04');
+    assert.equal(recordedClockRange(724, 2058), '12:04–34:18');
+    assert.equal(recordedClockRange(724, null), 'from 12:04');
+    assert.equal(recordedClockRange(null, 100), '');
 });

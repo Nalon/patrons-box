@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getJson, request } from '@/api/client';
 import { replayMatchId } from '@/api/replaceWithReplay';
-import type { ReplaceWithReplayResult } from '@/api/types';
+import type { MatchCoverage, ReplaceWithReplayResult } from '@/api/types';
 import { DeleteMatchDialog } from '@/components/DeleteMatchDialog';
 import { MatchDetailsDialog } from '@/components/MatchDetailsDialog';
 import { MatchLabels } from '@/components/MatchLabels';
@@ -10,7 +10,8 @@ import { Menu } from '@/components/Menu';
 import { ReplaceWithReplayDialog } from '@/components/ReplaceWithReplayDialog';
 import { ReportTabs } from '@/components/ReportTabs';
 import { TeamNames } from '@/components/TeamNames';
-import { clockText } from '@/lib/clock';
+import { clockText, recordedClockRange } from '@/lib/clock';
+import { coverageReasonText } from '@/lib/coverage';
 import { isRunning, kindLabel, stateLabel } from '@/lib/match';
 import { matchReports } from '@/lib/reports';
 import { withTheme } from '@/lib/urls';
@@ -35,6 +36,8 @@ type MatchDetail = {
   };
   teamNames?: { 2?: string; 3?: string };
   recording?: string | null;
+  /** Present on stored broadcast/archive matches that are not live and not already replaced. */
+  coverage?: MatchCoverage;
 };
 
 export function MatchPage() {
@@ -44,7 +47,10 @@ export function MatchPage() {
 }
 
 function MatchView({ folder }: { folder: string }) {
-  const { modules, snapshot, run, notify, replaceProgress, clearReplaceProgress } = useLive();
+  const {
+    modules, snapshot, run, notify, replaceProgress, clearReplaceProgress,
+    setReplaceDialogOpen, announceReplaceTerminal,
+  } = useLive();
   const { theme } = useTheme();
   const navigate = useNavigate();
   const [detail, setDetail] = useState<MatchDetail | null>(null);
@@ -56,7 +62,6 @@ function MatchView({ folder }: { folder: string }) {
   const [reextracting, setReextracting] = useState(false);
   const [replacingOpen, setReplacingOpen] = useState(false);
   const [revision, setRevision] = useState(0); // reloads the report after its data was rebuilt
-  const handledReplace = useRef<string | null>(null);
 
   const row = snapshot?.history?.matches?.find((match) => match.folder === folder);
   const overlay = snapshot?.history?.overlay ?? null;
@@ -70,6 +75,12 @@ function MatchView({ folder }: { folder: string }) {
   const progress = replaceProgress[folder];
   const replacing = !!progress && progress.stage !== 'done' && progress.stage !== 'error';
   const canGetFullReplay = kind === 'broadcast' || kind === 'archive';
+  const coverage = row?.coverage ?? detail?.coverage;
+  const partial = coverage?.partial === true;
+  const partialReasons = coverageReasonText(coverage);
+  const recordedRange = coverage?.recordedFromClock != null
+    ? recordedClockRange(coverage.recordedFromClock, coverage.recordedToClock)
+    : '';
   const matchId = replayMatchId(row?.id ?? detail?.id ?? folder);
 
   const load = useCallback(async () => {
@@ -83,32 +94,24 @@ function MatchView({ folder }: { folder: string }) {
   // A match being deleted already counts as gone on the server, so it can't be read again until that has failed.
   useEffect(() => { if (!removing) void load(); }, [load, state, kind, removing]);
 
-  // Terminal replace-progress: always close any open dialog on done; toast errors only when the dialog is closed.
+  // Suppress error toasts while this page's replace dialog is open (dialog shows the error instead).
+  useEffect(() => {
+    setReplaceDialogOpen(folder, replacingOpen);
+    return () => setReplaceDialogOpen(folder, false);
+  }, [folder, replacingOpen, setReplaceDialogOpen]);
+
+  // Terminal replace-progress: reload reports on done; toasts are owned by LiveStore.
   useEffect(() => {
     if (!progress) return;
     if (progress.stage === 'done') {
-      const key = `done:${folder}:${progress.matchId}`;
-      if (handledReplace.current !== key) {
-        handledReplace.current = key;
-        notify(`Match ${progress.matchId} now uses the full replay`);
-        void load();
-        setRevision((value) => value + 1);
-      }
+      void load();
+      setRevision((value) => value + 1);
       clearReplaceProgress(folder);
       setReplacingOpen(false);
-    } else if (progress.stage === 'error') {
-      // Dialog open: it shows the error; dismissing clears progress. Background: toast once.
-      if (replacingOpen) return;
-      const key = `error:${folder}:${progress.error ?? ''}`;
-      if (handledReplace.current === key) {
-        clearReplaceProgress(folder);
-        return;
-      }
-      handledReplace.current = key;
-      notify(progress.error ?? 'Replace failed', true);
+    } else if (progress.stage === 'error' && !replacingOpen) {
       clearReplaceProgress(folder);
     }
-  }, [progress, replacingOpen, folder, notify, clearReplaceProgress, load]);
+  }, [progress, replacingOpen, folder, clearReplaceProgress, load]);
 
   const inputKind = kind === 'demo' ? 'replay' : 'cdn';
   const readable = modules.filter((mod) => !mod.inputs?.length || mod.inputs.includes(inputKind));
@@ -143,13 +146,9 @@ function MatchView({ folder }: { folder: string }) {
   };
 
   const onReplaceSuccess = (result: ReplaceWithReplayResult) => {
-    const key = `done:${folder}:${result.matchId}`;
-    if (handledReplace.current !== key) {
-      handledReplace.current = key;
-      notify(`Match ${result.matchId} now uses the full replay`);
-      void load();
-      setRevision((value) => value + 1);
-    }
+    announceReplaceTerminal({ folder, matchId: result.matchId, stage: 'done' });
+    void load();
+    setRevision((value) => value + 1);
     if (result.archivedManualCorrections) {
       notify('Prior manual corrections were backed up to manual.before-replace.jsonl');
     }
@@ -242,6 +241,27 @@ function MatchView({ folder }: { folder: string }) {
           </Menu>
         </div>
       </div>
+
+      {partial && !replacing ? (
+        <div className="notice warning partial-banner" role="status" id="partial-recording-banner">
+          <div className="partial-banner-copy">
+            <strong>Partial recording</strong>
+            <p>
+              {[partialReasons, recordedRange ? `Recorded ${recordedRange}` : ''].filter(Boolean).join(' · ')
+                || 'This broadcast did not capture the whole match.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            disabled={live || unread || reextracting || removing}
+            title={live ? 'Not while this is the active match' : 'Download Valve’s full replay and replace this partial recording'}
+            onClick={() => setReplacingOpen(true)}
+          >
+            Get full replay
+          </button>
+        </div>
+      ) : null}
 
       {reports.length && !replacing ? <ReportTabs reports={reports} hrefFor={hrefFor} revision={revision} unloaded={removing} /> : (
         <div className="empty-state">

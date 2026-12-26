@@ -2,15 +2,18 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { normalizeAutoPurge } from '@/api/autoPurge';
 import { request } from '@/api/client';
-import type { MatchRow } from '@/api/types';
+import { replayMatchId } from '@/api/replaceWithReplay';
+import type { MatchRow, ReplaceWithReplayResult } from '@/api/types';
 import { AutoPurgeDialog } from '@/components/AutoPurgeDialog';
 import { DeleteMatchDialog } from '@/components/DeleteMatchDialog';
 import { MatchDetailsDialog } from '@/components/MatchDetailsDialog';
 import { MatchLabels } from '@/components/MatchLabels';
 import { Menu } from '@/components/Menu';
+import { ReplaceWithReplayDialog } from '@/components/ReplaceWithReplayDialog';
 import { SearchBar } from '@/components/SearchBar';
 import { TeamNames } from '@/components/TeamNames';
-import { clockText } from '@/lib/clock';
+import { clockText, recordedClockRange } from '@/lib/clock';
+import { coverageReasonText } from '@/lib/coverage';
 import { kindLabel, matchDate, stateLabel, teamsLabel } from '@/lib/match';
 import { compareReports } from '@/lib/reports';
 import {
@@ -31,8 +34,20 @@ function startedAtOf(match: MatchRow): number {
 /** Its data has been read and is no longer changing, so it can be pinned and compared. */
 const isReadable = (match: MatchRow) => !match.live && match.state !== 'downloaded';
 
+function rowClock(match: MatchRow): string {
+  const coverage = match.coverage;
+  if (coverage?.recordedFromClock != null) {
+    return recordedClockRange(coverage.recordedFromClock, coverage.recordedToClock);
+  }
+  const clock = clockText(match.matchClock);
+  return clock !== '--:--' ? clock : '';
+}
+
 export function MatchesPage() {
-  const { snapshot, modules, notify, command } = useLive();
+  const {
+    snapshot, modules, notify, command, replaceProgress, clearReplaceProgress,
+    setReplaceDialogOpen, announceReplaceTerminal,
+  } = useLive();
   const matches = snapshot?.history?.matches ?? [];
   const openAddMatch = useAddMatch();
   const navigate = useNavigate();
@@ -42,6 +57,7 @@ export function MatchesPage() {
   const [deleting, setDeleting] = useState<MatchRow | null>(null);
   const [pinning, setPinning] = useState<string | null>(null);
   const [purgeOpen, setPurgeOpen] = useState(false);
+  const [replacingFolder, setReplacingFolder] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const deferredQuery = useDeferredValue(query);
   const overlay = snapshot?.history?.overlay ?? null;
@@ -79,6 +95,25 @@ export function MatchesPage() {
     if (kept.length !== saved.length) setTicked(kept);
   }, [snapshot, deleting, searchParams]);
 
+  // Keep LiveStore's dialog-suppress set in sync so Retry/WS errors toast only when the dialog is closed.
+  useEffect(() => {
+    if (!replacingFolder) return;
+    setReplaceDialogOpen(replacingFolder, true);
+    return () => setReplaceDialogOpen(replacingFolder, false);
+  }, [replacingFolder, setReplaceDialogOpen]);
+
+  // Close the dialog and clear terminal progress; toasts are owned by LiveStore.announceReplaceTerminal.
+  useEffect(() => {
+    for (const [folder, progress] of Object.entries(replaceProgress)) {
+      if (progress.stage === 'done') {
+        clearReplaceProgress(folder);
+        if (replacingFolder === folder) setReplacingFolder(null);
+      } else if (progress.stage === 'error' && replacingFolder !== folder) {
+        clearReplaceProgress(folder);
+      }
+    }
+  }, [replaceProgress, replacingFolder, clearReplaceProgress]);
+
   const togglePin = async (match: MatchRow) => {
     const pinned = overlay === match.folder;
     setPinning(match.folder);
@@ -101,7 +136,19 @@ export function MatchesPage() {
     }
   };
 
+  const onReplaceSuccess = (result: ReplaceWithReplayResult) => {
+    const folder = replacingFolder;
+    if (!folder) return;
+    announceReplaceTerminal({ folder, matchId: result.matchId, stage: 'done' });
+    if (result.archivedManualCorrections) {
+      notify('Prior manual corrections were backed up to manual.before-replace.jsonl');
+    }
+    clearReplaceProgress(folder);
+    setReplacingFolder(null);
+  };
+
   const edited = editing ? rows.find((match) => match.folder === editing) : undefined;
+  const replacingMatch = replacingFolder ? rows.find((match) => match.folder === replacingFolder) : undefined;
 
   return (
     <div>
@@ -185,10 +232,14 @@ export function MatchesPage() {
           </div>
         ) : null}
         {visible.map((match) => {
-          const clock = clockText(match.matchClock);
+          const clock = rowClock(match);
           const pinned = overlay === match.folder;
+          const partial = match.coverage?.partial === true;
+          const reasons = coverageReasonText(match.coverage);
+          const progress = replaceProgress[match.folder];
+          const replacing = !!progress && progress.stage !== 'done' && progress.stage !== 'error';
           return (
-            <article className={`match-row${pinned ? ' pinned' : ''}${match.live ? ' live' : ''}`} key={match.folder} data-folder={match.folder}>
+            <article className={`match-row${pinned ? ' pinned' : ''}${match.live ? ' live' : ''}${partial ? ' partial' : ''}`} key={match.folder} data-folder={match.folder} data-partial={partial ? 'true' : undefined}>
               <div className="match-row-teams">
                 {canCompare ? (
                   <input
@@ -207,13 +258,29 @@ export function MatchesPage() {
               <span className="muted">{matchDate(match.startedAt)}</span>
               <span className="muted">{kindLabel(match.kind)}</span>
               <span className="muted">{stateLabel(match)}</span>
-              <span className="num">{clock !== '--:--' ? clock : ''}</span>
+              <span className="num" title={partial && reasons ? reasons : undefined}>{clock}</span>
               <span className="match-row-details">
                 {match.live ? <span className="tag good">Active</span> : null}
                 {pinned ? <span className="tag pinned-tag">Pinned</span> : null}
+                {partial ? (
+                  <span className="tag warning partial-tag" title={reasons || 'Partial recording'}>
+                    Partial{reasons ? ` · ${reasons}` : ''}
+                  </span>
+                ) : null}
                 <MatchLabels {...match} />
               </span>
               <div className="match-row-actions">
+                {partial ? (
+                  <button
+                    type="button"
+                    className="secondary replace-button"
+                    disabled={replacing}
+                    title={replacing ? 'Replacement already in progress' : 'Download Valve’s full replay and replace this partial recording'}
+                    onClick={() => setReplacingFolder(match.folder)}
+                  >
+                    {replacing ? 'Replacing…' : 'Get full replay'}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className={`pin-button${pinned ? ' on' : ''}`}
@@ -239,6 +306,15 @@ export function MatchesPage() {
       {edited ? <MatchDetailsDialog folder={edited.folder} initial={edited} onClose={() => setEditing(null)} /> : null}
       {deleting ? <DeleteMatchDialog match={deleting} onDeleted={() => setDeleting(null)} onClose={() => setDeleting(null)} /> : null}
       {purgeOpen ? <AutoPurgeDialog onClose={() => setPurgeOpen(false)} /> : null}
+      {replacingMatch ? (
+        <ReplaceWithReplayDialog
+          key={replacingMatch.folder}
+          folder={replacingMatch.folder}
+          matchId={replayMatchId(replacingMatch.id)}
+          onClose={() => setReplacingFolder(null)}
+          onSuccess={onReplaceSuccess}
+        />
+      ) : null}
     </div>
   );
 }

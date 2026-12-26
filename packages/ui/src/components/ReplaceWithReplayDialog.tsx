@@ -38,7 +38,7 @@ export function ReplaceWithReplayDialog({
   onSuccess: (result: ReplaceWithReplayResult) => void;
 }) {
   const titleId = useId();
-  const { replaceProgress, clearReplaceProgress } = useLive();
+  const { replaceProgress, clearReplaceProgress, beginReplaceAttempt, announceReplaceTerminal } = useLive();
   const progress = replaceProgress[folder];
   const [step, setStep] = useState<Step>(() => {
     if (inFlight(progress)) return 'progress';
@@ -58,7 +58,7 @@ export function ReplaceWithReplayDialog({
 
   const locked = step === 'progress' && (busy || inFlight(progress));
 
-  /** Close the dialog. Clearing progress on error dismisses prevents a duplicate toast in MatchPage. */
+  /** Close the dialog. Clearing progress on error dismisses; LiveStore already suppressed the toast while open. */
   const dismiss = () => {
     if (step === 'error') clearReplaceProgress(folder);
     onClose();
@@ -111,6 +111,7 @@ export function ReplaceWithReplayDialog({
   const run = async () => {
     if (started.current && busy) return;
     started.current = true;
+    beginReplaceAttempt(folder);
     setBusy(true);
     setError('');
     setStep('progress');
@@ -122,9 +123,13 @@ export function ReplaceWithReplayDialog({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Replace failed';
       if (closed.current) {
-        // MatchPage toasts from WS `error` when the dialog is closed; do not double-toast here.
+        // Background: share the LiveStore announce path with WS so exactly one toast fires.
+        announceReplaceTerminal({ folder, matchId, stage: 'error', error: message });
+        clearReplaceProgress(folder);
         return;
       }
+      // Dialog open: show the error in-dialog; LiveStore suppress keeps the toast stack empty.
+      announceReplaceTerminal({ folder, matchId, stage: 'error', error: message });
       setError(message);
       setStep('error');
       setBusy(false);
@@ -133,7 +138,8 @@ export function ReplaceWithReplayDialog({
   };
 
   const retry = () => {
-    clearReplaceProgress(folder);
+    beginReplaceAttempt(folder);
+    started.current = false;
     void run();
   };
 

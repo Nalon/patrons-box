@@ -33,7 +33,8 @@ import { matchSummary } from './modules/library.js';
 import { MatchImport } from './match-import.js';
 import { inspectionPages, modulesRoot, refreshModules, registry, settingValue } from './modules/loader.js';
 import { publicMatchId } from './modules/world.js';
-import { recoverReplacements, stopReplacements } from './replace-with-replay.js';
+import { invalidateMatchCoverage, matchCoverage } from './match-coverage.js';
+import { pruneReplaceJobs, recoverReplacements, replaceJobsStatus, stopReplacements } from './replace-with-replay.js';
 
 const DEFAULT_PORT = 8787;
 
@@ -105,6 +106,7 @@ class App {
         this.importing = null; // MatchImport: the finished match a worker is reading
         this.replacing = new Map(); // match folder -> { reading: MatchImport|null }: broadcasts being replaced with Valve's replay
         this.replaceQueue = null; // resolves when the replay being read for one is done
+        this.replaceJobs = []; // projected replace-with-replay jobs (separate from importQueue FIFO)
         this.fetching = null; // current import job (backward-compatible single-fetch snapshot)
         this.deletions = new Map(); // folder -> the deletion under way (match-deletion.js)
         this.reextracting = new Set(); // { folder } for each match whose extract is being rebuilt
@@ -133,6 +135,7 @@ class App {
 
     invalidateMatchList() {
         this._matchesListCache = null;
+        invalidateMatchCoverage();
     }
 
     /** Live updates go to the control page always, and to overlays unless they're pinned to a past match. */
@@ -164,11 +167,14 @@ class App {
         if (!force && this._matchesListCache?.fingerprint === fingerprint) {
             // Refresh only the live flag / session pointer without re-reading every meta.json.
             const liveDir = this.session ? path.basename(this.session.dir) : null;
-            return this._matchesListCache.rows.map((row) => (
-                row.folder === liveDir
-                    ? { ...row, ...this.session.meta, live: true, recording: this.recording(this.session.dir)?.kind ?? row.recording }
-                    : { ...row, live: false }
-            ));
+            return this._matchesListCache.rows.map((row) => {
+                if (row.folder === liveDir) {
+                    const live = { ...row, ...this.session.meta, live: true, recording: this.recording(this.session.dir)?.kind ?? row.recording };
+                    delete live.coverage; // never flag an active live recording as partial
+                    return live;
+                }
+                return { ...row, live: false };
+            });
         }
         const out = [];
         const folders = new Set();
@@ -180,7 +186,10 @@ class App {
             const meta = live ? this.session.meta : readMeta(dir);
             if (!meta) continue;
             folders.add(name);
-            out.push({ ...meta, folder: name, live, recording: this.recording(dir)?.kind ?? null });
+            const row = { ...meta, folder: name, live, recording: this.recording(dir)?.kind ?? null };
+            const coverage = matchCoverage(dir, meta, { live });
+            if (coverage) row.coverage = coverage;
+            out.push(row);
         }
         const cache = path.join(this.args.data, '_replays');
         const replaced = new Set(out.filter((match) => match.replacedFrom).map((match) => publicMatchId(match.id)));
@@ -220,9 +229,11 @@ class App {
     }
 
     importQueueStatus() {
-        return this.importQueue.map(({ batchId, matchId, mode, status, error, enqueuedAt, updatedAt }) => ({
+        pruneReplaceJobs(this);
+        const imports = this.importQueue.map(({ batchId, matchId, mode, status, error, enqueuedAt, updatedAt }) => ({
             batchId, matchId, mode, status, error: error ?? null, enqueuedAt, updatedAt,
         }));
+        return [...imports, ...replaceJobsStatus(this)];
     }
 
     /**
@@ -369,6 +380,7 @@ class App {
         const cutoff = Date.now() - 10 * 60_000;
         this.importQueue = this.importQueue.filter((job) =>
             !['done', 'error'].includes(job.status) || job.updatedAt >= cutoff);
+        pruneReplaceJobs(this, cutoff);
         this.broadcast('import-queue', this.importQueueStatus(), 'control');
     }
 
@@ -388,7 +400,10 @@ class App {
         if (!meta) return null;
         if (this.importing?.folder === folder) meta = { ...meta, state: 'downloaded' };
         const names = meta.teamNames ?? (cached && this.listMatches().find((row) => row.folder === folder)?.teamNames);
-        return { id: meta.id ?? folder, folder, dir, live: false, meta, teamNames: teamNames(names), recording: this.recording(dir)?.kind ?? null };
+        const match = { id: meta.id ?? folder, folder, dir, live: false, meta, teamNames: teamNames(names), recording: this.recording(dir)?.kind ?? null };
+        const coverage = matchCoverage(dir, meta, { live: false });
+        if (coverage) match.coverage = coverage;
+        return match;
     }
 
     storeMatchTeams(match, names) {
