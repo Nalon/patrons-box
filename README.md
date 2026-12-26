@@ -35,11 +35,11 @@ Patron’s Box reads replays either in real time (**Follow along**) or start to 
 
    In PowerShell, use `npm.cmd` if the script execution policy blocks `npm`.
 
-2. Open `http://127.0.0.1:8787/` in your browser. The app has three pages: **Studio** for your stream graphics, **Matches** for your recorded matches and their reports, and **Modules** for turning modules on or off and changing their settings. Click the top-left logo to switch between the Hidden King and Archmother themes.
+2. Open `http://127.0.0.1:8787/` in your browser. The app has three pages: **Studio** for your stream graphics, **Matches** for your recorded matches and their reports, and **Modules** for turning modules on or off and changing their settings. The app starts in the Archmother theme; click the top-left logo to switch to Hidden King and back.
 
 3. Bring in a match. Connect a live stream, download a replay by match ID, or open a recording from your computer. Use **Add match** to queue several match IDs at once and follow them in **Import queue**. To follow a live match automatically, launch Deadlock with `-condebug` and spectate from the Watch tab.
 
-4. Add `http://127.0.0.1:8787/broadcast` once as an OBS Browser Source. In **Studio**, build your scene on the **Preview** board, then click **Send to Program** to put it on air. Layer as many module sources as you like, in any order, and drag or resize them (with snap guides, and **Lock On-Air** to stop accidental moves). Studio shows them at the same size as `/broadcast` does in OBS.
+4. Add `http://127.0.0.1:8787/broadcast` once as an OBS Browser Source. In **Studio**, build your scene on the **Preview** monitor, then click **Send to Program** to put it on air. Layer as many module sources as you like, in any order, and drag or resize them (with snap guides, and **Lock On-Air** to stop accidental moves). Studio shows them at the same size as `/broadcast` does in OBS.
 
 5. Review matches in **Matches**. Search, or filter by tag, series or opponent, then click a match to open it. Every module adds its **reports** as tabs: souls, parries and a map replay come bundled. **Edit details** sets a match’s team names, tags and notes. If a report looks wrong or out of date, use **More → Re-extract data** on the match, or **More → Refresh report data** in Matches.
 
