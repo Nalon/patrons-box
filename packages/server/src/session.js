@@ -108,8 +108,8 @@ export class Session extends EventEmitter {
         this.scheduler.on('advance', (tick) => this.modules.requestedUntil(tick));
         this.scheduler.on('rewind', ({ released, to }) => { this.modules.rebuild(released, to); this.emit('rewound'); });
         this.saveTimer = setInterval(() => {
-            this.modules.save();
-            this.writeMeta();
+            this.modules.save(); // also after the match: producers still correct the tallies
+            if (!['finished', 'ended', 'error'].includes(this.status.state)) this.writeMeta();
             if (this.kind === 'broadcast') {
                 try { this.store.checkpoint(this.extractDetails()); } catch (error) { this.emit('status', { ...this.status, extractionError: error.message }); }
             }
@@ -237,6 +237,12 @@ export class Session extends EventEmitter {
             if (this.kind !== 'broadcast') await this.scheduler.playedOut();
             if (this.closed) return;
             if (this.status.state !== 'ended') this._setStatus({ state: 'finished', id: this.id });
+            else {
+                // A broadcast reports 'ended' while its last fragments are still being parsed, and with clock sync they
+                // are shown later still. The timer no longer saves meta.json then, so save the final values here.
+                this.writeMeta();
+                this.scheduler.playedOut().then(() => { if (!this.closed) this.writeMeta(); });
+            }
         } catch (e) {
             if (this.closed) return;
             this.requested.finish(false);

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { replayFile } from '@patrons-box/core';
 import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
@@ -61,4 +62,26 @@ test('annotations and other saved details survive switching matches and reopenin
     assert.equal(playing.startedAt, saved.startedAt);
     assert.notEqual(playing.endedAt, saved.endedAt, 'a match that plays again has not ended');
     assert.equal(playing.closedAt, undefined);
+});
+
+test('a finished match leaves its folder alone, and still saves corrections and team names', async (t) => {
+    const { server, data, post, read, metaFile, readMeta } = await boot(t, [603]);
+    await read('603-demo');
+    const folder = path.join(data, '603-demo');
+    const mtimes = () => [folder, metaFile('603-demo')].map((file) => statSync(file).mtimeMs);
+    const before = mtimes();
+
+    const html = await (await fetch(`${server.base}/m/soul-tracker/control`)).text();
+    const { token } = JSON.parse(Buffer.from(/<meta name="patrons-box-module" content="([\w-]+)">/.exec(html)[1], 'base64url'));
+    const stateFile = path.join(folder, 'modules', 'soul-tracker', 'state.json');
+    const tallies = () => JSON.parse(readFileSync(stateFile, 'utf8')).players;
+    const { player, stolen } = tallies()[0];
+    await post(`module/${token}/command`, { name: 'tally_correction', data: { player, field: 'stolen', delta: 1234 } });
+
+    await delay(3000);
+    assert.deepEqual(mtimes(), before);
+    assert.equal(tallies().find((row) => row.player === player).stolen, stolen + 1234);
+
+    await post('settings', { teamNames: { 2: 'Alpha', 3: 'Beta' } });
+    assert.deepEqual(readMeta('603-demo').teamNames, { 2: 'Alpha', 3: 'Beta' });
 });
