@@ -8,7 +8,7 @@ import path from 'node:path';
 import { checkModule } from '@patrons-box/server/check';
 import { inspectionPages } from '@patrons-box/server/modules';
 import { launchBrowser } from './headless.mjs';
-import { freePort, seedIcons, startServer, testInputs, waitFinished } from './inputs.mjs';
+import { seedIcons, startServer, testInputs, waitFinished } from './inputs.mjs';
 
 const mb = (bytes) => `${(bytes / 1e6).toFixed(bytes < 1e5 ? 3 : 2)} MB`;
 const readJson = (file, fallback = null) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return fallback; } };
@@ -154,7 +154,7 @@ export async function testModule({ id, modulesRoot, data, port, update = false, 
                 continue;
             }
             log(`\nRunning on the ${input.label} (all at once; about half a minute)…`);
-            const result = await runInput({ input, id, manifest, requests, work, data, modules: modulesRoot, port: port ?? await freePort(), browser, demo: first });
+            const result = await runInput({ input, id, manifest, requests, work, data, modules: modulesRoot, port, browser, demo: first });
             first = false;
             // With --update the expectations are being rewritten from this run, so the old ones are not checked.
             const failures = update ? [] : compare(result, expected?.[input.kind]);

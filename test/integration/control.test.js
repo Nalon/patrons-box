@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { ObserverLog, replayFile } from '@patrons-box/core';
 import { createModule } from '@patrons-box/server/authoring';
-import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 
 test('a fresh install starts with a blank on-air source', async (t) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-blank-air-'));
@@ -19,7 +19,7 @@ test('a fresh install starts with a blank on-air source', async (t) => {
     mkdirSync(data, { recursive: true });
     mkdirSync(modules, { recursive: true });
     createModule({ author: 'test-author', github: 'https://github.com/test-author/modules', id: 'score-board', root: modules });
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const state = await server.get('/api/state');
     assert.equal(state.program, '');
     assert.equal(state.settings.broadcast, '');
@@ -62,7 +62,7 @@ test('the control API reopens cached recordings and retains team names and page 
         broadcast: '/m/soul-tracker/table', sourceOptions: { 'soul-tracker': { table: { bags: '2' } } },
     }));
     writeFileSync(path.join(archive, 'meta.json'), JSON.stringify({ id: '123_456', kind: 'broadcast', teamNames: names }));
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const post = async (route, body, status = 200) => {
         const response = await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });
         const result = await response.json();
@@ -261,9 +261,8 @@ test('observer history uses the first full line and rejects anchors from a previ
 
 test('stopping console follow cancels its pending connection and leaves a manual connection open', async (t) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-stop-follow-'));
-    const port = await freePort();
     const cdn = createServer((_req, res) => res.writeHead(404).end('Broadcast has not started yet'));
-    await new Promise((resolve) => cdn.listen(port, '127.0.0.1', resolve));
+    await new Promise((resolve) => cdn.listen(0, '127.0.0.1', resolve));
     let server;
     t.after(async () => {
         await server?.stop();
@@ -272,9 +271,9 @@ test('stopping console follow cancels its pending connection and leaves a manual
         rmSync(root, { recursive: true, force: true });
     });
     const log = path.join(root, 'console.log');
-    const input = `http://127.0.0.1:${port}/tv/123_456`;
+    const input = `http://127.0.0.1:${cdn.address().port}/tv/123_456`;
     writeFileSync(log, '');
-    server = await startServer({ port: await freePort(), data: path.join(root, 'data'), modules: path.join(root, 'modules'),
+    server = await startServer({ data: path.join(root, 'data'), modules: path.join(root, 'modules'),
         input: { args: [] }, extra: ['--log', log], observe: true });
     const post = async (route, body = {}) => {
         const response = await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });

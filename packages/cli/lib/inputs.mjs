@@ -1,7 +1,6 @@
 // Turning stored matches into server inputs, and running the server on one (module test and module dev).
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -71,14 +70,6 @@ export function testInputs(data, { replay, archive } = {}) {
     ];
 }
 
-export function freePort() {
-    return new Promise((resolve, reject) => {
-        const server = net.createServer();
-        server.once('error', reject);
-        server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); });
-    });
-}
-
 /** Copy the hero portraits once, so screenshots don't download them. */
 export function seedIcons(fromData, toData) {
     const icons = path.join(fromData, '_hero-icons');
@@ -86,8 +77,14 @@ export function seedIcons(fromData, toData) {
     if (existsSync(icons) && !existsSync(target)) cpSync(icons, target, { recursive: true });
 }
 
-/** Start the server as a child process. Resolves once it answers HTTP. */
-export async function startServer({ port, data, input, modules, extra = [], stdio = 'pipe', observe = false }) {
+/** How long a server may take to start: seconds normally, more when many start at once. */
+const START_TIMEOUT = 60_000;
+
+/**
+ * Start the server as a child process. Resolves once it answers HTTP. Without a `port` the server takes a free one
+ * itself: picking one here first would leave a moment for another process to take it. `stdio: 'inherit'` needs a port.
+ */
+export async function startServer({ port = 0, data, input, modules, extra = [], stdio = 'pipe', observe = false }) {
     const child = spawn(process.execPath, [mainScript, '--port', String(port), '--data', data, ...(observe ? [] : ['--no-log']), '--no-retain', ...input.args, ...extra], {
         stdio: stdio === 'inherit' ? 'inherit' : ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, ...(modules ? { PATRONS_BOX_MODULES_DIR: modules } : {}) },
@@ -96,10 +93,19 @@ export async function startServer({ port, data, input, modules, extra = [], stdi
     child.stdout?.on('data', (chunk) => { output = (output + chunk).slice(-20_000); });
     child.stderr?.on('data', (chunk) => { output = (output + chunk).slice(-20_000); });
     const exited = new Promise((resolve) => child.once('exit', resolve));
-    const base = `http://127.0.0.1:${port}`;
-    for (let i = 0; i < 200; i++) {
+    // The address the child itself printed, so a server that already had the port is never mistaken for it.
+    const address = () => child.stdout ? /control: +(http:\/\/127\.0\.0\.1:\d+)\/control/.exec(output)?.[1] : `http://127.0.0.1:${port}`;
+    const started = Date.now();
+    let base;
+    while (!base) {
         if (child.exitCode !== null) throw new Error(`The server exited:\n${output}`);
-        try { await fetch(`${base}/api/state`); break; } catch { await delay(100); }
+        if (Date.now() - started > START_TIMEOUT) {
+            child.kill();
+            throw new Error(`The server did not start in ${START_TIMEOUT / 1000} seconds:\n${output}`);
+        }
+        const candidate = address();
+        try { if (candidate && await fetch(`${candidate}/api/state`)) base = candidate; } catch { /* not listening yet */ }
+        if (!base) await delay(100);
     }
     return {
         base, child, exited, output: () => output,

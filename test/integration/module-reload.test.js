@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { replayFile } from '@patrons-box/core';
-import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 
 test('reloading a Logic module mid-match keeps its tallies, and removing it clears its Program layers', async (t) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-reload-'));
@@ -19,7 +19,7 @@ test('reloading a Logic module mid-match keeps its tallies, and removing it clea
     mkdirSync(path.dirname(replay), { recursive: true });
     cpSync(fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url)), replay);
     cpSync(fileURLToPath(new URL('../../modules/soul-tracker', import.meta.url)), folder, { recursive: true });
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const post = async (route, body) => {
         const response = await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });
         const result = await response.json();

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 
 const FIXTURE = fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url));
 
@@ -16,18 +16,17 @@ function hasBzip2() {
 }
 
 async function fakeCdn(t) {
-    const port = await freePort();
     const hits = [];
     const cdn = createServer((req, res) => { hits.push(req.url); res.writeHead(404).end('Broadcast has not started yet'); });
-    await new Promise((resolve) => cdn.listen(port, '127.0.0.1', resolve));
+    await new Promise((resolve) => cdn.listen(0, '127.0.0.1', resolve));
     t.after(async () => { cdn.closeAllConnections(); await new Promise((resolve) => cdn.close(resolve)); });
-    return { base: `http://127.0.0.1:${port}`, hits };
+    return { base: `http://127.0.0.1:${cdn.address().port}`, hits };
 }
 
 async function boot(t, extra = []) {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-intake-'));
     const data = path.join(root, 'data');
-    const server = await startServer({ port: await freePort(), data, modules: path.join(root, 'modules'), input: { args: [] }, extra });
+    const server = await startServer({ data, modules: path.join(root, 'modules'), input: { args: [] }, extra });
     t.after(async () => { await server.stop(); rmSync(root, { recursive: true, force: true }); });
     const post = async (route, body) => {
         const response = await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });

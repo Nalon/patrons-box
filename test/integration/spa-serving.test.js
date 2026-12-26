@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { setTimeout as delay } from 'node:timers/promises';
-import { freePort } from '../../packages/cli/lib/inputs.mjs';
 import { startServer } from '../../packages/server/src/http.js';
 
 const STATIC_CSP_SNIPPET = "default-src 'none'";
@@ -44,17 +43,9 @@ async function boot({ appDir } = {}) {
     const data = path.join(root, 'data');
     mkdirSync(data, { recursive: true });
     const app = stubApp(data);
-    const port = await freePort();
-    const server = startServer(app, port, appDir ? { appDir } : { appDir: path.join(root, 'missing-app') });
-    const base = `http://127.0.0.1:${port}`;
-    for (let i = 0; i < 50; i++) {
-        try {
-            await fetch(`${base}/api/state`);
-            break;
-        } catch {
-            await delay(50);
-        }
-    }
+    const server = startServer(app, 0, appDir ? { appDir } : { appDir: path.join(root, 'missing-app') });
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${server.address().port}`;
     return {
         base, root, server,
         async stop() {

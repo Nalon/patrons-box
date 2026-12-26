@@ -8,11 +8,12 @@
 //                                                 (sync the clock to the in-game replay), or --final: all at once
 //   npm start -- --demo <file.dem> [--speed 4] [--final]
 //   npm start -- --archive data/<matchId_key> [--speed 4]
-// Options: --port 8787  --data ./data  --log <console.log path>  --no-log  --cdn http://dist1-ord1.steamcontent.com/tv
+// Options: --port 8787 (0: any free port)  --data ./data  --log <console.log path>  --no-log  --cdn http://dist1-ord1.steamcontent.com/tv
 //          --no-retain (don't keep a copy of the replay or fragments: for tests)  --dev <module id> (reload it on changes)
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, watch } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { once } from 'node:events';
 import {
     checkConsoleLog, consoleLogAt, defaultDataDir, DEFAULT_CDN_BASE, DEFAULT_TEAM_NAMES, findRecording, fetchReplay, HeroIcons,
     locateConsoleLog, ObserverLog, parseBroadcastInput, replayFile, writeJson,
@@ -968,7 +969,9 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     });
 }
 app.heroIcons = new HeroIcons(args.data);
-startServer(app, args.port);
+const server = startServer(app, args.port);
+await once(server, 'listening');
+args.port = server.address().port;
 app.log(`broadcast: http://127.0.0.1:${args.port}/broadcast`);
 app.log(`control:  http://127.0.0.1:${args.port}/control`);
 if (args.dev) app.watchModule(args.dev);

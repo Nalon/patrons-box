@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { replayFile } from '@patrons-box/core';
 import { createModule } from '@patrons-box/server/authoring';
-import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const publicDir = path.join(repoRoot, 'packages/server/public');
@@ -102,7 +102,7 @@ test('SPA shell routes ship strict CSP and match APIs stay wired', async (t) => 
     mkdirSync(path.dirname(replay), { recursive: true });
     cpSync(fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url)), replay);
 
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const post = async (route, body, status = 200) => {
         const response = await fetch(`${server.base}/api/${route}`, {
             method: 'POST',

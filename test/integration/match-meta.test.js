@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { replayFile } from '@patrons-box/core';
-import { freePort, startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
 
 const fixtureDem = fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url));
 
@@ -22,7 +22,7 @@ async function boot(t, ids) {
         mkdirSync(path.dirname(replay), { recursive: true });
         cpSync(fixtureDem, replay);
     }
-    server = await startServer({ port: await freePort(), data, modules, input: { args: [] } });
+    server = await startServer({ data, modules, input: { args: [] } });
     const post = async (route, body) => {
         const response = await fetch(`${server.base}/api/${route}`, { method: 'POST', body: JSON.stringify(body) });
         const result = await response.json();
