@@ -41,7 +41,7 @@ test('discovered modules are enabled by default without a lock allowlist', async
     mkdirSync(dir);
     try {
         const base = {
-            name: 'Fixture', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', kind: 'sources',
+            name: 'Fixture', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'sources',
             data: { use: ['kills'], inputs: ['replay', 'cdn'] },
             sources: [{ id: 'feed', title: 'Feed', page: 'feed.html', size: [480, 320] }],
         };

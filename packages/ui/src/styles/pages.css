@@ -194,7 +194,8 @@
   overflow-wrap: anywhere;
 }
 
-.match-labels > span + span::before {
+.match-labels > span + span::before,
+.module-meta > span + span::before {
   content: "·";
   margin: 0 6px;
 }
@@ -316,6 +317,37 @@
   color: var(--muted);
 }
 
+/* Keeps rows short. The full text is on the module's own page. */
+.module-row .module-row-description {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.module-meta {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.module-meta strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.module-row.disabled .module-meta strong {
+  color: inherit;
+}
+
+.module-meta a {
+  white-space: nowrap;
+}
+
+.module-meta a:hover {
+  text-decoration: underline;
+}
+
 .module-row code {
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -363,6 +395,14 @@
 .detail-section > :last-child {
   min-width: 0;
   padding: 14px var(--gutter);
+}
+
+/* A line of its own under the name. Padding keeps it to 80ch: with a max-width it would fit beside the name. */
+.module-detail .module-description {
+  flex-basis: 100%;
+  max-width: none;
+  padding-right: max(0px, 100% - 80ch);
+  overflow-wrap: anywhere;
 }
 
 .module-detail > .notice {

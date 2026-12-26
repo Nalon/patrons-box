@@ -44,7 +44,7 @@ async function prepare(t, { multiInspection = false } = {}) {
 
     mkdirSync(path.join(modules, 'other-logic', 'control'), { recursive: true });
     writeFileSync(path.join(modules, 'other-logic', 'module.json'), JSON.stringify({
-        id: 'other-logic', name: 'Other logic', version: '0.1.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules',
+        id: 'other-logic', name: 'Other logic', version: '0.1.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test',
         kind: 'logic', purpose: 'analytics', permissions: ['logic'], server: 'server.js',
         data: { use: ['match', 'players', 'kills'], inputs: ['replay', 'cdn'] },
         sources: [],

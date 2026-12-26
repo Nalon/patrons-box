@@ -27,6 +27,13 @@ export function withTheme(path: string, theme: ThemeName): string {
   return url.pathname + url.search;
 }
 
+/** A module's `github` address, or null when it is missing or not an https://github.com page. */
+export function githubUrl(value: string | null | undefined): string | null {
+  if (!value || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return url.protocol === 'https:' && url.hostname === 'github.com' ? url.href : null;
+}
+
 export function matchPath(folder: string): string {
   return `/matches/${encodeURIComponent(folder)}`;
 }

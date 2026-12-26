@@ -26,7 +26,7 @@ npm run module -- dev my-graphic      # plays a match you have stored; add --mat
 npm run module -- test my-graphic     # checks it, runs it on your stored matches, takes screenshots
 ```
 
-Every module names its author (your GitHub username) and the GitHub URL where it is hosted in `module.json`; `module new` fills them in from `--author` and `--github`, or from `git config github.user` and your checkout's GitHub remote. The [module guide](docs/module-guide.md) explains the kinds, the data you can use and the SDK. The [data reference](docs/data-reference.md) lists every field. If you use a coding agent, it will pick up [AGENTS.md](AGENTS.md), and `module new` prints a prompt you can give it.
+Every module names its author (your GitHub username) and the GitHub URL where it is hosted in `module.json`; `module new` fills them in from `--author` and `--github`, or from `git config github.user` and your checkout's GitHub remote. It also needs a `description` of 10 to 250 characters. The [module guide](docs/module-guide.md) explains the kinds, the data you can use and the SDK. The [data reference](docs/data-reference.md) lists every field. If you use a coding agent, it will pick up [AGENTS.md](AGENTS.md), and `module new` prints a prompt you can give it.
 
 ## Send a pull request
 

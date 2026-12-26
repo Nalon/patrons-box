@@ -79,7 +79,7 @@ Analytics-only modules may omit `sources/*.html` entirely (`"sources": []` in th
   "$schema": "/schema/module.schema.json",
   "id": "my-graphic", "name": "My graphic", "version": "0.1.0",
   "author": "your-github-username", "github": "https://github.com/you/your-repo/tree/main/modules/my-graphic",
-  "description": "…", "license": "MIT",
+  "description": "Net worth and K/D/A for every hero, with the latest kill.", "license": "MIT",
   "api": "^1.0.0", "kind": "sources", "purpose": "both",
   "data": { "use": ["match", "players", "kills"], "request": [], "inputs": ["cdn", "replay"] },
   "sources": [{
@@ -95,9 +95,12 @@ Analytics-only modules may omit `sources/*.html` entirely (`"sources": []` in th
 
 | Field | Notes |
 |---|---|
-| `id` | Lower-case `a-z0-9-`, same as the folder name |
+| `id` | **Required.** Lower-case `a-z0-9-`, same as the folder name |
+| `name` | **Required.** The display name |
+| `version` | **Required.** Semver, e.g. `0.1.0` |
 | `author` | **Required.** The author's GitHub username, without `@` |
 | `github` | **Required.** Where the module is hosted: `https://github.com/<owner>/<repo>`, optionally down to the module folder (`/tree/<branch>/modules/<id>`) |
+| `description` | **Required.** What the module does, in 10 to 250 characters. Spaces at the start and end don't count towards the minimum. Producers read it in **Modules**, so keep it to a sentence or two |
 | `purpose` | Optional `"broadcast"` \| `"analytics"` \| `"both"`. Inferred when omitted; an explicit value must match sources/inspection |
 | `data.use` | Every item the module reads. **Pages and scripts receive only these.** Include `match` for `m.match` and `players` for `m.players`. Use `"*"` to declare every standard stream (selective extraction / backfill treat that as the full standard set) |
 | `data.request` | Extra data beyond the standard set (section 9) |
@@ -401,6 +404,7 @@ Done means every item below holds (and `module test` prints `PASSED`):
 | `module test` says | Fix |
 |---|---|
 | `has no README.md` / `README.md: is empty` | Add a complete, non-empty `README.md` (purpose/surface, routes/options/exports, data requirements, develop/test commands) |
+| `should have required property 'description'` / `description must be 10 to 250 characters` / `.description should NOT be shorter than 10 characters` | Describe the module in `module.json` in 10 to 250 characters |
 | `main.css resolves to /m/<id>/main.css, which the tool does not serve` | In pages write `./files/sources/main.css` |
 | `has an inline <script>` | Move the code to a `.js` file and load it with `src` |
 | `loads https://… from another website` | Copy the file into `assets/`, or add the `network` permission |

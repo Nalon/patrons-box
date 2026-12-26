@@ -21,6 +21,8 @@ test('a reviewed folder and its ZIP have the same checksum and can be installed 
     const folder = await manager.inspect(source);
     const review = await manager.inspect(zip.target);
     assert.equal(folder.checksum, review.checksum);
+    const { version, author, github, description } = JSON.parse(readFileSync(path.join(source, 'module.json'), 'utf8'));
+    assert.deepEqual({ version: review.version, author: review.author, github: review.github, description: review.description }, { version, author, github, description });
     assert.equal(zip.checksum, review.checksum);
     assert.equal(review.requests.length, 2);
     assert.equal(registry.modules.has('input-lab'), false);
@@ -61,7 +63,7 @@ test('Logic imports run after enablement and updates load the reviewed dependenc
     const registry = await loadModules(root);
     const manager = new ModuleManager({ root, registry, reload: async () => Object.assign(registry, await loadModules(root, registry)) });
     const manifest = {
-        id: 'rating', name: 'Rating', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', kind: 'logic', permissions: ['logic'],
+        id: 'rating', name: 'Rating', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'logic', permissions: ['logic'],
         purpose: 'analytics',
         data: { use: [], inputs: ['replay', 'cdn'] }, sources: [],
         inspection: { title: 'Rating', page: 'control/inspect.html' },

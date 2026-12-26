@@ -45,7 +45,7 @@ test('the manifest says how many matches each report shows: one unless declared'
     writeFileSync(path.join(folder, 'control/form.html'), '<!doctype html><title>Form</title>');
     const read = (inspection) => {
         writeFileSync(path.join(folder, 'module.json'), JSON.stringify({
-            id: 'form', name: 'Form', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', kind: 'sources',
+            id: 'form', name: 'Form', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'sources',
             data: { use: ['match'], inputs: ['cdn', 'replay'] }, sources: [], inspection,
         }));
         return readManifest(folder);
