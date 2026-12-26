@@ -173,8 +173,8 @@ test('Phase B studio APIs persist multi-source transforms and expose import/reex
     assert.ok(refresh.cleared);
 
     const reextract = await fetch(`${server.base}/api/matches/${folder}/reextract`, { method: 'POST' });
-    assert.equal(reextract.status, 400);
-    assert.match((await reextract.json()).error, /recording|live match/i);
+    assert.equal(reextract.status, 200, 'the import kept its recording and is not the live match');
+    assert.equal((await reextract.json()).ok, true);
 
     const missing = await fetch(`${server.base}/api/matches/missing-demo/reextract`, { method: 'POST' });
     assert.equal(missing.status, 404);

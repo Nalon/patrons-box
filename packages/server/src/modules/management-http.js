@@ -7,7 +7,8 @@ import { ModuleManager, validId } from './manager.js';
 import { lockPath } from './package-files.js';
 
 export function moduleManagement(app) {
-    const backfill = new Backfill(app.args?.data ?? '.', (dir) => app.session && path.resolve(app.session.dir) === dir &&
+    const backfill = new Backfill(app.args?.data ?? '.', (dir) => app.importing && path.resolve(app.importing.dir) === dir ||
+        app.session && path.resolve(app.session.dir) === dir &&
         (!['ended', 'finished', 'closed', 'error'].includes(app.session.status.state) || !app.session.requested.closed));
     const manager = new ModuleManager({
         registry, backfill,
@@ -15,6 +16,7 @@ export function moduleManagement(app) {
             await refreshModules(app.args?.dev);
             // A module enabled, restored or edited mid-match must not start its tallies from zero.
             if (app.session?.refreshModules(registry)) app.session.rebuildModules();
+            app.importing?.refreshModules();
             if (pruneBroadcastSources(app.settings)) app.saveSettings();
             app.helloAll?.();
         },

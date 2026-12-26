@@ -3,7 +3,7 @@ import { BagStats } from './bag-stats.js';
 
 export default function setup(mod) {
     let stats = new BagStats();
-    const save = () => mod.setState(stats.snapshot());
+    const save = () => mod.setState(() => stats.snapshot());
     const tally = (event) => { if (stats.apply(event)) save(); };
     const manual = (type, data, event) => {
         stats.apply({ ...data, type, tick: event.tick, clock: event.clock });
