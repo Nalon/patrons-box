@@ -517,7 +517,7 @@ export async function routeModules(app, req, res, url, readBody, json) {
         }
         if (feed[2] === 'state-for') {
             if (manifest.kind !== 'logic') { json(res, 200, { state: null }); return true; }
-            json(res, 200, { state: await stateForModule(app, manifest.id, id) });
+            json(res, 200, { state: await stateForModule(app, manifest.id, id, { forceRefresh }) });
             return true;
         }
         try {

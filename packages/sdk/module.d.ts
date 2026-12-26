@@ -59,7 +59,12 @@ export type Settings = Record<string, string | number | boolean | null>;
 type Unsubscribe = () => boolean;
 type ItemName<T> = Extract<keyof T, string>;
 
-export interface ModuleClient {
+/**
+ * What `connect()` returns. `State` is the shape of a Logic module's state, for `m.state` and `m.stateFor()`; without it
+ * they are `unknown`. A TypeScript page calls `connect<State>()`; a JavaScript page names it on the variable, with
+ * `@type {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>}` above `const m = await connect();`.
+ */
+export interface ModuleClient<State = unknown> {
     /** This module's ID, e.g. for its own events: `${m.id}.big_purchase`. */
     readonly id: string;
     /** This page's source ID (`control` for the control panel). */
@@ -68,7 +73,7 @@ export interface ModuleClient {
     readonly match: MatchInfo | null;
     readonly settings: Settings;
     /** The module's server state (Logic modules); null for Sources modules. */
-    readonly state: any;
+    readonly state: State | null;
     /** A message when the module cannot show this match (e.g. it does not support the input). */
     readonly error: string | null;
     /** A transient notice, e.g. "Preparing past matches". */
@@ -93,8 +98,9 @@ export interface ModuleClient {
     /** New records of a standard item, in match order, live and while a past match plays. Returns a function that unsubscribes. */
     on<K extends ItemName<StandardItems>>(item: K, fn: (record: StandardItems[K]) => void): Unsubscribe;
     /** The timeline changed (match switched, past match pinned, rewind): redraw from `history()`. */
-    on(item: '$reset', fn: (client: ModuleClient) => void): Unsubscribe;
-    on(item: '$state' | '$settings' | '$match' | '$error' | '$notice', fn: (value: any) => void): Unsubscribe;
+    on(item: '$reset', fn: (client: ModuleClient<State>) => void): Unsubscribe;
+    on(item: '$state', fn: (state: State | null) => void): Unsubscribe;
+    on(item: '$settings' | '$match' | '$error' | '$notice', fn: (value: any) => void): Unsubscribe;
     /** The tool stopped or started answering. */
     on(item: '$online' | '$offline', fn: () => void): Unsubscribe;
     /**
@@ -108,10 +114,24 @@ export interface ModuleClient {
 
     /**
      * Earlier records of a declared item, oldest first, up to the shown moment. `from`/`to` are match-clock seconds.
-     * `limit` keeps the latest N (default 250, at most 2000).
+     * `limit` keeps the latest N (default 250, at most 2000). Use `historyAll` for every record.
      */
     history<K extends ItemName<StandardItems>>(item: K, range?: { from?: number; to?: number; limit?: number }): Promise<StandardItems[K][]>;
     history(item: string, range?: { from?: number; to?: number; limit?: number }): Promise<Array<AnyRecord & RequestRecord>>;
+
+    /**
+     * Every record `history` can reach, oldest first, read page by page: nothing is left out however many there are.
+     * Rejects, rather than return part of them, when the match keeps changing or `maxPages` is not enough.
+     */
+    historyAll<K extends ItemName<StandardItems>>(item: K, options?: HistoryAllOptions): Promise<StandardItems[K][]>;
+    historyAll(item: string, options?: HistoryAllOptions): Promise<Array<AnyRecord & RequestRecord>>;
+
+    /**
+     * One page of `history`, counted from the first record instead of the latest: the counterpart of `historyFor`
+     * for the match shown. A cursor stops working (status 409) once the timeline changes (`$reset`).
+     */
+    historyPage<K extends ItemName<StandardItems>>(item: K, range?: HistoryForRange): Promise<HistoryPage<StandardItems[K]>>;
+    historyPage(item: string, range?: HistoryForRange): Promise<HistoryPage<AnyRecord & RequestRecord>>;
 
     /**
      * Read-only multi-match APIs for **reports only** (a module's `inspection` pages, not OBS broadcast sources).
@@ -136,11 +156,19 @@ export interface ModuleClient {
     historyFor(id: string, item: string, range?: HistoryForRange): Promise<HistoryPage<AnyRecord & RequestRecord>>;
 
     /**
-     * This Logic module's saved state for another stored match (`modules/<this module id>/state.json`).
-     * Returns `null` when absent, the match is unavailable, or this is not a Logic module.
-     * Never reads another module's state.
+     * Every record of a declared item for another stored match, oldest first: `historyFor` without the paging.
+     * Rejects, rather than return part of them, when `maxPages` is not enough.
      */
-    stateFor(id: string): Promise<any | null>;
+    historyForAll<K extends ItemName<StandardItems>>(id: string, item: K, options?: HistoryAllOptions): Promise<StandardItems[K][]>;
+    historyForAll(id: string, item: string, options?: HistoryAllOptions): Promise<Array<AnyRecord & RequestRecord>>;
+
+    /**
+     * This Logic module's saved state for another stored match (`modules/<this module id>/state.json`).
+     * Returns `null` when absent, or when this is not a Logic module. Never reads another module's state.
+     * `forceRefresh: true` replays the match through the module's script instead (`?refresh=1`), for a state saved
+     * before the match was extracted again or the script changed. That takes longer and leaves the saved state as it is.
+     */
+    stateFor(id: string, options?: { forceRefresh?: boolean }): Promise<State | null>;
 
     /** Run a server command (Logic `mod.command`). Only the control panel page may call it. */
     command(name: string, data?: unknown): Promise<{ ok: true }>;
@@ -196,29 +224,46 @@ export interface LibraryMatchFilter {
 export interface HistoryForRange {
     from?: number;
     to?: number;
-    /** Opaque cursor from a previous `historyFor` page (`nextCursor`). */
+    /** `nextCursor` of the previous page. */
     cursor?: string;
     /** Page size (default 250, at most 2000). */
     limit?: number;
-    /** Bypass analytics stream / summary caches (`?refresh=1`). */
+    /**
+     * Bypass analytics stream / summary caches (`?refresh=1`). For the match shown (`historyPage`, `historyAll`) this
+     * works in reports of a stored match, and reads the whole match again: `$reset` follows, so never ask for it there.
+     */
     forceRefresh?: boolean;
 }
 
-/** One page from `historyFor`. Walk with `nextCursor` until it is null. */
+export interface HistoryAllOptions {
+    /** Match-clock seconds, both included. */
+    from?: number;
+    to?: number;
+    /** Start after this `nextCursor` of an earlier page instead of at the first record. */
+    after?: string;
+    /** Records per request (default and at most 2000). It does not limit how many are returned. */
+    limit?: number;
+    /** As for the page calls. Only the first request bypasses the caches. */
+    forceRefresh?: boolean;
+    /** Give up (reject) when more pages than this are needed (default 1000, two million records). */
+    maxPages?: number;
+}
+
+/** One page from `historyFor` or `historyPage`. Walk with `nextCursor` until it is null. */
 export interface HistoryPage<T = AnyRecord> {
     records: T[];
     /** Pass as `range.cursor` to fetch the next page; `null` when this is the last page. */
     nextCursor: string | null;
     /** True when more records exist beyond this page (same condition as `nextCursor != null`). */
     truncated: boolean;
-    /** Index of the first record of this page within the filtered set. */
+    /** Index of the first record of this page within the filtered set. Not given for a request of the match shown. */
     offset?: number;
-    /** Total filtered records for this match/item/range. */
+    /** Total filtered records for this match/item/range. Not given for a request of the match shown. */
     total?: number;
 }
 
 /** Connect this page to its module's data. The module and page come from the page's address. */
-export function connect(): Promise<ModuleClient>;
+export function connect<State = unknown>(): Promise<ModuleClient<State>>;
 
 /** Shared look and formatting helpers. */
 export namespace ui {

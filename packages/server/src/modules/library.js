@@ -222,9 +222,26 @@ export async function matchSummary(app, folder, { forceRefresh = false } = {}) {
     return payload;
 }
 
-export async function stateForModule(app, moduleId, folder) {
+/** Whether a match has extracted records to replay: a folder is laid out with a pending index before any are written. */
+async function hasExtract(dir) {
+    try {
+        return JSON.parse(await readFile(path.join(extractDir(dir), 'index.json'), 'utf8')).status !== 'pending';
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * A module's state for one match: the one saved with it, or with `forceRefresh` the one its script works out now from
+ * the stored records. The saved file is never rewritten. The match open in the app, and one without extracted
+ * records, always answer with the saved state.
+ */
+export async function stateForModule(app, moduleId, folder, { forceRefresh = false } = {}) {
     const match = app.getMatch(folder);
     if (!match || match.meta?.state === 'downloaded') return null;
+    if (forceRefresh && !match.live && await hasExtract(match.dir)) {
+        return JSON.parse(await storedPool(app).run(moduleId, 'stateFor', { module: moduleId, match })).state;
+    }
     const file = moduleFile(match.dir, moduleId, 'state.json');
     if (!existsSync(file)) return null;
     try {
