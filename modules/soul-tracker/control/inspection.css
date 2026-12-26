@@ -88,7 +88,7 @@ i.ground {
 
 .fate-key {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 3px 24px;
   margin: 9px 0 0;
   padding: 0;
