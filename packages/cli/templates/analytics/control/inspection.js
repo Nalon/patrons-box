@@ -12,10 +12,10 @@ const rows = /** @type {HTMLElement} */ (document.querySelector('#players'));
 const summary = /** @type {HTMLElement} */ (document.querySelector('#summary'));
 
 try {
+    /** @type {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} */
     const m = await connect();
 
     function render() {
-        /** @type {Record<string, { kills: number, purchases: number, spent: number }>} */
         const tally = m.state?.players ?? {};
         const players = m.players.all().sort((a, b) => a.team - b.team || (tally[b.player]?.spent ?? 0) - (tally[a.player]?.spent ?? 0));
         rows.innerHTML = players.map((player) => {
