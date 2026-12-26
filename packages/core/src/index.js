@@ -16,7 +16,7 @@ export { extractReplayInWorker } from './extract/extract-in-worker.js';
 export { mergeReextractMeta } from './extract/merge-reextract-meta.js';
 export { reextractMatch, replaceExtractDir } from './extract/reextract-match.js';
 export { replaceStandard, StandardStore, stringify, writeJson } from './storage/standard-store.js';
-export { ArchivingGateway, LiveBroadcastAgent } from './input/cdn.js';
+export { ArchivingGateway, archiveGaps, LiveBroadcastAgent } from './input/cdn.js';
 export { checkConsoleLog, consoleLogAt, locateConsoleLog } from './input/deadlock-install.js';
 export { ObserverLog, parseBroadcastInput } from './input/observer-log.js';
 export { demoFormat, demoId, fetchReplay, openDemo, replayFile } from './input/replay.js';

@@ -188,7 +188,7 @@ How the tool handles requests:
 data/<match>/
   recording/               the lossless copy: CDN fragments, or a link to data/_replays/<id>.dem.compressed
   extract/
-    index.json             what was extracted: items, standardItems, requests, tool version, game build, time
+    index.json             what was extracted: items, standardItems, requests, gaps, tool version, game build, time
     standard/<item>.jsonl.zst
     requested/<request-hash>.jsonl.zst
     requested/<request-hash>.seek.json
@@ -197,7 +197,7 @@ data/<match>/
   meta.json                match info
 ```
 
-- **Recordings policy.** Keep all recordings. A CDN session archives the fragments it receives, including available backfill. Fragments that expired before the session started are unavailable.
+- **Recordings policy.** Keep all recordings. A CDN session archives the fragments it receives, including available backfill. Fragments that expired before the session started are unavailable. Each fragment is written to a temporary file and renamed, so an archived fragment is always complete. Requests time out after 10 seconds; the session then reports `waiting`, keeps retrying, and skips a fragment only when the CDN no longer has it (status `gap`). Reading an archive with missing fragments goes on at the next archived full fragment. `extract/index.json` lists what was missing as `gaps: [{ from, to }]`: `from` is the first missing fragment and `to` the one reading went on at (`null` if nothing after the gap could be read); fragments are 3 seconds each. `[]` means the archive had no gaps. Replays have no `gaps` entry, and neither do broadcasts extracted by an older version. `status` is `complete` either way: everything the archive holds was read.
 - **Selective standard streams.** Extraction can write a subset of `standard/` (CLI `--use`, or the union of installed modules' `data.use`). `data.use: ["*"]` means every standard stream. `extract/index.json` records `standardItems: [...]` for the streams that were written; helpers `getExtractedStandardItems` / `findMissingStandardItems` detect gaps when module demands grow.
 - **Re-extraction.** `npm run reextract` and core `reextractMatch(dataDir, folder, opts)` rebuild standard extracts from retained recordings into a staging directory, then atomically swap `extract/`. Provenance and operator annotations on `meta.json` (`tags`, `series`, `opponent`, `notes`) are preserved. Replay parsing can run in a `worker_threads` Worker (`--worker` / `useWorker: true`) so the HTTP/WS loop stays responsive. Requested files contain indexed Zstandard frames for clock-bounded reads. A replay's file header supplies the game build when available. A missing build is recorded as `null`.
 
