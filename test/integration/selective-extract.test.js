@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
     extractRecording, extractReplayInWorker, findMissingStandardItems, getExtractedStandardItems,
-    makeMatchLayout, reextractMatch, retainReplay, StandardStore, writeJson,
+    makeMatchLayout, reextractMatch, retainReplay, StandardStore, updateMatchAnnotations, writeJson,
 } from '@patrons-box/core';
 
 const soultest = fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url));
@@ -109,6 +109,37 @@ test('reextractMatch stages, swaps atomically, and preserves annotations', async
     assert.notEqual(JSON.stringify(afterIndex), beforeIndex);
     assert.ok(afterIndex.standardItems.includes('damage'));
     assert.equal(existsSync(path.join(matchDir, 'extract', 'standard', 'damage.jsonl.zst')), true);
+});
+
+test('reextractMatch keeps what is saved to meta.json while it runs', async (t) => {
+    const data = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-reextract-meta-'));
+    t.after(() => rmSync(data, { recursive: true, force: true }));
+
+    const matchDir = path.join(data, 'soultest-demo');
+    const metaFile = path.join(matchDir, 'meta.json');
+    makeMatchLayout(matchDir);
+    retainReplay(matchDir, data, 'soultest', soultest);
+    writeJson(metaFile, { id: 'soultest', kind: 'demo', startedAt: 42, tags: ['old'], notes: 'Before', teamNames: { 2: 'Us', 3: 'Them' } });
+
+    const during = { tags: ['scrim', 'finals'], series: 'Week 3', opponent: 'Archons', notes: 'During' };
+    let saved = 0;
+    const result = await reextractMatch(data, 'soultest-demo', {
+        items: ['kills'], force: true, useWorker: true,
+        onProgress: ({ stage }) => {
+            if (stage !== 'reextract-start') return;
+            saved++;
+            updateMatchAnnotations(matchDir, during);
+            writeJson(metaFile, { ...JSON.parse(readFileSync(metaFile, 'utf8')), teamNames: { 2: 'Alpha', 3: 'Beta' } });
+        },
+    });
+    assert.equal(saved, 1);
+
+    const meta = JSON.parse(readFileSync(metaFile, 'utf8'));
+    for (const [key, value] of Object.entries(during)) assert.deepEqual(meta[key], value, key);
+    assert.deepEqual(meta.teamNames, { 2: 'Alpha', 3: 'Beta' });
+    assert.equal(meta.startedAt, 42);
+    assert.ok(meta.reextractedAt);
+    assert.deepEqual(result.meta, meta);
 });
 
 test('reextractMatch failure cleanup leaves prior extract intact', async (t) => {
