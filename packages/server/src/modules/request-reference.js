@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { zstdDecompressSync } from 'node:zlib';
 import { requestSpec } from '@patrons-box/core';
+import schema from './module.schema.json' with { type: 'json' };
 import observations from './observed_extract_sizes.json' with { type: 'json' };
 
 export const referenceFile = new URL('../../../../docs/data-reference.json.zst', import.meta.url);
@@ -44,8 +45,48 @@ function estimate(entry, spec, input, reference) {
     return { bytes: Math.round(rawBytes * 0.14), measured: false };
 }
 
+const MAX_FIELDS = schema.definitions.request.properties.fields.maxItems;
+const RANGE = /(?<=\.)(\d+)\.\.(\d+)(?=\.|$)/;
+
+/** One field name split at its index ranges: the text around them, and each range's first index, length and padding. */
+function fieldRanges(name) {
+    const parts = name.split(new RegExp(RANGE, 'g')); // text, first, last, text, first, last, text...
+    const text = parts.filter((_, index) => index % 3 === 0);
+    if (text.some((part) => part.includes('..'))) {
+        throw new Error(`"${name}" has a malformed range. Write two whole numbers as one part of the name, e.g. m_vecItems.0000..0011`);
+    }
+    const ranges = [];
+    for (let index = 1; index < parts.length; index += 3) {
+        const [first, last] = [parts[index], parts[index + 1]];
+        const [from, to] = [Number(first), Number(last)];
+        if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to)) throw new Error(`"${name}" has a range with too large a number`);
+        if (from > to) throw new Error(`"${name}" has a range that runs backwards (${first}..${last})`);
+        const padded = [first, last].some((digits) => digits.length > 1 && digits.startsWith('0'));
+        if (padded && first.length !== last.length) throw new Error(`"${name}" pads the ends of its range differently (${first}..${last})`);
+        ranges.push({ from, count: to - from + 1, width: padded ? first.length : 0 });
+    }
+    return { text, ranges };
+}
+
+/** The field names a request selects, with index ranges ("m_vecItems.0000..0011.m_nCount") written out. */
+export function expandFields({ as, fields }) {
+    const fail = (reason) => { throw new Error(`Request ${as}: ${reason}`); };
+    if (!fields.some((name) => name.includes('..'))) return fields;
+    const parsed = fields.map((name) => {
+        try { return fieldRanges(name); } catch (error) { return fail(error.message); }
+    });
+    // Counted before anything is written out, so a huge range costs nothing.
+    const total = parsed.reduce((sum, { ranges }) => sum + ranges.reduce((product, { count }) => product * count, 1), 0);
+    if (total > MAX_FIELDS) fail(`its ranges come to ${total} fields. A request can have ${MAX_FIELDS}: split it into several`);
+    const names = parsed.flatMap(({ text, ranges }) => ranges.reduce((heads, { from, count, width }, index) => heads.flatMap((head) =>
+        Array.from({ length: count }, (_, step) => `${head}${String(from + step).padStart(width, '0')}${text[index + 1]}`)), [text[0]]));
+    const twice = names.find((name, index) => names.indexOf(name) !== index);
+    if (twice) fail(`${twice} is selected twice`);
+    return names;
+}
+
 export function describeRequest(request) {
-    const spec = requestSpec(request);
+    const spec = requestSpec(request.entity ? { ...request, fields: expandFields(request) } : request);
     const reference = readReference();
     const entry = selectorEntry(reference.catalogue, spec);
     if (!entry) throw new Error(`Unknown selector for ${spec.as}`);
