@@ -40,7 +40,7 @@ test('reloading a Logic module mid-match keeps its tallies, and removing it clea
         return (await server.get(`/api/module/${token}/snapshot`)).state;
     };
 
-    await post('finished-match', { match: 123, mode: 'final' });
+    await post('replay', { kind: 'demo', input: replay, mode: 'final' });
     await waitFinished(server, 10000);
     const before = await tallies();
     assert.ok(before.players.length, 'the replay produced tallies');

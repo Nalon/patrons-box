@@ -271,6 +271,8 @@ export default function setup(mod) {
 - **Module events are data items too:** other modules can `use` them as `"<module-id>.<item>"`.
 - **Errors are contained:** each call is wrapped; a module that keeps throwing is switched off for that match, and **Modules** says so. Slow modules are reported.
 - **Active match in the main process, stored matches in workers.** The active match runs through every enabled module in the app's own process. Stored matches (reports, a pinned overlay, exports, multi-match reads) are replayed in up to three worker threads (`packages/server/src/modules/stored-pool.js`), so a slow module can't hold up Studio or the live graphics. A module's reads always go to the same worker. A worker that answers nothing for 120 seconds is replaced, and the pages waiting on it get an error and retry.
+- **Finished matches are imported in their own worker.** A `final` import runs in one worker thread (`match-import.js` starts `import-worker.js`), beside the active match and without touching `App.session`. The worker runs the same `Session` class with every enabled Logic module, so `extract/`, `meta.json`, `events.jsonl` and `modules/<id>/` come out the same as when the match is opened. Changes to the installed modules and team names reach it while it reads.
+- **One writer per match folder.** Until the import is done, `App.importing` holds its folder, and the match list reports it as `downloaded`, so nothing opens a report on it, pins it, re-extracts it or prepares past-match data in it. An import of the active or pinned match fails with a reason. Opening a match that is being imported stops the worker first.
 - **Only what a page needs is replayed.** A stored match runs through the module that was opened, plus any modules whose events it reads. Each worker caches the result per match and module, so editing one module doesn't discard the others.
 - **State can be lazy.** `mod.setState(() => state)` builds the state when it is next read (a page poll, a save or an export), not on every call.
 
@@ -379,11 +381,11 @@ Unknown non-SPA paths (for example `/unknown`, `/api/unknown`, `/app/missing.js`
 
 ## 15. Match intake endpoints (Add Match)
 
-The producer's **Add match** dialog has three modes. Each one ends in the same `App.startSession(...)` queue, so a new match always closes the previous one cleanly. All are local-only `POST`s (the same `fromApp` origin check as other `/api/*` writes).
+The producer's **Add match** dialog has three modes. Each one that opens a match ends in the same `App.startSession(...)` queue, so a new match always closes the previous one cleanly. Match IDs read for their final stats don't open one: a worker reads them (section 6). All are local-only `POST`s (the same `fromApp` origin check as other `/api/*` writes).
 
 | Mode | Endpoint | Server code |
 |---|---|---|
-| Match IDs | `POST /api/finished-match`, `POST /api/matches/import-batch` | FIFO import queue in `main.js` (`enqueueFinishedMatches`) |
+| Match IDs | `POST /api/finished-match`, `POST /api/matches/import-batch` | FIFO import queue in `main.js` (`enqueueFinishedMatches`): `final` → `MatchImport` (worker), `follow` → `App.startSession` once no match is running, `download` → nothing more |
 | Manual CDN stream | `POST /api/connect` | `connect-input.js` → `App.command('connect')` → `Session({ kind: 'broadcast' })` |
 | Local replay file | `POST /api/replay-upload` | `replay-upload.js` (+ `multipart.js`) → `App.openUploadedReplay` → `Session({ kind: 'demo', uploaded: true })` |
 

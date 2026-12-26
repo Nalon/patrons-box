@@ -14,7 +14,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-    checkConsoleLog, consoleLogAt, defaultDataDir, DEFAULT_CDN_BASE, DEFAULT_TEAM_NAMES, findRecording, fetchReplay, HeroIcons,
+    checkConsoleLog, consoleLogAt, defaultDataDir, DEFAULT_CDN_BASE, DEFAULT_TEAM_NAMES, demoId, findRecording, fetchReplay, HeroIcons,
     locateConsoleLog, ObserverLog, parseBroadcastInput, replayFile, writeJson,
 } from '@patrons-box/core';
 import { parseConnectRequest } from './connect-input.js';
@@ -28,6 +28,7 @@ import {
 } from './modules/browser.js';
 import { invalidateCaches } from './modules/cache.js';
 import { matchSummary } from './modules/library.js';
+import { MatchImport } from './match-import.js';
 import { inspectionPages, modulesRoot, refreshModules, registry, settingValue } from './modules/loader.js';
 import { publicMatchId } from './modules/world.js';
 
@@ -99,7 +100,8 @@ class App {
         this.helloAll = () => {};
         this.importQueue = []; // FIFO of { batchId, matchId, mode, status, error, enqueuedAt, updatedAt }
         this.importDownloading = false;
-        this.importReading = false;
+        this.importReading = new Set(); // the kinds of import being read: 'final' and/or 'follow'
+        this.importing = null; // MatchImport: the finished match a worker is reading
         this.fetching = null; // current import job (backward-compatible single-fetch snapshot)
         this._matchesListCache = null; // { fingerprint, payload }
         setInterval(() => this.broadcast('matches', this.matchesPayload(), 'control'), 5000);
@@ -143,7 +145,14 @@ class App {
     }
 
     // ---- match history -------------------------------------------------------------------------
-    listMatches({ force = false } = {}) {
+    /** Every stored match, newest first. One an import is still reading counts as not read yet. */
+    listMatches(options) {
+        const rows = this.storedMatches(options);
+        const folder = this.importing?.folder;
+        return folder ? rows.map((row) => (row.folder === folder ? { ...row, state: 'downloaded' } : row)) : rows;
+    }
+
+    storedMatches({ force = false } = {}) {
         const fingerprint = this.matchListFingerprint();
         if (!force && this._matchesListCache?.fingerprint === fingerprint) {
             // Refresh only the live flag / session pointer without re-reading every meta.json.
@@ -274,7 +283,8 @@ class App {
 
     /**
      * Imports run in two steps, each one match at a time: download, then read. A download never waits for the
-     * match before it to be read, and reading never cuts off a match that is still running.
+     * match before it to be read. Final stats are read in a worker beside the active match; Follow along opens the
+     * match, so it waits until the active one has ended.
      */
     async downloadImports() {
         if (this.importDownloading) return;
@@ -294,13 +304,21 @@ class App {
         }
     }
 
-    async readImports() {
-        if (this.importReading) return;
-        this.importReading = true;
+    readImports() {
+        this.readImportsOf('final');
+        this.readImportsOf('follow');
+    }
+
+    async readImportsOf(mode) {
+        if (this.importReading.has(mode)) return;
+        this.importReading.add(mode);
         try {
-            for (let job; (job = this.importQueue.find((entry) => entry.status === 'waiting'));) {
-                await this.activeMatchSettled();
-                if (!this.importQueue.includes(job)) continue; // removed while it waited
+            for (let job; !this.closing && (job = this.importQueue.find((entry) => entry.status === 'waiting' && entry.mode === mode));) {
+                if (mode === 'follow') {
+                    while (this.importing?.folder === `${job.matchId}-demo`) await this.importing.done.catch(() => {});
+                    await this.activeMatchSettled();
+                    if (!this.importQueue.includes(job)) continue; // removed while it waited
+                }
                 await this.runImportStep(job, async () => {
                     this.updateImportJob(job, { status: 'extracting' });
                     await this.readFinishedMatch(job);
@@ -308,7 +326,7 @@ class App {
                 });
             }
         } finally {
-            this.importReading = false;
+            this.importReading.delete(mode);
             this.importsIdle();
         }
     }
@@ -336,7 +354,7 @@ class App {
     }
 
     importsIdle() {
-        if (this.importDownloading || this.importReading) return;
+        if (this.importDownloading || this.importReading.size) return;
         this.fetching = null;
         this.broadcast('fetch', null, 'control');
         // Drop finished jobs older than a few minutes so the queue stays bounded.
@@ -357,8 +375,9 @@ class App {
         if (this.session?.dir === dir) {
             return { id: this.session.id, folder, dir, live: true, meta: this.session.meta, teamNames: this.session.teamNames, recording: this.recording(dir)?.kind ?? null };
         }
-        const meta = readMeta(dir) ?? cached;
+        let meta = readMeta(dir) ?? cached;
         if (!meta) return null;
+        if (this.importing?.folder === folder) meta = { ...meta, state: 'downloaded' };
         const names = meta.teamNames ?? (cached && this.listMatches().find((row) => row.folder === folder)?.teamNames);
         return { id: meta.id ?? folder, folder, dir, live: false, meta, teamNames: teamNames(names), recording: this.recording(dir)?.kind ?? null };
     }
@@ -370,6 +389,10 @@ class App {
                 this.session.setTeamNames(names);
                 this.session.teamNamesCarried = false;
                 this.settings.teamNames = names;
+                continue;
+            }
+            if (this.importing?.folder === row.folder) {
+                this.importing.setTeamNames(names);
                 continue;
             }
             const dir = path.join(this.args.data, row.folder);
@@ -443,9 +466,9 @@ class App {
     log(...m) { console.log(new Date().toLocaleTimeString('en-GB'), ...m); }
 
     /**
-     * A finished match by ID: fetch Valve's replay (kept in data/_replays/) and play it as the next match.
-     * mode 'follow' = real time (the producer syncs the clock to the in-game replay), 'final' = all at once
-     * (the default for analytics / finished-match imports), 'download' = fetch only.
+     * A finished match by ID: fetch Valve's replay (kept in data/_replays/) and read it.
+     * mode 'follow' = play it as the next match in real time (the producer syncs the clock to the in-game replay),
+     * 'final' = read it all at once without opening it (the default), 'download' = fetch only.
      * Queued via enqueueFinishedMatches — concurrent requests no longer reject with "already fetching".
      */
     loadFinishedMatch(matchId, mode = 'final') {
@@ -461,18 +484,51 @@ class App {
         });
     }
 
-    /** Open a downloaded import. 'final' resolves once it has been read to the end; 'follow' once it plays. */
+    /** Read a downloaded import. 'final' resolves once it has been read to the end; 'follow' once it plays. */
     async readFinishedMatch({ matchId, mode, file }) {
-        // Follow along is the producer picking a match to play. Reading final stats leaves Following on for the next live match.
-        if (mode === 'follow') this.selectInput();
-        const session = await this.startSession({ kind: 'demo', input: file, speed: mode === 'final' ? FINAL_SPEED : 1 });
-        if (mode === 'final' && session) {
-            await session.settled;
-            if (!session.complete) {
-                throw new Error(session.status.state === 'error' ? session.status.reason : 'It was closed before it was fully read. Retry to read it again');
-            }
+        const folder = `${matchId}-demo`;
+        if (mode === 'follow') {
+            // The producer picked a match to play, so Following no longer opens the next live one.
+            this.selectInput();
+            await this.startSession({ kind: 'demo', input: file, speed: 1 });
+        } else await this.importFinalStats(matchId, folder, file);
+        invalidateCaches({ dataDir: this.args.data, folder });
+    }
+
+    /** Read a finished match in a worker thread. The active match, its team names and Following stay as they are. */
+    async importFinalStats(matchId, folder, file) {
+        const open = this.session && path.basename(this.session.dir) === folder ? this.session : null;
+        if (open?.complete && !open.running) return; // read to its end already
+        if (open) throw new Error('It is open in Studio. Let it play to its end or clear it there, then retry');
+        if (this.overlayMatch === folder) throw new Error('It is pinned to the graphics. Unpin it, then retry to read it again');
+        const reading = new MatchImport(folder, {
+            session: this.sessionOptions({ kind: 'demo', input: file, speed: FINAL_SPEED }),
+            savedTeamNames: this.savedTeamNames(matchId),
+            previewModule: this.args.dev,
+        });
+        this.importing = reading;
+        reading.on('opened', () => this.broadcast('matches', this.matchesPayload(), 'control'));
+        reading.on('hero', (hero) => { this.heroIcons?.get(hero).catch(() => {}); });
+        this.log(`reading match ${matchId} -> ${reading.dir}`);
+        try {
+            await reading.done;
+            this.log(`read match ${matchId}`);
+        } finally {
+            this.importing = null;
+            // Names set in the worker's last moments may have come too late for it to save.
+            const meta = reading.teamNames && readMeta(reading.dir);
+            if (meta) writeJson(path.join(reading.dir, 'meta.json'), { ...meta, teamNames: reading.teamNames });
         }
-        invalidateCaches({ dataDir: this.args.data, folder: `${matchId}-demo` });
+    }
+
+    savedTeamNames(id) {
+        return this.listMatches().find((row) => publicMatchId(row.id) === publicMatchId(id) && row.teamNames)?.teamNames;
+    }
+
+    /** The `Session` options every match shares, however it is read. */
+    sessionOptions(opts) {
+        return { dataDir: this.args.data, cdnBase: this.args.cdn, backfill: this.args.backfill, speed: this.args.speed,
+            teamNames: this.settings.teamNames, retainRecording: !this.args.noRetain, allItems: !!this.args.dev, ...opts };
     }
 
     startSession(opts, observerId) {
@@ -494,9 +550,11 @@ class App {
             await previous.stop().catch((error) => this.log(`could not finish extraction: ${error.message}`));
         }
         if (this.closing) return;
-        const s = new Session({ dataDir: this.args.data, cdnBase: this.args.cdn, backfill: this.args.backfill, speed: this.args.speed,
-            teamNames: this.settings.teamNames, namesForMatch: (id) => this.listMatches().find((row) => publicMatchId(row.id) === publicMatchId(id) && row.teamNames)?.teamNames,
-            retainRecording: !this.args.noRetain, allItems: !!this.args.dev, ...opts });
+        // Never two writers in one match folder: opening a match takes over from an import reading it.
+        while (opts.kind === 'demo' && this.importing?.folder === `${demoId(opts.input)}-demo`) {
+            await this.importing.stop('It was opened in Studio while it was being read');
+        }
+        const s = new Session({ ...this.sessionOptions(opts), namesForMatch: (id) => this.savedTeamNames(id) });
         s.startedByObserver = Boolean(observerId);
         // Team names carry over from the previous match (best guess for a series), but sides can swap.
         s.teamNamesCarried = !!previous && !s.savedTeamNames;
@@ -665,6 +723,7 @@ class App {
         let timer;
         const reload = async () => {
             await refreshModules(id);
+            this.importing?.refreshModules();
             const s = this.session;
             if (s) {
                 s.refreshModules(registry);
@@ -958,6 +1017,7 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
         if (app.closing) return;
         app.closing = true;
         await app.sessionChange;
+        await app.importing?.stop('The app was closed before it was fully read. Retry to read it again');
         try {
             if (app.session) {
                 app.log(`saving match ${app.session.id} before exit`);
