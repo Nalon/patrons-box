@@ -8,13 +8,13 @@ document.documentElement.dataset.theme = theme === 'hidden-king' ? theme : 'arch
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 try {
+    /** @type {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} */
     const m = await connect();
     const teamName = (/** @type {number} */ team) => `<span class="team-name">${ui.escape(ui.teamName(team, m.match) || `Team ${team}`)}</span>`;
     const stat = (/** @type {string} */ label, /** @type {string} */ value, note = '') =>
         `<div class="stat"><span class="label">${label}</span><b>${value}</b><small>${note}</small></div>`;
 
     function render() {
-        /** @type {Record<string, { kills: number, purchases: number, spent: number }>} */
         const tally = m.state?.players ?? {};
         const rows = m.players.all().map((player) => ({ player, ...(tally[player.player] ?? { kills: 0, purchases: 0, spent: 0 }) }))
             .sort((a, b) => b.spent - a.spent);

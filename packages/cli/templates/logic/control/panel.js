@@ -7,8 +7,9 @@ document.documentElement.dataset.theme = theme === 'hidden-king' ? theme : 'arch
 const m = await connect();
 const summary = /** @type {HTMLElement} */ (document.querySelector('#summary'));
 const draw = () => {
-    const players = Object.values(m.state?.players ?? {});
-    summary.textContent = `${players.reduce((sum, p) => sum + p.purchases, 0)} items bought, ${m.state?.bigPurchases ?? 0} big purchases`;
+    const state = /** @type {import('../server/index.js').State | null} */ (m.state);
+    const players = Object.values(state?.players ?? {});
+    summary.textContent = `${players.reduce((sum, p) => sum + p.purchases, 0)} items bought, ${state?.bigPurchases ?? 0} big purchases`;
 };
 /** @type {HTMLElement} */ (document.querySelector('#reset')).onclick = () => m.command('reset').catch((error) => { summary.textContent = error.message; });
 m.on('$state', draw);

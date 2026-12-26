@@ -32,12 +32,20 @@ const operations = {
     },
     history({ module, source, match, query }) {
         const page = pageFor(module, source);
-        const { status, body } = historyView(page, storedContext(worlds, page, match), new URLSearchParams(query));
+        const params = new URLSearchParams(query);
+        // Only a report may ask for its match to be read again: it is shown to the producer, not on air.
+        const forceRefresh = page.inspection && params.get('refresh') === '1';
+        const { status, body } = historyView(page, storedContext(worlds, page, match, { forceRefresh }), params);
         if (status !== 200) fail(status, body.error);
         return body;
     },
     historyFor({ module, source, match, item, range }) {
         return historyForMatch(worlds, pageFor(module, source), match, item, range);
+    },
+    /** The state of a stored match, worked out again from its records. */
+    stateFor({ module, match }) {
+        const logic = worlds.get(match, { module, forceRefresh: true }).logic.get(module);
+        return { state: logic && !logic.disabled ? logic.state : null };
     },
     export({ module, name, match, teamNames }) {
         const world = worlds.get(match, { module });

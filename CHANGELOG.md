@@ -17,6 +17,10 @@
 - **Match details survive reopening.** Opening a stored match again dropped its tags, series, opponent and notes, and everything else in `meta.json` that the app does not set itself. They are kept now. Reading a finished match again also keeps when it ended; playing it in real time or reconnecting to its broadcast clears that until it ends again.
 - **A finished match is no longer saved every second.** `meta.json` was rewritten once a second for as long as a finished match stayed open. It is now saved when something changes. Corrections made after the match are still saved.
 - **Re-extracting keeps changes made meanwhile.** Tags, series, opponent, notes and team names saved while a match was being re-extracted were replaced by the values from before it started.
+- **Modules can read a whole match.** `m.historyAll` returns every record of an item, where `m.history` stops at the latest 2,000, and `m.historyForAll` does the same for another stored match. Neither ever returns only part of the records. `m.historyPage` gets one page at a time. `m.history` and `m.historyFor` work as before.
+- **`m.stateFor(id, { forceRefresh: true })`** works a module's state out again from the stored match, for a saved state from before a re-extract or a script change.
+- **Typed module state.** `connect<State>()` and `ModuleClient<State>` give `m.state` and `m.stateFor()` a type. New modules use it. Without one they are now `unknown` instead of `any`, which only editors and type checks notice.
+- **Index ranges in `data.request`.** `m_vecItems.0000..0011.m_nCount` stands for 12 fields. The dynamic map uses it for its 576 trooper fields; what it extracts is the same, so stored matches don't need preparing again.
 
 ## 2026-12-21
 

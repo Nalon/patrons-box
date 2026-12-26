@@ -5,9 +5,12 @@
 
 const BIG_PURCHASE = 3000; // souls: tier 3 items and up
 
+/** @typedef {{ kills: number, purchases: number, spent: number }} Tally */
+/** @typedef {{ players: Record<string, Tally>, bigPurchases: number }} State  What pages read as m.state: they name this type, so keep it up to date. */
+
 /** @param {import('/sdk/module.js').LogicApi} mod */
 export default function setup(mod) {
-    /** @type {Record<number, { kills: number, purchases: number, spent: number }>} */
+    /** @type {State['players']} */
     let players = {};
     let bigPurchases = 0;
 

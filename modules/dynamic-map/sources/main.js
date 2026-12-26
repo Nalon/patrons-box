@@ -4,6 +4,7 @@
 import { connect, ui } from '/sdk/module.js';
 import { createMapView, LAYERS } from './view.js';
 
+/** @type {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} */
 const m = await connect();
 ui.theme(m.options.background);
 ui.fit(document.querySelector('main') ?? undefined);
