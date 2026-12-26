@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Two downloads of the same replay at once share one, instead of writing over each other.
 - **Modules can use the app's look.** Two stylesheets come with the SDK: `/sdk/tokens.css` has the colours, fonts and spacing of the Archmother and Hidden King themes, and `/sdk/report.css` styles a whole report or control page. New modules made with `npm run module -- new` use them.
 - **Reports look like the rest of Matches.** The Soul, Parry and Map reports and the soul tracker's control page follow the app's theme. The bundled overlays use Barlow and the app's Amber and Sapphire. On `theme=light`, team colours and gains and losses are darker, so they are easier to read.
 - **`ui.heroName` and `ui.itemName`** give modules the game's hero, item and ability names from an ID or an internal name. Something the tables don't have yet still gets a readable name. `npm run data:heroes` rebuilds the hero list after a patch. `ui.teamColor` returns the same colours as before.

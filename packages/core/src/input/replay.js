@@ -18,27 +18,56 @@ const SALTS_URL = (id) => `https://api.deadlock-api.com/v1/matches/${id}/salts`;
 /** Where a match's downloaded replay is kept. */
 export const replayFile = (dataDir, matchId) => path.join(dataDir, '_replays', `${matchId}.dem.compressed`);
 
+const failed = (status, message, cause) => Object.assign(new Error(message, { cause }), { status });
+/** The HTTP status this app reports for one the lookup or Valve answered. */
+const failureStatus = (status) => (status === 429 ? 429 : status === 404 || status === 410 ? 404 : 502);
+
+/** Downloads in progress, by file: two callers that want the same replay share one, so they never write the same `.part`. */
+const downloads = new Map();
+
 /**
  * Make sure the replay of a finished match is on disk; returns its path. Downloads it if needed.
  * onProgress({ stage: 'lookup' | 'download' | 'ready', received, total }).
+ * Errors carry the HTTP `status` that describes them: 400 (not a match ID), 404 (no replay, or no longer available),
+ * 429 (lookups are rate limited) or 502 (the lookup or the download failed).
  */
 export async function fetchReplay(dataDir, matchId, onProgress = () => {}) {
-    if (!/^\d{1,12}$/.test(String(matchId))) throw new Error('match ID must be a number, e.g. 151783842');
+    if (!/^\d{1,12}$/.test(String(matchId))) throw failed(400, 'match ID must be a number, e.g. 151783842');
     const file = replayFile(dataDir, matchId);
     if (existsSync(file)) { onProgress({ stage: 'ready', received: statSync(file).size, total: statSync(file).size }); return file; }
+    const key = path.resolve(file);
+    let download = downloads.get(key);
+    if (download) {
+        if (download.progress) onProgress(download.progress);
+        download.listeners.add(onProgress);
+    } else {
+        download = { listeners: new Set([onProgress]), progress: null };
+        downloads.set(key, download);
+        const report = (progress) => {
+            download.progress = progress;
+            for (const listener of download.listeners) listener(progress);
+        };
+        download.done = downloadReplay(file, matchId, report).finally(() => downloads.delete(key));
+    }
+    return download.done;
+}
+
+async function downloadReplay(file, matchId, onProgress) {
     mkdirSync(path.dirname(file), { recursive: true });
 
     onProgress({ stage: 'lookup' });
     let r;
-    try { r = await fetch(SALTS_URL(matchId), { signal: AbortSignal.timeout(60_000) }); } catch (e) { throw new Error(`could not reach the Deadlock API to find the replay (${e.message})`, { cause: e }); }
-    if (r.status === 429) throw new Error('the Deadlock API is rate limiting replay lookups right now (Steam allows only a few an hour): try again later, or download the replay in the game client and load the .dem file');
-    if (!r.ok) throw new Error(`no replay found for match ${matchId} (Deadlock API: HTTP ${r.status}). Download it in the game client and load the .dem file instead`);
-    const salts = await r.json();
+    try { r = await fetch(SALTS_URL(matchId), { signal: AbortSignal.timeout(60_000) }); } catch (e) { throw failed(502, `could not reach the Deadlock API to find the replay (${e.message})`, e); }
+    if (r.status === 429) throw failed(429, 'the Deadlock API is rate limiting replay lookups right now (Steam allows only a few an hour): try again later, or download the replay in the game client and load the .dem file');
+    if (!r.ok) throw failed(failureStatus(r.status), `no replay found for match ${matchId} (Deadlock API: HTTP ${r.status}). Download it in the game client and load the .dem file instead`);
+    let salts;
+    try { salts = await r.json(); } catch (e) { throw failed(502, `the Deadlock API sent an answer that can't be read (${e.message})`, e); }
     const url = salts.demo_url ?? (salts.cluster_id && salts.replay_salt ? `http://replay${salts.cluster_id}.valve.net/1422450/${matchId}_${salts.replay_salt}.dem.bz2` : null);
-    if (!url) throw new Error(`the Deadlock API knows match ${matchId} but not its replay address: download it in the game client and load the .dem file instead`);
+    if (!url) throw failed(404, `the Deadlock API knows match ${matchId} but not its replay address: download it in the game client and load the .dem file instead`);
 
-    const res = await fetch(url, { signal: AbortSignal.timeout(15 * 60_000) });
-    if (!res.ok) throw new Error(`Valve's replay server answered HTTP ${res.status} (replays expire after a while): download it in the game client instead`);
+    let res;
+    try { res = await fetch(url, { signal: AbortSignal.timeout(15 * 60_000) }); } catch (e) { throw failed(502, `could not reach Valve's replay server (${e.message})`, e); }
+    if (!res.ok) throw failed(failureStatus(res.status), `Valve's replay server answered HTTP ${res.status} (replays expire after a while): download it in the game client instead`);
     const total = Number(res.headers.get('content-length')) || null;
     let received = 0, last = 0;
     const part = `${file}.part`;
@@ -50,7 +79,7 @@ export async function fetchReplay(dataDir, matchId, onProgress = () => {}) {
         await pipeline(Readable.fromWeb(res.body), counter, createWriteStream(part));
     } catch (e) {
         rmSync(part, { force: true });
-        throw new Error(`replay download failed (${e.message})`, { cause: e });
+        throw failed(502, `replay download failed (${e.message})`, e);
     }
     renameSync(part, file);
     onProgress({ stage: 'ready', received, total: received });
