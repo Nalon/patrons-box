@@ -39,7 +39,6 @@
   border-bottom: 1px solid var(--seam);
 }
 
-/* The theme key: a dished keycap sunk in a machined socket. Both themes share its shape; only the --cap-* tones differ. */
 .brand-logo {
   display: grid;
   place-items: center;
@@ -53,19 +52,12 @@
   cursor: pointer;
 }
 
-.brand-logo::before {
-  content: "";
-  grid-area: 1 / 1;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--cap-rim);
-  border-top-color: var(--key-edge);
-  border-radius: 4px;
-  background: var(--cap-socket);
+.brand-logo:hover {
+  background: var(--raised);
 }
 
-.brand-logo:hover::before {
-  border-color: var(--accent);
+.brand-logo:active {
+  background: var(--well);
 }
 
 .brand-logo:focus-visible,
@@ -75,34 +67,42 @@
 
 .brand-mark {
   position: relative;
-  grid-area: 1 / 1;
   width: 38px;
   height: 38px;
-  border: 1px solid var(--cap-shade);
-  border-top-color: var(--cap-light);
-  border-radius: 3px;
-  background: linear-gradient(var(--cap-top), var(--cap-bottom));
 }
 
-/* Pressed: the cap sinks and its lit top edge goes dark. */
 .brand-logo:active .brand-mark {
-  border-color: var(--cap-shade);
   transform: translateY(1px);
+}
+
+/* A feathered light that lifts the portrait off the rail. It eases out before the cell's edge, so no shape shows. */
+.brand-mark:has(img:not([hidden]))::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  background: radial-gradient(
+    closest-side,
+    rgb(var(--halo) / var(--halo-strength)) 0%,
+    rgb(var(--halo) / calc(var(--halo-strength) * 0.8)) 30%,
+    rgb(var(--halo) / calc(var(--halo-strength) * 0.44)) 55%,
+    rgb(var(--halo) / calc(var(--halo-strength) * 0.13)) 77%,
+    transparent 95%
+  );
 }
 
 /* Shown until the theme's icon has loaded, and when it can't: three stacked layers. */
 .brand-mark i {
   position: absolute;
   left: 5px;
-  width: 18px;
-  height: 11px;
-  border: 1px solid var(--cap-glyph);
-  background: var(--cap-bottom);
+  width: 20px;
+  height: 12px;
+  border: 1px solid var(--accent);
+  background: var(--chassis);
 }
 
 .brand-mark i:nth-child(1) { top: 7px; }
-.brand-mark i:nth-child(2) { top: 12px; left: 9px; }
-.brand-mark i:nth-child(3) { top: 17px; left: 13px; background: var(--cap-glyph); }
+.brand-mark i:nth-child(2) { top: 13px; left: 9px; }
+.brand-mark i:nth-child(3) { top: 19px; left: 13px; background: var(--accent); }
 
 .brand-mark:has(img:not([hidden])) i {
   display: none;
@@ -110,10 +110,11 @@
 
 .brand-mark img {
   position: absolute;
-  inset: 1px;
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 0 1px var(--halo-edge));
 }
 
 .brand-copy,

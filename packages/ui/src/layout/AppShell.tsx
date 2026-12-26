@@ -82,8 +82,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
                   ref={iconRef}
                   src={themeIconUrl}
                   alt=""
-                  width={34}
-                  height={34}
+                  width={38}
+                  height={38}
                   referrerPolicy="no-referrer"
                   hidden={loadedIcon !== themeIconUrl}
                   onLoad={() => setLoadedIcon(themeIconUrl)}

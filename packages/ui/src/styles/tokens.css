@@ -52,14 +52,10 @@
   --danger-surface: #34191b;
   --scrim: rgb(4 7 10 / 78%);
 
-  /* Brand keycap: obsidian, behind a pale portrait. */
-  --cap-socket: #030507;
-  --cap-rim: #56708a;
-  --cap-top: #05080c;
-  --cap-bottom: #14202c;
-  --cap-light: #6d879f;
-  --cap-shade: #3f5468;
-  --cap-glyph: #9cc6ff;
+  /* Rim-light behind the brand portrait. */
+  --halo: 74 144 240;
+  --halo-strength: 0.2;
+  --halo-edge: rgb(126 180 255 / 35%);
 }
 
 [data-theme="hidden-king"] {
@@ -90,14 +86,10 @@
   --danger-surface: #331814;
   --scrim: rgb(8 6 5 / 78%);
 
-  /* Brand keycap: bone, behind a near-black portrait. */
-  --cap-socket: #080605;
-  --cap-rim: #6b5636;
-  --cap-top: #d3c6a8;
-  --cap-bottom: #efe6d0;
-  --cap-light: #fff9ea;
-  --cap-shade: #8d7c5a;
-  --cap-glyph: #5c451b;
+  /* Rim-light behind the brand portrait: stronger here, since the portrait is near black. */
+  --halo: 226 178 104;
+  --halo-strength: 0.56;
+  --halo-edge: rgb(240 212 160 / 75%);
 }
 
 :root {
