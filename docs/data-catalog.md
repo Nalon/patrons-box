@@ -99,7 +99,7 @@ The [generated data reference](data-reference.md) lists the standard items in `d
 |---|---|
 | Read a finished match by ID | `npm start -- --match <id> --final` |
 | Read a recorded CDN match | `npm start -- --archive data/<matchId_key> --final` |
-| Rebuild the extracts and soul-tracker tallies from retained recordings (backs up first) | `npm run reextract` |
+| Rebuild the extracts from retained recordings (backs up `extract/` and `meta.json` first) | `npm run reextract` |
 | Check a match's tallies add up | `npm run check-math -- data/<match>` |
 | Count messages, game events and currency sources in either source | `node research/scripts/source_compare.mjs demo <file> <out.json>` or `archive data/<matchId_key> <out.json>` |
 

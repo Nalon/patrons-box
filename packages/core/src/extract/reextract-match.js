@@ -1,6 +1,6 @@
 // Re-extract a stored match's standard streams with staging + atomic swap.
 import { randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { findRecording, makeMatchLayout } from '../storage/match-layout.js';
 import { annotationsFromMeta } from '../storage/match-annotations.js';
@@ -45,6 +45,20 @@ export function replaceExtractDir(matchDir, stagedExtractDir) {
     if (hadTarget) rmSync(backup, { recursive: true, force: true });
 }
 
+/** Finish or undo a swap that the process didn't survive: it leaves the previous extract under its temporary name. */
+function recoverExtractDir(matchDir) {
+    const previous = readdirSync(matchDir).filter((name) => name.startsWith('.extract-previous-')).map((name) => path.join(matchDir, name))
+        .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+    if (!previous.length) return;
+    const status = readExtractIndex(matchDir)?.status;
+    if (!status || status === 'pending') {
+        const target = path.join(matchDir, 'extract');
+        rmSync(target, { recursive: true, force: true });
+        renameSync(previous.shift(), target);
+    } else if (status !== 'complete') return;
+    for (const dir of previous) rmSync(dir, { recursive: true, force: true });
+}
+
 /**
  * Re-extract a stored match from its retained replay/archive into a staging
  * directory, then atomically swap `extract/` into place. Preserves `meta.json`
@@ -58,6 +72,7 @@ export function replaceExtractDir(matchDir, stagedExtractDir) {
 export async function reextractMatch(dataDir, folder, opts = {}) {
     const matchDir = path.isAbsolute(folder) ? folder : path.join(dataDir, folder);
     if (!existsSync(matchDir)) throw new Error(`Match folder not found: ${folder}`);
+    recoverExtractDir(matchDir);
 
     const items = resolveItems(opts);
     const existing = getExtractedStandardItems(matchDir);
