@@ -300,6 +300,63 @@
   min-width: 0;
 }
 
+/* Get full replay (broadcast → Valve replay) */
+.replace-replay-dialog {
+  width: min(36rem, 100%);
+}
+
+.replace-replay-dialog > p,
+.replace-replay-dialog > ul {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.replace-replay-stage {
+  font-weight: 600;
+}
+
+.replace-replay-download {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.replace-replay-download-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.replace-replay-meter {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border: 1px solid var(--seam-strong);
+  border-radius: 0;
+  background: var(--well);
+  color: var(--accent);
+  overflow: hidden;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.replace-replay-meter::-webkit-progress-bar {
+  background: var(--well);
+}
+
+.replace-replay-meter::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.replace-replay-meter::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.replace-replay-dialog .notice p {
+  margin: 6px 0 0;
+}
+
 /* Modules */
 .module-section h2 {
   display: flex;

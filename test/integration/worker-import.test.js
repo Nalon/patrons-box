@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { zstdDecompressSync } from 'node:zlib';
 import { replayFile } from '@patrons-box/core';
 import { startServer, waitFinished } from '../../packages/cli/lib/inputs.mjs';
+import { slowModules } from '../fixtures/slow-modules.mjs';
 
 const fixture = fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url));
 const bundled = fileURLToPath(new URL('../../modules', import.meta.url));
@@ -126,29 +127,6 @@ test('final imports leave the active match, its team names and Program alone', a
     await app.post('clear-match');
     await app.until(async () => (await app.server.get('/api/state')).session?.id === '803', 'match 803 did not open');
 });
-
-/** Takes `ms` over its first kill, so a test can act while the match is being read. */
-function slowModules(t, ms) {
-    const modules = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-slow-modules-'));
-    t.after(() => rmSync(modules, { recursive: true, force: true }));
-    const folder = path.join(modules, 'slow-lab');
-    mkdirSync(path.join(folder, 'server'), { recursive: true });
-    mkdirSync(path.join(folder, 'control'));
-    writeFileSync(path.join(folder, 'control', 'page.html'), '<!doctype html><title>Slow lab</title>');
-    writeFileSync(path.join(folder, 'server', 'index.js'), `export default function setup(mod) {
-        let kills = 0;
-        mod.on('kills', () => {
-            const end = performance.now() + (kills ? 0 : ${ms});
-            while (performance.now() < end);
-            mod.setState({ kills: ++kills });
-        });
-    }\n`);
-    writeFileSync(path.join(folder, 'module.json'), JSON.stringify({
-        id: 'slow-lab', name: 'Slow lab', version: '1.0.0', api: '^1.0.0', author: 'test-author', github: 'https://github.com/test-author/modules', description: 'A module made for this test', kind: 'logic', permissions: ['logic'], server: 'server/index.js',
-        data: { use: ['kills'], inputs: ['replay', 'cdn'] }, sources: [], inspection: { title: 'Slow', page: 'control/page.html' },
-    }));
-    return modules;
-}
 
 test('a match being imported counts as unread, can be renamed, and gives way when it is opened', async (t) => {
     const app = await prepare(t, [901, 902], { modules: slowModules(t, 1500) });

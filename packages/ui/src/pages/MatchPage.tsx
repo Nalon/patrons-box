@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getJson, request } from '@/api/client';
+import { replayMatchId } from '@/api/replaceWithReplay';
+import type { ReplaceWithReplayResult } from '@/api/types';
 import { DeleteMatchDialog } from '@/components/DeleteMatchDialog';
 import { MatchDetailsDialog } from '@/components/MatchDetailsDialog';
 import { MatchLabels } from '@/components/MatchLabels';
 import { Menu } from '@/components/Menu';
+import { ReplaceWithReplayDialog } from '@/components/ReplaceWithReplayDialog';
 import { ReportTabs } from '@/components/ReportTabs';
 import { TeamNames } from '@/components/TeamNames';
 import { clockText } from '@/lib/clock';
@@ -27,6 +30,8 @@ type MatchDetail = {
     state?: string;
     matchClock?: number | null;
     startedAt?: number;
+    replacedFrom?: string;
+    replacedAt?: string;
   };
   teamNames?: { 2?: string; 3?: string };
   recording?: string | null;
@@ -39,7 +44,7 @@ export function MatchPage() {
 }
 
 function MatchView({ folder }: { folder: string }) {
-  const { modules, snapshot, run, notify } = useLive();
+  const { modules, snapshot, run, notify, replaceProgress, clearReplaceProgress } = useLive();
   const { theme } = useTheme();
   const navigate = useNavigate();
   const [detail, setDetail] = useState<MatchDetail | null>(null);
@@ -49,7 +54,9 @@ function MatchView({ folder }: { folder: string }) {
   const [removing, setRemoving] = useState(false); // the server is deleting it now
   const [busy, setBusy] = useState(false);
   const [reextracting, setReextracting] = useState(false);
+  const [replacingOpen, setReplacingOpen] = useState(false);
   const [revision, setRevision] = useState(0); // reloads the report after its data was rebuilt
+  const handledReplace = useRef<string | null>(null);
 
   const row = snapshot?.history?.matches?.find((match) => match.folder === folder);
   const overlay = snapshot?.history?.overlay ?? null;
@@ -60,6 +67,10 @@ function MatchView({ folder }: { folder: string }) {
   const state = session?.status?.state ?? row?.state ?? detail?.meta?.state ?? '';
   const recording = row?.recording ?? detail?.recording;
   const pinned = overlay === folder;
+  const progress = replaceProgress[folder];
+  const replacing = !!progress && progress.stage !== 'done' && progress.stage !== 'error';
+  const canGetFullReplay = kind === 'broadcast' || kind === 'archive';
+  const matchId = replayMatchId(row?.id ?? detail?.id ?? folder);
 
   const load = useCallback(async () => {
     try {
@@ -70,7 +81,34 @@ function MatchView({ folder }: { folder: string }) {
     }
   }, [folder]);
   // A match being deleted already counts as gone on the server, so it can't be read again until that has failed.
-  useEffect(() => { if (!removing) void load(); }, [load, state, removing]);
+  useEffect(() => { if (!removing) void load(); }, [load, state, kind, removing]);
+
+  // Terminal replace-progress: always close any open dialog on done; toast errors only when the dialog is closed.
+  useEffect(() => {
+    if (!progress) return;
+    if (progress.stage === 'done') {
+      const key = `done:${folder}:${progress.matchId}`;
+      if (handledReplace.current !== key) {
+        handledReplace.current = key;
+        notify(`Match ${progress.matchId} now uses the full replay`);
+        void load();
+        setRevision((value) => value + 1);
+      }
+      clearReplaceProgress(folder);
+      setReplacingOpen(false);
+    } else if (progress.stage === 'error') {
+      // Dialog open: it shows the error; dismissing clears progress. Background: toast once.
+      if (replacingOpen) return;
+      const key = `error:${folder}:${progress.error ?? ''}`;
+      if (handledReplace.current === key) {
+        clearReplaceProgress(folder);
+        return;
+      }
+      handledReplace.current = key;
+      notify(progress.error ?? 'Replace failed', true);
+      clearReplaceProgress(folder);
+    }
+  }, [progress, replacingOpen, folder, notify, clearReplaceProgress, load]);
 
   const inputKind = kind === 'demo' ? 'replay' : 'cdn';
   const readable = modules.filter((mod) => !mod.inputs?.length || mod.inputs.includes(inputKind));
@@ -104,6 +142,21 @@ function MatchView({ folder }: { folder: string }) {
     }
   };
 
+  const onReplaceSuccess = (result: ReplaceWithReplayResult) => {
+    const key = `done:${folder}:${result.matchId}`;
+    if (handledReplace.current !== key) {
+      handledReplace.current = key;
+      notify(`Match ${result.matchId} now uses the full replay`);
+      void load();
+      setRevision((value) => value + 1);
+    }
+    if (result.archivedManualCorrections) {
+      notify('Prior manual corrections were backed up to manual.before-replace.jsonl');
+    }
+    clearReplaceProgress(folder);
+    setReplacingOpen(false);
+  };
+
   if (missing && !row && !detail && !deleting) {
     return (
       <div className="empty-state">
@@ -133,6 +186,7 @@ function MatchView({ folder }: { folder: string }) {
           <p className="match-status">
             {live ? <span className="tag good">Active</span> : null}
             {pinned ? <span className="tag pinned-tag">Pinned</span> : null}
+            {replacing ? <span className="tag warning">Replacing with replay</span> : null}
             <span>{[`Match ${row?.id ?? detail?.id ?? folder}`, kindLabel(kind), stateLabel({ live, state }), unread ? '' : clockText(row?.matchClock ?? detail?.meta?.matchClock)].filter(Boolean).join(' · ')}</span>
             <MatchLabels {...details} />
           </p>
@@ -142,8 +196,8 @@ function MatchView({ folder }: { folder: string }) {
             type="button"
             className={`pin-button${pinned ? ' on' : ''}`}
             aria-pressed={pinned}
-            disabled={busy || (!pinned && (live || unread))}
-            title={live ? 'Graphics already follow the active match' : unread ? 'Read the replay first' : 'Show this match in the graphics instead of the active one'}
+            disabled={busy || (!pinned && (live || unread || replacing))}
+            title={live ? 'Graphics already follow the active match' : unread ? 'Read the replay first' : replacing ? 'Not while this match is being replaced' : 'Show this match in the graphics instead of the active one'}
             onClick={() => void act('overlay', { match: pinned ? null : folder }, pinned ? 'Unpinned · graphics follow the active match' : 'Graphics pinned to this match')}
           >
             {pinned ? 'Unpin from graphics' : 'Pin to graphics'}
@@ -152,42 +206,60 @@ function MatchView({ folder }: { folder: string }) {
             <button type="button" disabled={!detail && !row} onClick={() => setEditing(true)}>Edit team names, tags and notes</button>
             {canOpen && !unread ? (
               <>
-                <button type="button" disabled={busy} title="Read the whole recording again and make it the active match" onClick={() => void act('open-match', { match: folder, mode: 'final' }, 'Reading the recording')}>
+                <button type="button" disabled={busy || replacing} title="Read the whole recording again and make it the active match" onClick={() => void act('open-match', { match: folder, mode: 'final' }, 'Reading the recording')}>
                   Load as the active match
                 </button>
-                <button type="button" disabled={busy} title="Play the recording at normal speed as the active match" onClick={() => void act('open-match', { match: folder, mode: 'follow' }, 'Playing in real time')}>
+                <button type="button" disabled={busy || replacing} title="Play the recording at normal speed as the active match" onClick={() => void act('open-match', { match: folder, mode: 'follow' }, 'Playing in real time')}>
                   Play in real time
                 </button>
               </>
             ) : null}
             {canReconnect ? (
-              <button type="button" disabled={busy} title="Connect to this match’s live broadcast again" onClick={() => void act('open-match', { match: folder, mode: 'resume' }, 'Reconnecting to the broadcast')}>
+              <button type="button" disabled={busy || replacing} title="Connect to this match’s live broadcast again" onClick={() => void act('open-match', { match: folder, mode: 'resume' }, 'Reconnecting to the broadcast')}>
                 Reconnect to the broadcast
+              </button>
+            ) : null}
+            {canGetFullReplay ? (
+              <button
+                type="button"
+                disabled={live || unread || reextracting || removing}
+                title={live ? 'Not while this is the active match' : replacing ? 'Replacement already in progress' : 'Download Valve’s full replay and replace this partial recording'}
+                onClick={() => setReplacingOpen(true)}
+              >
+                {replacing ? 'Replacing with replay…' : 'Get full replay'}
               </button>
             ) : null}
             <button
               type="button"
-              disabled={live || !recording || reextracting || unread}
-              title={live ? 'Not while this is the active match' : 'Rebuild this match’s data from its recording'}
+              disabled={live || !recording || reextracting || unread || replacing || removing}
+              title={live ? 'Not while this is the active match' : replacing ? 'Not while this match is being replaced' : 'Rebuild this match’s data from its recording'}
               onClick={() => void reextract()}
             >
               {reextracting ? 'Re-extracting…' : 'Re-extract data'}
             </button>
             {exports.map(({ href, label }) => <a key={href} href={href}>Export · {label}</a>)}
-            <button type="button" className="menu-delete" disabled={!detail && !row} onClick={() => setDeleting(true)}>Delete match</button>
+            <button type="button" className="menu-delete" disabled={(!detail && !row) || replacing || removing} onClick={() => setDeleting(true)}>Delete match</button>
           </Menu>
         </div>
       </div>
 
-      {reports.length ? <ReportTabs reports={reports} hrefFor={hrefFor} revision={revision} unloaded={removing} /> : (
+      {reports.length && !replacing ? <ReportTabs reports={reports} hrefFor={hrefFor} revision={revision} unloaded={removing} /> : (
         <div className="empty-state">
-          <strong>{unread ? 'This replay is downloaded but not read yet.' : 'No reports for this match.'}</strong>
+          <strong>
+            {replacing
+              ? 'Replacing this match with the full replay…'
+              : unread
+                ? 'This replay is downloaded but not read yet.'
+                : 'No reports for this match.'}
+          </strong>
           <p className="muted">
-            {unread
-              ? 'Read it to see its reports, or play it in real time to run your graphics on it.'
-              : <>Enable a module with reports in <Link to="/modules">Modules</Link>.</>}
+            {replacing
+              ? 'Reports are paused until the swap finishes so they do not race with the disk update.'
+              : unread
+                ? 'Read it to see its reports, or play it in real time to run your graphics on it.'
+                : <>Enable a module with reports in <Link to="/modules">Modules</Link>.</>}
           </p>
-          {unread && canOpen ? (
+          {unread && canOpen && !replacing ? (
             <div className="actions">
               <button type="button" className="primary" disabled={busy} onClick={() => void act('open-match', { match: folder, mode: 'final' }, 'Reading the recording')}>Read match</button>
               <button type="button" className="secondary" disabled={busy} onClick={() => void act('open-match', { match: folder, mode: 'follow' }, 'Playing in real time')}>Play in real time</button>
@@ -198,6 +270,14 @@ function MatchView({ folder }: { folder: string }) {
 
       {editing ? (
         <MatchDetailsDialog folder={folder} initial={details} onClose={() => setEditing(false)} onSaved={() => void load()} />
+      ) : null}
+      {replacingOpen ? (
+        <ReplaceWithReplayDialog
+          folder={folder}
+          matchId={matchId}
+          onClose={() => setReplacingOpen(false)}
+          onSuccess={onReplaceSuccess}
+        />
       ) : null}
       {deleting ? (
         <DeleteMatchDialog

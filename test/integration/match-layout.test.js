@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { finished } from 'node:stream/promises';
 import { test } from 'node:test';
-import { eventLogFile, EventLog, makeMatchLayout, moduleDir, moduleFile } from '@patrons-box/core';
+import { eventLogFile, EventLog, findRecording, makeMatchLayout, moduleDir, moduleFile, replayFile, retainReplay } from '@patrons-box/core';
 
 test('match layout keeps the event journal generic and modules under modules/<id>/', async () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-layout-'));
@@ -27,4 +27,18 @@ test('match layout keeps the event journal generic and modules under modules/<id
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
+});
+
+test('a broadcast folder resolves the cached replay of its own match only', (t) => {
+    const data = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-layout-'));
+    t.after(() => rmSync(data, { recursive: true, force: true }));
+    const file = replayFile(data, 123);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, 'replay');
+    for (const folder of ['123_456', '123_456-replay', '123-demo']) {
+        retainReplay(path.join(data, folder), data, 123, file);
+        assert.deepEqual(findRecording(path.join(data, folder), data), { kind: 'demo', input: file }, folder);
+    }
+    retainReplay(path.join(data, '124_456'), data, 123, file);
+    assert.equal(findRecording(path.join(data, '124_456'), data), null);
 });

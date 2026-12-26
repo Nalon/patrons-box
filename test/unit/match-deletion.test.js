@@ -16,7 +16,7 @@ function stub(t) {
     mkdirSync(path.join(data, '_replays'), { recursive: true });
     const app = {
         root, args: { data }, calls: [],
-        importQueue: [], importing: null, deletions: new Map(), reextracting: new Set(),
+        importQueue: [], importing: null, deletions: new Map(), reextracting: new Set(), replacing: new Map(),
         overlayMatch: null, session: null, observer: { matchId: null, stopped: false }, followLog: false,
         log() {}, invalidateMatchList() {}, matchesPayload: () => ({ deleting: [...app.deletions.keys()] }),
         broadcast: (type, payload) => app.calls.push([type, payload]),
@@ -62,6 +62,15 @@ test('a replay that an import has yet to read stays', async (t) => {
     assert.equal((await deleteMatch(app, 'final')).deletedCachedReplay, false);
     assert.ok(existsSync(app.replay(7)));
     assert.equal(app.importQueue.length, 1);
+});
+
+test('a match being replaced with its replay is refused', async (t) => {
+    const app = stub(t);
+    const dir = app.match('123_456');
+    app.replacing.set('123_456', { reading: null });
+    await rejects(app, '123_456', 409, /replaced with its replay/);
+    assert.ok(existsSync(dir));
+    assert.equal(app.deletions.size, 0);
 });
 
 test('links are neither followed nor deleted', { skip: process.platform === 'win32' && 'links need extra rights on Windows' }, async (t) => {

@@ -21,7 +21,7 @@ function stub(t, autoPurge = { enabled: true, days: 7 }) {
     mkdirSync(path.join(data, '_replays'), { recursive: true });
     const app = {
         root, args: { data }, settings: { autoPurge }, lastAutoPurge: null, sent: [], logged: [],
-        importQueue: [], importing: null, deletions: new Map(), reextracting: new Set(),
+        importQueue: [], importing: null, deletions: new Map(), reextracting: new Set(), replacing: new Map(),
         overlayMatch: null, session: null, observer: {}, followLog: false,
         log: (line) => app.logged.push(line), invalidateMatchList() {}, matchesPayload: () => ({}), helloAll() {}, selectInput() {},
         broadcast: (type, payload, role) => app.sent.push([type, payload, role]),
@@ -153,6 +153,7 @@ test('a match in use stays, however old', async (t) => {
         pinned: (app) => { app.overlayMatch = '1-demo'; },
         importing: (app) => { app.importing = { folder: '1-demo' }; },
         're-extracting': (app) => { app.reextracting.add({ folder: '1-demo' }); },
+        'being replaced with a replay': (app) => { app.replacing = new Map([['1-demo', { reading: null }]]); },
         'being deleted': (app) => { app.deletions.set('1-demo', Promise.resolve()); },
         ...Object.fromEntries(['queued', 'downloading', 'waiting', 'extracting'].map((status) => [status, (app) => { app.importQueue = [{ matchId: '1', status }]; }])),
     };

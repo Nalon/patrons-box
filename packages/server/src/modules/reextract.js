@@ -4,7 +4,7 @@ import { invalidateCaches } from './cache.js';
 
 /**
  * Re-extract a single stored match folder and invalidate analytics caches for it.
- * @param {{ args: { data: string }, getMatch: Function, log?: Function, invalidateMatchList?: Function }} app
+ * @param {{ args: { data: string }, getMatch: Function, reextracting?: Set<{ folder: string }>, log?: Function, invalidateMatchList?: Function }} app
  * @param {string} folder sanitized match folder name
  */
 export async function reextractMatch(app, folder) {
@@ -20,6 +20,7 @@ export async function reextractMatch(app, folder) {
         throw error;
     }
 
+    // A token per run: the same match can be re-extracted twice at once.
     const running = { folder };
     app.reextracting?.add(running);
     try {

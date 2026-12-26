@@ -103,6 +103,33 @@ export type MatchRow = {
   recording?: string | null;
   updatedAt?: number;
   startedAt?: number;
+  /** Set when a recorded broadcast was replaced with Valve's full replay. */
+  replacedFrom?: 'broadcast' | string;
+  /** ISO time of that replacement. */
+  replacedAt?: string;
+};
+
+/** WebSocket `replace-progress` payload for POST /api/matches/<folder>/replace-with-replay. */
+export type ReplaceProgress = {
+  folder: string;
+  matchId: string;
+  stage: 'lookup' | 'download' | 'ready' | 'waiting' | 'extracting' | 'done' | 'error';
+  received?: number;
+  total?: number | null;
+  status?: number;
+  error?: string;
+};
+
+export type ReplaceWithReplayResult = {
+  ok: true;
+  folder: string;
+  matchId: string;
+  kind: 'demo';
+  replacedFrom: 'broadcast';
+  replacedAt: string;
+  archivedManualCorrections: boolean;
+  matchClock: number;
+  players: number;
 };
 
 export type MatchSearchIndexRow = {

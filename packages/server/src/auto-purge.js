@@ -55,6 +55,7 @@ function inUse(app, folder) {
     // A stored broadcast plays into a `-replay` folder of its own, but is read from the fragments in this one.
     const active = [session?.dir, session?.file, session?.gateway?.dir].some((file) => file && (file === dir || file.startsWith(dir + path.sep)));
     if (active || app.overlayMatch === folder || app.importing?.folder === folder || app.deletions.has(folder)) return true;
+    if (app.replacing?.has(folder)) return true;
     if ([...app.reextracting].some((running) => running.folder === folder)) return true;
     const waiting = app.importQueue.filter((job) => !['done', 'error'].includes(job.status));
     if (!waiting.length) return false;

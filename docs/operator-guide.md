@@ -151,6 +151,14 @@ Use **Match IDs** to download one or many replays. Paste comma-, space-, or newl
 
 On a match, **More → Re-extract data** runs `POST /api/matches/<folder>/reextract` (rebuild from the retained recording, clear that folder’s caches, reload the report). In **Matches**, **More → Refresh report data** runs `POST /api/cache/refresh`. Reports can also pass `forceRefresh` / `?refresh=1`.
 
+**Replacing a partial broadcast with the full replay.** A broadcast you joined late, or that has gaps, can be replaced with Valve's replay of the same match once Valve has published it. On the match, **More → Get full replay** (shown for `broadcast` and `archive` matches, hidden once it is a `demo`) confirms what will change, then runs `POST /api/matches/<folder>/replace-with-replay`. A live progress dialog follows lookup, download, waiting and extracting over WebSocket `replace-progress`; you can hide it and reopen **Get full replay** to re-attach. The match keeps its place in **Matches**, its URL, its team names, start time, tags, series, opponent and notes. Its data, reports and module tallies then come from the whole match.
+
+- The replay is downloaded (or taken from `data/_replays/`) and read in the background, so a live match and the graphics carry on. If anything fails, such as a lookup limit or an expired replay, the match stays as it was, the dialog shows the server's error, and you can try again.
+- It is refused while the match is open in Studio, pinned to the graphics, being imported or being re-extracted. Clear or unpin it first.
+- **The recorded broadcast is deleted** when the replay takes its place. The replay contains the whole match, but there is no way back to the recording.
+- Producer corrections are not applied to the replay. They are kept in `manual.before-replace.jsonl`, next to where `manual.jsonl` was. The UI notes when that backup was made.
+- A copy of the same match you imported by Match ID (`<matchId>-demo`) stays as it is.
+
 The app looks up the replay with the Deadlock API and downloads the recording from Valve into `data/_replays/<id>.dem.compressed`. Download progress appears in **Matches**. If the lookup fails or the replay is unavailable, download it in the game client. Under **Add match → Local Replay File**, drop a `.dem` or `.dem.bz2` file on the dropzone or click it to browse (`.dem.zst` and `.dem.compressed` work too, up to 4 GB). The dialog shows the file name and size, with **Replace** and **Clear**. Choose **Read final stats** (default) or **Follow along**, then select **Upload replay**. The file streams to `POST /api/replay-upload?name=<file>&mode=<final|follow>` as `application/octet-stream`. A progress bar tracks the upload and switches to **Ingesting replay…** once every byte is sent. **Cancel upload** stops an upload in flight. When the replay is ready, **Open match** opens the new match. The dialog explains each rejection: the file isn't a Deadlock demo (`400`), another upload is already running (`409`), the file is over 4 GB (`413`), the page isn't the local producer page (`403`), or the connection dropped. The app keeps a copy with the match. The game client usually saves replays in `Steam\steamapps\common\Deadlock\game\citadel\replays\`. Older bzip2 recordings require the `bzip2` program, which comes with Git for Windows.
 
 Local replays are sent to `POST /api/replay-upload`, which streams the file straight to disk (it is never held in memory) and opens it as the next match:
@@ -183,7 +191,7 @@ The reply is `{ ok: true, session: { id, kind: "broadcast", url, matchId } }`, w
 A **report** is a page a module makes about one match, such as the soul report, the parry report or the map replay. Click a match in **Matches** to open it at `/matches/<folder>` (`/control?match=<folder>` links still work). It shows the teams, match ID, state and length, with one tab for each report. **Open in new tab ↗** gives the report the whole window. The button at the top right of that page changes the match: search by match ID, team, player, tag or series.
 
 - **Pin to graphics** makes your stream graphics show this match instead of the active one; **Unpin from graphics** goes back.
-- **More** holds the rest: edit team names, tags and notes; load the recording as the active match; play it in real time; reconnect to its broadcast; re-extract its data; download module exports such as CSV files; and, at the bottom, [delete the match](#deleting-a-match). Only what applies to the match is offered.
+- **More** holds the rest: edit team names, tags and notes; load the recording as the active match; play it in real time; reconnect to its broadcast; get the full replay for a partial broadcast; re-extract its data; download module exports such as CSV files; and, at the bottom, [delete the match](#deleting-a-match). Only what applies to the match is offered.
 - A replay that is downloaded but not read yet has no reports. The page offers to read it.
 - To hide a report, open the module under **Modules** and untick it under **Reports**.
 
@@ -208,7 +216,7 @@ While the match is being deleted, the dialog shows **Deleting…** and can't be 
 - The downloaded replay in `data/_replays/` goes too, unless another stored match uses it. A replay you only downloaded can be deleted the same way.
 - If the match is active, it is cleared from Studio first. If the observer is still watching that broadcast, Following turns off, as with **Clear match**; otherwise the app would start recording it again.
 - If it is pinned, the graphics go back to the active match. If it is waiting in the import queue, it leaves the queue. If it is being read, reading stops and the queue shows that import as failed.
-- A match that is downloading or being re-extracted can't be deleted until that is done.
+- A match that is downloading, being re-extracted or being replaced with its full replay can't be deleted until that is done.
 - If Windows won't delete a file because another program has it open, the error names the file. Part of the match may be gone by then. It stays in **Matches** so you can close that program and delete it again.
 - Only files inside the data folder are deleted, never replays in the Deadlock folder. Copies in `data/_request-backup/` and `data/_reextract-backup/` are kept.
 
@@ -218,7 +226,7 @@ Auto-purge is **off by default**. Turn it on from **Matches → More → Auto-pu
 
 - Age is when the match was first opened (`startedAt` in `meta.json`), not when it was last updated. A download-only replay uses the file's modification time.
 - Only Patron’s Box files in `data/` and `data/_replays/` are removed — never Deadlock’s Steam files or original uploaded `.dem`s.
-- The live match, a match pinned to graphics, and one that is downloading, waiting in the import queue, being read, or being re-extracted are left alone. A match with no usable date is left alone too.
+- The live match, a match pinned to graphics, and one that is downloading, waiting in the import queue, being read, being re-extracted, or being replaced with its full replay are left alone. A match with no usable date is left alone too.
 - The dialog shows a live dry-run of how many matches would be deleted for the day count you enter (and how many older ones are protected). A pass runs when the app starts (if enabled), about every hour, and when you enable it or lower the number of days.
 - After a pass, the dialog shows when it last ran, how many were deleted or skipped, and any lock errors. If a file can't be deleted, that match is skipped and named in `lastAutoPurge.errors`; the rest still go.
 
@@ -228,11 +236,11 @@ If the broadcast server stops answering or falls behind, the match shows **Waiti
 
 ## Data written (`data/<matchId_key>/`)
 
-- `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. Recordings are kept until you delete the match.
+- `recording/fragments/` contains the original CDN fragments as received. Replays use `recording/replay.json` to locate the cached or retained recording. Recordings are kept until you delete the match, except a broadcast you replace with its full replay.
 - `extract/index.json` lists the extracted items, row counts, sizes, game build when available, tool version and extraction status. For a recorded broadcast, `gaps` lists the pieces missing from the recording (`from` is the first missing piece, `to` the one where reading went on, 3 seconds each; `to` is `null` if nothing after it could be read). An empty list means nothing is missing between the first and the last piece. Reading or re-extracting a recording with a gap covers both sides of it. Replays have no `gaps` entry.
 - `extract/standard/<item>.jsonl.zst` contains the standard data and `extract/requested/` contains data requested by modules. [Generated data reference](data-reference.md)
 - `modules/soul-tracker/` contains the soul tracker’s tallies and producer corrections. The match event journal lives at `events.jsonl` (not under a module folder).
-- `meta.json` contains times, status, last clock, team names, team totals, and optional operator annotations (`tags`, `series`, `opponent`, `notes`).
+- `meta.json` contains times, status, last clock, team names, team totals, and optional operator annotations (`tags`, `series`, `opponent`, `notes`). `replacedFrom` and `replacedAt` say that a broadcast was replaced with its replay, and when.
 
 `data/_hero-icons/` holds the cached hero minimap icons and hero list. The match library includes replay files from `data/_replays/` as soon as they finish downloading.
 
