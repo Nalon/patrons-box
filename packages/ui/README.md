@@ -22,7 +22,7 @@ Patron’s Box producer SPA — React 19 + Vite 6 + TypeScript + `react-router-d
 
 **Add match** is one app-wide dialog (`state/AddMatch.tsx`, `useAddMatch()`), so it opens in place on any page. Labels for match states live in `lib/match.ts`, source option rules in `lib/sourceOptions.ts`, report lists in `lib/reports.ts`, and match search and filters in `lib/search.ts`; they have no runtime imports, so `node --test` can load them.
 
-Theme: click the top-left brand logo (Hidden King default ↔ Archmother). Persistence key: `localStorage['patrons-box-theme']`.
+Theme: click the top-left brand logo (Archmother default ↔ Hidden King). It is saved in `localStorage['patrons-box-theme']`, and `?theme=archmother` or `?theme=hidden-king` in the URL overrides the saved one. The default is set in three places that must agree: `data-theme` in `index.html` (the first paint, since the CSP rules out an inline script), `DEFAULT_THEME` in `theme/ThemeProvider.tsx`, and the bare `:root` in `tokens.css`.
 
 ## Layout and styles
 

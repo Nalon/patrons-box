@@ -1,39 +1,11 @@
 /* Theme tokens. The UI is a hardware desk: a matte chassis, recessed wells, raised keys and 1px seams.
-   Hidden King: warm charcoal and brass. Archmother: cold gunmetal and sapphire.
+   Archmother, the default: cold gunmetal and sapphire. Hidden King: warm charcoal and brass.
    Tally colours mean the same thing in both themes, so they never change. */
 
 :root,
-[data-theme="hidden-king"] {
+[data-theme="hidden-king"],
+[data-theme="archmother"] {
   color-scheme: dark;
-
-  /* Surfaces, darkest to lightest. */
-  --well: #0d0b0a;
-  --chassis: #151210;
-  --panel: #1b1815;
-  --raised: #25201c;
-  --key: #2b2621;
-  --key-hover: #352e27;
-  --key-edge: #0b0908;
-  --key-shine: #3b332b;
-
-  /* Seams. */
-  --seam: #362d22;
-  --seam-strong: #59482f;
-
-  --text: #ede6da;
-  --muted: #a99f90;
-  --accent: #c9a057;
-  --accent-hover: #dcb56e;
-  --accent-text: #e2c284;
-  --accent-surface: #2e2517;
-  --ink: #171006;
-
-  --good: #7fb069;
-  --warning: #e6a23c;
-  --warning-surface: #2f220e;
-  --danger: #ec7b6c;
-  --danger-surface: #331814;
-  --scrim: rgb(8 6 5 / 78%);
 
   /* Deadlock team colours: true Amber and true Sapphire in every theme. */
   --team-amber: #ffab40;
@@ -48,7 +20,10 @@
   --team-sapphire-border: #346c96;
 }
 
+/* The bare :root is the default theme. */
+:root,
 [data-theme="archmother"] {
+  /* Surfaces, darkest to lightest. */
   --well: #090c10;
   --chassis: #10151a;
   --panel: #161c23;
@@ -58,6 +33,7 @@
   --key-edge: #07090c;
   --key-shine: #35424f;
 
+  /* Seams. */
   --seam: #2a3541;
   --seam-strong: #4a5e73;
 
@@ -75,17 +51,35 @@
   --danger: #f08478;
   --danger-surface: #34191b;
   --scrim: rgb(4 7 10 / 78%);
+}
 
-  --team-amber: #ffab40;
-  --team-amber-text: #ffca94;
-  --team-amber-surface: #43280f;
-  --team-amber-field: #23180f;
-  --team-amber-border: #946027;
-  --team-sapphire: #70bfff;
-  --team-sapphire-text: #b4ddff;
-  --team-sapphire-surface: #173852;
-  --team-sapphire-field: #101d2b;
-  --team-sapphire-border: #346c96;
+[data-theme="hidden-king"] {
+  --well: #0d0b0a;
+  --chassis: #151210;
+  --panel: #1b1815;
+  --raised: #25201c;
+  --key: #2b2621;
+  --key-hover: #352e27;
+  --key-edge: #0b0908;
+  --key-shine: #3b332b;
+
+  --seam: #362d22;
+  --seam-strong: #59482f;
+
+  --text: #ede6da;
+  --muted: #a99f90;
+  --accent: #c9a057;
+  --accent-hover: #dcb56e;
+  --accent-text: #e2c284;
+  --accent-surface: #2e2517;
+  --ink: #171006;
+
+  --good: #7fb069;
+  --warning: #e6a23c;
+  --warning-surface: #2f220e;
+  --danger: #ec7b6c;
+  --danger-surface: #331814;
+  --scrim: rgb(8 6 5 / 78%);
 }
 
 :root {
