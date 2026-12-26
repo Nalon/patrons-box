@@ -2,11 +2,13 @@ import { useState } from 'react';
 import type { Report } from '@/lib/reports';
 
 /** One tab per report, with the chosen report filling the rest of the page. */
-export function ReportTabs({ reports, hrefFor, revision = 0 }: {
+export function ReportTabs({ reports, hrefFor, revision = 0, unloaded = false }: {
   reports: Report[];
   hrefFor: (path: string) => string;
   /** Change it to reload the report. */
   revision?: number;
+  /** Takes the report off the page, so nothing goes on reading the match. The chosen tab stays. */
+  unloaded?: boolean;
 }) {
   const [tab, setTab] = useState('');
   const active = reports.find((report) => report.path === tab) ?? reports[0];
@@ -25,7 +27,7 @@ export function ReportTabs({ reports, hrefFor, revision = 0 }: {
         <a className="report-open" href={href} target="_blank" rel="noopener noreferrer">Open in new tab ↗</a>
       </div>
       <div className="report-frame">
-        <iframe key={`${active.path}:${revision}`} title={active.title} src={`${href}&embed=1`} />
+        {unloaded ? null : <iframe key={`${active.path}:${revision}`} title={active.title} src={`${href}&embed=1`} />}
       </div>
     </section>
   );

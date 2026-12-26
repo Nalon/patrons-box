@@ -14,13 +14,15 @@ Patron’s Box producer SPA — React 19 + Vite 6 + TypeScript + `react-router-d
 | Path | Page |
 |---|---|
 | `/`, `/control`, `/studio` | Studio (Preview + Program, Send to Program, layer order) |
-| `/matches` | Matches: search, filters, match details + **Add match** dialog (Match IDs, Manual CDN Stream, Local Replay File) |
-| `/matches/:folder` | One match: a tab per report, pin, **More** menu |
+| `/matches` | Matches: search, filters, match details, **Delete**, and the **Add match** dialog (Match IDs, Manual CDN Stream, Local Replay File) |
+| `/matches/:folder` | One match: a tab per report, pin, **More** menu (**Delete match** at the bottom) |
 | `/matches/compare?matches=` | Several matches in reports with `"matches": "many"` |
 | `/analytics` | Redirects to `/matches` (old links) |
 | `/modules`, `/modules/:id` | Module manager |
 
 **Add match** is one app-wide dialog (`state/AddMatch.tsx`, `useAddMatch()`), so it opens in place on any page. Labels for match states live in `lib/match.ts`, source option rules in `lib/sourceOptions.ts`, report lists in `lib/reports.ts`, match search and filters in `lib/search.ts`, and page addresses in `lib/urls.ts`; they have no runtime imports, so `node --test` can load them.
+
+**Delete** in Matches and **More → Delete match** both open `components/DeleteMatchDialog.tsx`, which calls `deleteMatch()` in `api/matches.ts`. The match leaves the list only when the server says so. The server already leaves it out while it deletes it, and lists it again if that fails, so the dialog keeps its own copy of the row, Compare ticks are only cleaned up once the dialog is closed, and the match page unloads its report until the request is done.
 
 Studio's **Selected source** tab and the module page show the same dedicated OBS URL: `dedicatedUrl()` in `lib/urls.ts` builds it and `components/SourceUrlField.tsx` shows it with **Copy** and **Open ↗**.
 

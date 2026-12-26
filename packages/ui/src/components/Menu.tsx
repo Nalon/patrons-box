@@ -16,10 +16,15 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
       document.removeEventListener('keydown', close);
     };
   }, []);
+  const choose = () => {
+    if (!ref.current) return;
+    ref.current.querySelector('summary')?.focus(); // so a dialog the choice opens can give the focus back
+    ref.current.open = false;
+  };
   return (
     <details className="menu" ref={ref}>
       <summary className="button-link">{label} <span aria-hidden="true">▾</span></summary>
-      <div className="menu-items" onClick={() => { if (ref.current) ref.current.open = false; }}>{children}</div>
+      <div className="menu-items" onClick={choose}>{children}</div>
     </details>
   );
 }
