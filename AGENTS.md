@@ -20,7 +20,7 @@ Requires **Node.js 24** (see `.nvmrc` and `package.json` `engines`). From the re
 | `packages/core/` | Parsing, extraction, storage (no HTTP/UI) |
 | `packages/server/` | App process: HTTP/WebSocket, module loader, control, broadcast, and report pages |
 | `packages/ui/` | Producer SPA (`@patrons-box/ui`): React 19 + Vite 6 + TypeScript; builds to `packages/server/public/app/` |
-| `packages/sdk/` | Browser module SDK served at `/sdk` (`module.js`, `ui.js`, type defs) |
+| `packages/sdk/` | Browser module SDK served at `/sdk` (`module.js`, `ui.js`, `tokens.css`, `report.css`, fonts, type defs) |
 | `packages/cli/` | CLI scripts: module authoring (`module.mjs`), re-extraction and data reference generation |
 | `modules/` | Bundled modules: `dynamic-map`, `parry-tracker`, `soul-tracker` |
 | `docs/` | Guides and generated data reference |
@@ -35,6 +35,7 @@ Requires **Node.js 24** (see `.nvmrc` and `package.json` `engines`). From the re
 | `npm test` | `node --test "test/**/*.test.js"` |
 | `npm run test:full` | Integration tests that need reference replay/CDN data under `data/` |
 | `npm run data:reference` | Regenerate `docs/data-reference.md`, `docs/data-reference.json.zst`, and `packages/sdk/data.d.ts` |
+| `npm run data:heroes`, `npm run data:items` | Rebuild the hero and item name tables in `packages/core/src/extract/` and `packages/sdk/name-table.js` (after a game patch) |
 | `npm run module -- …` | Module scaffold / dev / test / pack (`packages/cli/module.mjs`) |
 | `npm run reextract` | Rebuild standard extracts via core `reextractMatch` (atomic `extract/` swap; keeps meta annotations) |
 | `npm start` | Run the server (`packages/server/src/main.js`) |
@@ -47,10 +48,13 @@ Authoring references (verified paths):
 - Data reference: `docs/data-reference.md` and `docs/data-reference.json.zst`
 - SDK types: `packages/sdk/module.d.ts` (data shapes in `packages/sdk/data.d.ts`)
 - Module guide: `docs/module-guide.md`
+- Shared styles: `packages/sdk/tokens.css` and `packages/sdk/report.css` (keep the token values equal to `packages/ui/src/styles/tokens.css`; a test compares them)
 
 ## Module Authoring
 
 Two complementary surfaces share one module folder and one `module.json`. Prefer the Sources template unless you need saved state, producer commands, or file exports (`--kind logic`). Use `--kind analytics` for match-review modules with no OBS sources.
+
+On both, take colours, fonts and team colours from the SDK's stylesheets instead of writing a palette ("Colours, fonts and names" and "Report styles" in the module guide): `/sdk/tokens.css` on browser sources, `/sdk/report.css` on reports and control pages. Never load `report.css` on a browser source; it paints a background. Get hero and item names from `ui.heroName` and `ui.itemName`, never from a list in the module.
 
 ### OBS browser-source modules
 
@@ -70,6 +74,7 @@ Use when the deliverable is a producer review surface rather than (or in additio
 - Same SDK `connect()` as overlays, but `m.options` is empty, `?demo=1` does not apply, and `m.command()` is forbidden. For a saved recording, `history` covers the whole match and `m.state` is that match’s Logic state. `m.matches` lists the selected match folders. A report with `"matches": "many"` can get several, and then `m.match` is null; it reads those matches with the multi-match APIs (`m.listMatches`, `m.matchSummary`, `m.historyFor`, `m.stateFor`). Those APIs accept `forceRefresh` (wired to `?refresh=1`) so pages can bypass the analytics stream/summary caches after a re-extract.
 - Prefer **`logic`** when you accumulate tallies or exports: persist with `mod.setState` (pass a function, `mod.setState(() => state)`, when the state is costly to build), declare `exports` for CSV/JSON/TXT downloads. Examples: `modules/parry-tracker/`, `modules/soul-tracker/control/inspection.*`.
 - A Sources-only module may still ship a report built from `history` when nothing needs server state.
+- Reports follow the app's theme: set `data-theme` on `<html>` from `?theme=`, as the template does, and check both Archmother and Hidden King.
 
 Done means `npm run module -- test <id>` prints `PASSED`, the screenshots (including `*-inspect*.png` when you declare inspection) look right, and `README.md` is complete and non-empty (purpose/surface, routes/options/exports, data requirements, develop/test commands).
 

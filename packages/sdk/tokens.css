@@ -1,0 +1,148 @@
+/* Theme tokens for module pages: the colours, fonts and spacing of the app's own pages (packages/ui/src/styles/tokens.css).
+   Variables and fonts only, so a page that links this file looks the same until it uses them, and an OBS source stays
+   transparent. Reports link report.css instead, which includes this file.
+
+     <link rel="stylesheet" href="/sdk/tokens.css">
+
+   Archmother is the default. data-theme="hidden-king" on <html> switches to Hidden King; the app opens reports and
+   control pages with ?theme=archmother or ?theme=hidden-king. Team colours are the same in both.
+   test/unit/sdk-styles.test.js keeps the values equal to the app's. */
+
+/* Served from /sdk/, the only place besides the module's own files a page may load fonts from. */
+@font-face {
+  font-family: "Barlow";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/barlow-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: "Barlow";
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/barlow-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: "Barlow";
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/barlow-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/barlow-semi-condensed-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+:root,
+[data-theme="hidden-king"],
+[data-theme="archmother"] {
+  color-scheme: dark;
+
+  /* Deadlock team colours: true Amber and true Sapphire in every theme. */
+  --team-amber: #ffab40;
+  --team-amber-text: #ffca94;
+  --team-amber-surface: #43280f;
+  --team-amber-field: #23180f;
+  --team-amber-border: #946027;
+  --team-sapphire: #70bfff;
+  --team-sapphire-text: #b4ddff;
+  --team-sapphire-surface: #173852;
+  --team-sapphire-field: #101d2b;
+  --team-sapphire-border: #346c96;
+
+  /* By team number, as in the match data: 2 is Amber (The Hidden King), 3 is Sapphire (The Archmother). */
+  --team-2: var(--team-amber);
+  --team-3: var(--team-sapphire);
+}
+
+/* The bare :root is the default theme. */
+:root,
+[data-theme="archmother"] {
+  /* Surfaces, darkest to lightest. */
+  --well: #090c10;
+  --chassis: #10151a;
+  --panel: #161c23;
+  --raised: #1f2730;
+  --key: #252e38;
+  --key-hover: #2e3945;
+  --key-edge: #07090c;
+  --key-shine: #35424f;
+
+  /* Seams. */
+  --seam: #2a3541;
+  --seam-strong: #4a5e73;
+
+  --text: #eaf1f8;
+  --muted: #97a7b8;
+  --accent: #4a90f0;
+  --accent-hover: #6ba6f7;
+  --accent-text: #9cc6ff;
+  --accent-surface: #14263e;
+  --ink: #04101f;
+
+  --good: #6fb58c;
+  --warning: #e6a23c;
+  --warning-surface: #2c2312;
+  --danger: #f08478;
+  --danger-surface: #34191b;
+  --scrim: rgb(4 7 10 / 78%);
+}
+
+[data-theme="hidden-king"] {
+  --well: #0d0b0a;
+  --chassis: #151210;
+  --panel: #1b1815;
+  --raised: #25201c;
+  --key: #2b2621;
+  --key-hover: #352e27;
+  --key-edge: #0b0908;
+  --key-shine: #3b332b;
+
+  --seam: #362d22;
+  --seam-strong: #59482f;
+
+  --text: #ede6da;
+  --muted: #a99f90;
+  --accent: #c9a057;
+  --accent-hover: #dcb56e;
+  --accent-text: #e2c284;
+  --accent-surface: #2e2517;
+  --ink: #171006;
+
+  --good: #7fb069;
+  --warning: #e6a23c;
+  --warning-surface: #2f220e;
+  --danger: #ec7b6c;
+  --danger-surface: #331814;
+  --scrim: rgb(8 6 5 / 78%);
+}
+
+:root {
+  /* Tally lamps: red is on air, green is Preview, amber needs attention. */
+  --tally-program: #cf1f1a;
+  --tally-program-text: #fff;
+  --tally-preview: #1d7a3c;
+  --tally-preview-text: #fff;
+  --tally-warn: #e39a1f;
+  --tally-warn-text: #1a0f00;
+  --lamp-program: #ff3b30;
+  --lamp-preview: #38c465;
+
+  --radius: 2px;
+  --gutter: 14px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 14px;
+  --space-4: 28px;
+  --font: "Barlow", "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  --label: "Barlow Semi Condensed", "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", "Consolas", "SFMono-Regular", "DejaVu Sans Mono", monospace;
+}

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Modules can use the app's look.** Two stylesheets come with the SDK: `/sdk/tokens.css` has the colours, fonts and spacing of the Archmother and Hidden King themes, and `/sdk/report.css` styles a whole report or control page. New modules made with `npm run module -- new` use them.
+- **Reports look like the rest of Matches.** The Soul, Parry and Map reports and the soul tracker's control page follow the app's theme. The bundled overlays use Barlow and the app's Amber and Sapphire. On `theme=light`, team colours and gains and losses are darker, so they are easier to read.
+- **`ui.heroName` and `ui.itemName`** give modules the game's hero, item and ability names from an ID or an internal name. Something the tables don't have yet still gets a readable name. `npm run data:heroes` rebuilds the hero list after a patch. `ui.teamColor` returns the same colours as before.
 - **Importing finished matches no longer interrupts a broadcast.** Final stats are read in a worker thread, so Studio, `/broadcast` and the live graphics stay responsive, and the active match stays open: an import doesn't wait for it, replace it, or change its team names. The saved data is the same as before. An imported match is no longer opened in Studio when it is done (also with `npm start -- --match <id>`): open or pin it from **Matches**. Importing the match that is playing in Studio or pinned to the graphics fails with a reason.
 - The soul tracker builds its state when something reads it, not on every event. Tallies, reports and exports are unchanged.
 - **`npm run reextract` really backs up now.** It created the folder in `data/_reextract-backup/` but copied nothing into it. It now copies each match's `extract/` and `meta.json` there first. A failed or interrupted run keeps the previous extract, and the next run repairs a match whose extract was being replaced when the process was killed.

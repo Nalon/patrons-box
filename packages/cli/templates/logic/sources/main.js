@@ -22,12 +22,12 @@ function draw() {
     rows.innerHTML = players.map((p) => {
         const entry = tally[p.player] ?? { kills: 0, purchases: 0, spent: 0 };
         const icon = ui.heroIcon(p.hero);
-        return `<tr style="--team:${ui.teamColor(p.team)}"><td>${icon ? `<img alt="" src="${icon}">` : ''}${ui.escape(p.name)}</td>
+        return `<tr class="team-${p.team}"><td>${icon ? `<img alt="${ui.escape(ui.heroName(p.hero))}" src="${icon}">` : ''}${ui.escape(p.name)}</td>
             <td>${entry.kills}</td><td>${entry.purchases}</td><td>${ui.compactNumber(entry.spent)}</td></tr>`;
     }).join('');
     const minimum = Number(m.settings.bigPurchase) || 0;
     list.innerHTML = purchases.filter((p) => p.cost >= minimum).slice(-4).reverse()
-        .map((p) => `<li>${ui.clock(p.clock)} · <b>${ui.escape(m.players.get(p.player)?.name ?? `Player ${p.player}`)}</b> bought ${ui.escape(p.name)} (${ui.number(p.cost)})</li>`).join('');
+        .map((p) => `<li>${ui.clock(p.clock)} · <b>${ui.escape(m.players.get(p.player)?.name ?? `Player ${p.player}`)}</b> bought ${ui.escape(ui.itemName(p.item))} (${ui.number(p.cost)})</li>`).join('');
     status.hidden = players.length > 0 && !m.error;
     status.textContent = m.error ?? (m.match ? 'Waiting for players' : 'Waiting for match data');
 }

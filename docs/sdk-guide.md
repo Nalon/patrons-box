@@ -1,11 +1,23 @@
 # SDK guide
 
-Browser modules and Node packages share the `@patrons-box/sdk` workspace. Pages load scripts from `/sdk/` under the app’s strict CSP (`script-src` allows only `/sdk/` and the module root). There is no bundler and no npm install inside a module folder.
+Browser modules and Node packages share the `@patrons-box/sdk` workspace. Pages load scripts, styles and fonts under the app’s strict CSP, which allows only `/sdk/` and the module’s own files. There is no bundler and no npm install inside a module folder.
 
 | Import | Role |
 |---|---|
 | `/sdk/module.js` | `connect()`, `ui` re-export — live / history / report client |
-| `/sdk/ui.js` | Escape, clocks, team helpers, `fit` / `theme` |
+| `/sdk/ui.js` | Escape, clocks, team helpers, hero and item names (`heroName`, `itemName`), `fit` / `theme` |
+| `/sdk/tokens.css` | The app’s colours, fonts and spacing as CSS variables, for both themes. For any page, including OBS sources |
+| `/sdk/report.css` | Base styles for reports and control pages, in the look of the app. Includes `tokens.css`. Not for OBS sources: it paints a background |
 | `/sdk/module.d.ts`, `/sdk/data.d.ts` | TypeScript definitions for editors |
+
+## Themes
+
+Archmother is the default. `<html data-theme="hidden-king">` switches a page to Hidden King. The app opens reports and control pages with `?theme=archmother` or `?theme=hidden-king`; broadcast sources always use the default. The variables and classes are in the module guide, under [Colours, fonts and names](module-guide.md#colours-fonts-and-names) and [Report styles](module-guide.md#report-styles).
+
+The values are the app’s own (`packages/ui/src/styles/tokens.css`), and `test/unit/sdk-styles.test.js` fails when the two differ. Change both files together. The fonts in `packages/sdk/fonts/` are copies of the app’s.
+
+## Hero and item names
+
+`ui.heroName` and `ui.itemName` read `packages/sdk/name-table.js`. It is generated from the tables in `packages/core/src/extract/`, so don’t edit it. After a game patch run `npm run data:heroes` and `npm run data:items`; both download the community Deadlock API’s public lists and rewrite it.
 
 See the [module guide](module-guide.md) for `connect()` / report APIs and the [data reference](data-reference.md) for extract field meanings.

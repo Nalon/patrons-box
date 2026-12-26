@@ -78,6 +78,12 @@ export function agentPrompt({ id, kind, dir, root = modulesRoot }) {
     if (kind === 'analytics') {
         lines.push('The report declares how many matches it can show at once with "matches": "single" or "many" ("One match or several" in the guide). Keep "single" unless the page draws several matches from `m.matches`.');
     }
+    lines.push(
+        kind === 'analytics'
+            ? 'Style the report with /sdk/report.css ("Report styles" in the guide): it has the app\'s look in both themes, so inspection.css holds only what this report adds.'
+            : 'Take colours and fonts from /sdk/tokens.css ("Colours, fonts and names" in the guide), and style a report or control page with /sdk/report.css.',
+        'Get hero and item names from ui.heroName(id) and ui.itemName(id); never write a list of names into the module.',
+    );
     if (kind !== 'analytics') {
         lines.push('Required: every browser source shows the "Stats as of" clock with ui.statsAsOf(m, element), as the template does. `module test` rejects a source without it.');
     }

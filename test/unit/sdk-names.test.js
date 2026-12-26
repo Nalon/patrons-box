@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { nameTable } from '../../packages/cli/lib/sdk-names.mjs';
+import { heroName, itemName } from '../../packages/sdk/ui.js';
+
+const read = (file) => readFileSync(new URL(`../../packages/${file}`, import.meta.url), 'utf8');
+const { heroes } = JSON.parse(read('core/src/extract/hero-names.json'));
+const { items } = JSON.parse(read('core/src/extract/item-names.json'));
+
+const NOTHING = [undefined, null, '', '   ', 0, '0', NaN, Infinity, 1.5, true, false, {}, []];
+
+test('the SDK name table is up to date with the tables in packages/core', () => {
+    assert.equal(read('sdk/name-table.js').replaceAll('\r\n', '\n'), nameTable(), 'run npm run data:heroes or npm run data:items');
+});
+
+test('every hero and item in the tables resolves by ID and by internal name', () => {
+    for (const [lookup, rows] of [[heroName, heroes], [itemName, items]]) {
+        for (const { id, className, name } of rows) {
+            const shown = lookup(id);
+            assert.ok(shown, className);
+            if (name) assert.equal(shown, name, className);
+            assert.equal(lookup(String(id)), shown, className);
+            assert.equal(lookup(className), shown, className);
+        }
+    }
+});
+
+test('heroName takes an ID, an internal name, a slug or the name itself', () => {
+    for (const value of [1, '1', 'hero_inferno', 'HERO_INFERNO', 'inferno', 'infernus', 'Infernus', ' Infernus ']) assert.equal(heroName(value), 'Infernus', String(value));
+    for (const value of [18, 'hero_krill', 'krill', 'mo-krill', 'Mo & Krill']) assert.equal(heroName(value), 'Mo & Krill', String(value));
+    // The released Vyper is hero_viper inside the game.
+    for (const value of ['hero_viper', 'viper', 'vyper']) assert.equal(heroName(value), 'Vyper', value);
+});
+
+test('itemName takes an ID, an internal name, a slug or the name itself', () => {
+    const id = 3261353684;
+    for (const value of [id, String(id), id | 0, 'upgrade_cooldown_reduction', 'superior-cooldown', 'Superior Cooldown']) assert.equal(itemName(value), 'Superior Cooldown', String(value));
+    assert.equal(itemName('upgrade_melee_rebuttal'), 'Rebuttal');
+});
+
+test('names the tables do not know are still readable', () => {
+    assert.equal(heroName(999), 'Hero 999');
+    assert.equal(heroName('hero_new_guy'), 'New Guy');
+    assert.equal(heroName('new-guy'), 'New Guy');
+    assert.equal(heroName('Somebody New'), 'Somebody New');
+    assert.equal(itemName(42), 'Item 42');
+    assert.equal(itemName('upgrade_new_gadget'), 'New Gadget');
+    assert.equal(itemName('citadel_ability_new_trick'), 'New Trick');
+    // Words that are properties of every object are names like any other.
+    assert.equal(heroName('constructor'), 'Constructor');
+});
+
+test('nothing in gives nothing out', () => {
+    for (const value of NOTHING) {
+        assert.equal(heroName(value), '', `heroName(${String(value)})`);
+        assert.equal(itemName(value), '', `itemName(${String(value)})`);
+    }
+});

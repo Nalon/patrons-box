@@ -62,14 +62,14 @@ function swing() {
     const n2 = stats.teams[2]?.net ?? 0, n3 = stats.teams[3]?.net ?? 0;
     const gap = Math.abs(n2 - n3);
     const lead = n2 === n3 ? null : n2 > n3 ? 2 : 3;
-    const value = lead === null ? '<b>Even</b>' : `<b style="color: var(--team${lead})">${teamName(lead)}</b> <b class="pos">+${ui.number(gap)}</b>`;
+    const value = lead === null ? '<b>Even</b>' : `<b style="color: var(--team-${lead})">${teamName(lead)}</b> <b class="pos">+${ui.number(gap)}</b>`;
     return `<div class="note swing" title="${teamName(2)} net ${ui.number(n2)} · ${teamName(3)} net ${ui.number(n3)}">Total Soul Swing ${value}</div>`;
 }
 // Line under the stats: the soul swing on the left, then the "Tracking since" note, the legend on the right.
 const footer = () => { const parts = swing() + lateNote() + legend(); return parts ? `<div class="foot">${parts}</div>` : ''; };
 const signed = (n) => `<span class="${n > 0 ? 'pos' : n < 0 ? 'neg' : 'zero'}">${n > 0 ? '+' : ''}${ui.number(n)}</span>`;
 // Hero minimap icon before the player's name (served by the app, cached locally); hidden if unavailable.
-const heroIcon = (hero) => { const src = ui.heroIcon(hero); return src ? `<img class="hero" src="${src}" alt="">` : ''; };
+const heroIcon = (hero) => { const src = ui.heroIcon(hero); return src ? `<img class="hero" src="${src}" alt="${ui.escape(ui.heroName(hero))}">` : ''; };
 const teamName = (t) => ui.escape(settings.teamNames?.[t] ?? `Team ${t}`);
 // Design size of each card view: the source's `size` in module.json (test/unit/broadcast-source-bounds.test.js keeps them equal).
 const DESIGN_SIZE = { table: [780, 726], teams: [720, 210], biggest: [480, 270] };
@@ -142,7 +142,7 @@ function renderTable() {
         return `<tbody class="t${t}"><tr class="team-head"><td colspan="${COLUMNS.length + 1}">${teamName(t)}</td></tr><tr class="cols"><th>Player</th>${labels}</tr>
           ${ps.map((p) => `<tr class="row"><td class="name">${heroIcon(p.hero)}${ui.escape(p.name)}</td>${cells(p)}</tr>`).join('')}${totals}</tbody>`;
     }).join('');
-    root.innerHTML = `<section class="panel stat-table">${heading('Soul Bags', 'Souls dropped, stolen and recovered from soul bags', only ? ` style="background: var(--team${teams[0]})"` : '')}
+    root.innerHTML = `<section class="panel stat-table">${heading('Soul Bags', 'Souls dropped, stolen and recovered from soul bags', only ? ` style="background: var(--team-${teams[0]})"` : '')}
       <table>${rows}</table>${footer()}</section>`;
     equalizeColumns();
 }
@@ -202,23 +202,23 @@ function worthSwing(before, delta) {
 // name on hover, then the kill's value as the in-game kill feed shows it (left out if unknown, e.g. recorded
 // before it was tracked). The line is left out when the kill isn't known.
 const mugged = (killers, souls, dropperTeam) => (killers?.length
-    ? `<div class="line mugged"${dropperTeam ? ` style="--team: var(--team${5 - dropperTeam})"` : ''}><span>Mugged by</span>${killers.map((k) => { const src = ui.heroIcon(k.hero); return src ? `<img class="hero" src="${src}" alt="${ui.escape(k.name)}" title="${ui.escape(k.name)}">` : ''; }).join('')}${souls > 0
+    ? `<div class="line mugged"${dropperTeam ? ` style="--team: var(--team-${5 - dropperTeam})"` : ''}><span>Mugged by</span>${killers.map((k) => { const src = ui.heroIcon(k.hero); return src ? `<img class="hero" src="${src}" alt="${ui.escape(k.name)}" title="${ui.escape(k.name)}">` : ''; }).join('')}${souls > 0
         ? `<span class="kill-souls" title="The kill's value, as the in-game kill feed shows it"><i class="soul-icon"></i>${ui.number(souls)}<small>for the kill</small></span>` : ''}</div>`
     : '');
 function renderBiggest() {
     const team = q.get('team');
     const b = stats?.biggest?.[['2', '3'].includes(team) ? team : 'all'] ?? null;
-    const teamVar = (name, player) => (player?.team ? `--${name}: var(--team${player.team});` : '');
+    const teamVar = (name, player) => (player?.team ? `--${name}: var(--team-${player.team});` : '');
     const claimed = ['stolen', 'recovered', 'picked'].includes(b?.outcome);
     const title = heading('Biggest Bag Drop', team ? `Dropped by ${teamName(Number(team))}` : 'Largest soul bag dropped this match', ` style="${teamVar('from', b?.dropper)}${claimed ? teamVar('to', b.picker) : ''}"`);
     if (!b) { root.innerHTML = `<section class="panel biggest">${title}<div class="none">No bags dropped yet</div>${lateNote()}</section>`; shownBiggest = null; return; }
     const key = `${b.amount}|${b.clock}|${b.dropper.name}`;
     const isNew = shownBiggest !== null && shownBiggest !== key;
     shownBiggest = key;
-    const who = (p) => `<span class="who"${p.team ? ` style="--team: var(--team${p.team})"` : ''}>${heroIcon(p.hero)}<span class="player-name">${ui.escape(p.name ?? 'Unknown player')}</span></span>`;
+    const who = (p) => `<span class="who"${p.team ? ` style="--team: var(--team-${p.team})"` : ''}>${heroIcon(p.hero)}<span class="player-name">${ui.escape(p.name ?? 'Unknown player')}</span></span>`;
     const [cls, text] = OUTCOMES[b.outcome] ?? OUTCOMES.onGround;
     const fate = `<span class="${cls}">${text}</span>${b.picker && claimed ? ` ${who(b.picker)}${worthSwing(b.picker.netWorth, b.amount)}` : ''}`;
-    root.innerHTML = `<section class="panel biggest${isNew ? ' new' : ''}" style="--c: var(--team${b.dropper.team ?? 0}, var(--muted))">${title}
+    root.innerHTML = `<section class="panel biggest${isNew ? ' new' : ''}" style="--c: var(--team-${b.dropper.team ?? 0}, var(--muted))">${title}
       <div class="big">
         <div class="amount" aria-label="${ui.number(b.amount)} souls"><i class="soul-icon"></i><b>${ui.number(b.amount)}</b></div>
         <div class="line"><span>dropped by</span>${who(b.dropper)}${worthSwing(b.dropper.netWorth, -b.amount)}${b.clock != null && b.clock >= 0 ? ` <span class="at">at <b>${ui.clock(b.clock)}</b></span>` : ''}</div>
@@ -245,7 +245,6 @@ function alignSoulIcon() {
         Object.assign(icon.style, { height: `${h}px`, width: `${(h * 35) / 67}px`, marginBottom: `${-(h - digits) / 2}px` });
     }
 }
-if (typeof document !== 'undefined' && document.fonts?.ready) document.fonts.ready.then(() => alignSoulIcon());
 
 function render() {
     if (view === 'teams') renderTeams();
@@ -279,3 +278,5 @@ module.on('$match', () => {
 module.on('$offline', () => root.classList.add('offline'));
 module.on('$online', update);
 update();
+// Column widths and the soul icon are measured from the text, so measure again once Barlow has loaded.
+document.fonts?.addEventListener?.('loadingdone', render);

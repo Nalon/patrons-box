@@ -1,91 +1,179 @@
-/* Map replay report: the broadcast sources' look (dark cards, team-colour bar) on a full page.
-   The page carries ?theme=archmother|hidden-king (the control panel's theme); both tint the background only. */
-:root {
-  color-scheme: dark;
-  --bg: #0e131b;
-  --panel: #171e29;
-  --panel-edge: rgba(255, 255, 255, 0.08);
-  --tile: rgba(255, 255, 255, 0.06);
-  --text: #f3f5f8;
-  --muted: #abb5c1;
-  --rail: rgba(255, 255, 255, 0.16);
-  --team2: #e8a33d;
-  --team3: #4f8fe6;
-  --accent: #9affd6;
-  --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  font: 14px/1.4 system-ui, "Segoe UI", sans-serif;
-  color: var(--text);
-  background: var(--bg);
-  accent-color: var(--accent);
+/* Map replay report: what /sdk/report.css does not have. */
+.layout {
+    display: flex;
+    flex-wrap: wrap;
 }
-:root[data-theme="hidden-king"] { --bg: #15100c; --panel: #221a14; --panel-edge: rgba(255, 226, 190, 0.09); --tile: rgba(255, 236, 214, 0.06); --muted: #c9b39b; --accent: #e8a33d; }
 
-body { margin: 0; }
-main { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; margin: 0 auto; padding: 16px; }
-.panel { box-sizing: border-box; padding: 14px 16px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); min-width: 0; }
-
-.head { display: flex; align-items: center; gap: 14px; }
-.bar { flex: none; width: 8px; height: 44px; border-radius: 4px; background: linear-gradient(var(--team2) 50%, var(--team3) 50%); }
-.about { flex: 1; min-width: 0; }
-h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.15; }
-.about p { margin: 2px 0 0; color: var(--muted); font-weight: 500; }
-.about .t2 { color: var(--team2); font-weight: 600; } .about .t3 { color: var(--team3); font-weight: 600; }
-.asof { color: var(--muted); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.asof b { margin-left: 4px; color: var(--text); font-size: 20px; font-weight: 600; }
-
-.layout { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
 /* The map gets smaller in a low window, so it stays in view above the player. */
-.map { flex: 1 1 380px; max-width: min(592px, max(380px, calc((100vh - 270px) * 1037 / 1147))); }
-.canvas-wrap { position: relative; }
-canvas { display: block; width: 100%; height: auto; aspect-ratio: 1037 / 1147; background: #0a0d12; border-radius: 8px; }
-#status { position: absolute; left: 0; right: 0; top: 45%; margin: 0; color: var(--text); text-align: center; }
+.map {
+    flex: 1 1 380px;
+    max-width: min(620px, max(408px, calc((100vh - 230px) * 1037 / 1147)));
+    border-bottom: 0;
+}
+
+.canvas-wrap {
+    position: relative;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1037 / 1147;
+    background: var(--well);
+}
+
+#status {
+    position: absolute;
+    top: 45%;
+    right: 0;
+    left: 0;
+    text-align: center;
+}
+
+aside.panel {
+    flex: 1 1 260px;
+    border-bottom: 0;
+    border-left: 1px solid var(--seam);
+}
+
+/* Under the map instead of beside it. */
+@media (max-width: 667px) {
+    aside.panel {
+        border-top: 1px solid var(--seam);
+        border-left: 0;
+    }
+}
+
+aside select {
+    width: 100%;
+    max-width: 320px;
+    margin-bottom: 18px;
+}
+
+aside .controls {
+    gap: 5px;
+}
+
+aside p {
+    margin-top: 14px;
+}
+
+aside p b {
+    color: var(--text);
+}
 
 /* player: match time, the segment under it, then the buttons */
-.player { position: sticky; bottom: 10px; z-index: 1; display: grid; gap: 8px; box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.45); }
-.time input { box-sizing: border-box; display: block; width: 100%; height: 18px; margin: 0; }
-.time input[type="range"] { appearance: none; background: none; cursor: pointer; }
-.time input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--rail); }
-.time input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--rail); }
-.time input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 0; border-radius: 50%; background: var(--accent); }
-.time input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--accent); }
-.segment { position: relative; height: 18px; }
-/* The middle of a 16 px thumb runs from 8 px to 8 px before the end. */
-.segment i { position: absolute; top: 6px; height: 6px; border-radius: 3px; left: calc(8px + (100% - 16px) * var(--start, 0)); right: calc(8px + (100% - 16px) * (1 - var(--stop, 1))); background: var(--rail); }
-.segment.set i { background: color-mix(in srgb, var(--accent) 55%, transparent); }
-.segment input { position: absolute; inset: 0; pointer-events: none; }
-.segment input::-webkit-slider-runnable-track { background: none; }
-.segment input::-moz-range-track { background: none; }
-.segment input::-webkit-slider-thumb { width: 16px; height: 16px; border-radius: 4px; background: var(--muted) linear-gradient(var(--panel), var(--panel)) center / 2px 8px no-repeat; cursor: ew-resize; pointer-events: auto; }
-.segment input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 4px; background: var(--muted); cursor: ew-resize; pointer-events: auto; }
-.segment.set input::-webkit-slider-thumb { background-color: var(--accent); }
-.segment.set input::-moz-range-thumb { background-color: var(--accent); }
-.row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; color: var(--muted); }
-.row label { display: inline-flex; align-items: center; gap: 6px; }
-.row input { width: 5em; padding: 6px 8px; border: 1px solid var(--panel-edge); border-radius: 8px; background: var(--tile); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }
-.row select { display: inline-block; width: auto; margin: 0; }
-.speed { margin-left: auto; }
-.now { font-variant-numeric: tabular-nums; }
-.now output { color: var(--text); font-size: 18px; font-weight: 700; }
-.play { min-width: 96px; border-color: var(--accent); background: var(--accent); color: #14100c; }
-.play:hover { color: #14100c; filter: brightness(1.1); }
-:is(button, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-[hidden] { display: none !important; }
-button { font: inherit; font-weight: 600; padding: 6px 14px; border: 1px solid var(--panel-edge); border-radius: 999px; background: var(--tile); color: var(--muted); cursor: pointer; }
-button:hover { color: var(--text); }
-button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-button[aria-pressed="true"]::before { content: "● "; }
+.playback {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: grid;
+    gap: 8px;
+    padding-block: 10px 12px;
+    border-top: 1px solid var(--seam-strong);
+    border-bottom: 0;
+    background: var(--panel);
+}
 
-aside { flex: 1 1 260px; }
-h2 { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-select { display: block; width: 100%; margin-bottom: 16px; padding: 7px 10px; font: inherit; color: var(--text); background: var(--tile); border: 1px solid var(--panel-edge); border-radius: 8px; }
-select option { background: var(--panel); }
-fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
-legend { width: 100%; padding: 0; }
-/* layer toggles as pills: lit when shown */
-fieldset label { position: relative; padding: 5px 12px; border: 1px solid var(--panel-edge); border-radius: 999px; background: var(--tile); color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; }
-fieldset label:hover { color: var(--text); }
-fieldset input { position: absolute; opacity: 0; pointer-events: none; }
-fieldset label:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); }
-fieldset label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.hint { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
-.hint b { color: var(--text); }
+.time input {
+    display: block;
+    width: 100%;
+}
+
+.segment {
+    position: relative;
+    height: 20px;
+}
+
+/* The middle of a 10 px thumb runs from 5 px to 5 px before the end. */
+.segment i {
+    position: absolute;
+    top: 8px;
+    right: calc(5px + (100% - 10px) * (1 - var(--stop, 1)));
+    left: calc(5px + (100% - 10px) * var(--start, 0));
+    height: 4px;
+    background: var(--seam);
+}
+
+.segment.set i {
+    background: var(--accent);
+}
+
+.segment input {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.segment input::-webkit-slider-runnable-track {
+    border-color: transparent;
+    background: none;
+}
+
+.segment input::-moz-range-track {
+    border-color: transparent;
+    background: none;
+}
+
+.segment input::-webkit-slider-thumb {
+    height: 14px;
+    margin-top: -6px;
+    border-color: var(--key-edge);
+    background: var(--muted);
+    cursor: ew-resize;
+    pointer-events: auto;
+}
+
+.segment input::-moz-range-thumb {
+    height: 12px;
+    background: var(--muted);
+    cursor: ew-resize;
+    pointer-events: auto;
+}
+
+.segment.set input::-webkit-slider-thumb {
+    background: var(--accent);
+}
+
+.segment.set input::-moz-range-thumb {
+    background: var(--accent);
+}
+
+.playback .controls {
+    color: var(--muted);
+}
+
+.playback button {
+    color: var(--text);
+}
+
+.playback button.primary {
+    min-width: 88px;
+    color: var(--ink);
+}
+
+.playback button[aria-pressed="true"] {
+    color: var(--accent-text);
+}
+
+.playback label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.playback input[type="text"] {
+    width: 5em;
+    text-align: center;
+}
+
+.speed {
+    margin-left: auto;
+}
+
+.now output {
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 600;
+}

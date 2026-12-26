@@ -4,22 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Parry report</title>
+  <link rel="stylesheet" href="/sdk/report.css">
   <link rel="stylesheet" href="./files/control/inspection.css">
 </head>
 <body>
   <main>
-    <header class="panel head">
-      <i class="bar"></i>
-      <div class="about"><h1>Parries</h1><p id="teams">Parry report</p></div>
-      <span id="clock" class="asof"></span>
+    <header class="report-head">
+      <div><h1>Parries</h1><p id="teams">Parry report</p></div>
+      <div id="clock" class="readout"></div>
     </header>
-    <p id="status" role="status">Loading parries…</p>
-    <section id="summary" class="tiles" aria-label="Match totals"></section>
+    <p id="status" class="empty" role="status">Loading parries…</p>
+    <section id="summary" class="stats" aria-label="Match totals" hidden></section>
     <section class="panel">
       <h2>Players</h2>
       <div class="scroll">
         <table id="players">
-          <thead><tr><th>Player</th><th class="num">Parried</th><th class="num" id="deathHead" title="Died while parried or soon after">Parry deaths</th><th>Parried by</th><th class="num" title="Damage taken while parried">Damage taken</th><th class="num" id="ampHead">+25% part</th><th class="num" title="Rebuttal's returned hits plus its damage buff">Rebuttal</th><th class="num" title="Times this player parried someone">Parries landed</th><th class="num" title="Enemies who died after this player parried them">Deaths caused</th></tr></thead>
+          <thead><tr><th scope="col">Player</th><th scope="col" class="num">Parried</th><th scope="col" class="num" id="deathHead" title="Died while parried or soon after">Parry deaths</th><th scope="col">Parried by</th><th scope="col" class="num" title="Damage taken while parried">Damage taken</th><th scope="col" class="num" id="ampHead">+25% part</th><th scope="col" class="num" id="rebuttalHead">Rebuttal</th><th scope="col" class="num" title="Times this player parried someone">Parries landed</th><th scope="col" class="num" title="Enemies who died after this player parried them">Deaths caused</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -28,7 +28,7 @@
       <h2>Every parry</h2>
       <div class="scroll">
         <table id="parries">
-          <thead><tr><th>Clock</th><th>Parried</th><th>By</th><th class="num">Seconds</th><th class="num">Hits taken</th><th class="num">Damage taken</th><th class="num" id="ampHead2">+25% part</th><th class="num" title="Rebuttal's returned hit plus its damage buff">Rebuttal</th><th>Death</th></tr></thead>
+          <thead><tr><th scope="col">Clock</th><th scope="col">Parried</th><th scope="col">By</th><th scope="col" class="num">Seconds</th><th scope="col" class="num">Hits taken</th><th scope="col" class="num">Damage taken</th><th scope="col" class="num" id="ampHead2">+25% part</th><th scope="col" class="num" id="rebuttalHead2">Rebuttal</th><th scope="col">Death</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>

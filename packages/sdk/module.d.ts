@@ -232,6 +232,21 @@ export namespace ui {
     function clock(seconds: number | null | undefined): string;
     /** URL of a hero's portrait (from `hero` in players), or '' if unknown. */
     function heroIcon(hero: number | null | undefined): string;
+    /**
+     * A hero's English name, from the game's own hero list. Takes the hero ID (`hero` in players), the internal class name
+     * or a short name: `heroName(1)`, `heroName('hero_inferno')` and `heroName('infernus')` are all "Infernus".
+     * A hero the list doesn't have yet reads "Hero 999" or "New Guy" (`hero_new_guy`). No hero (null, '' or 0) is ''.
+     * Escape it before putting it into innerHTML ("Mo & Krill").
+     */
+    function heroName(hero: number | string | null | undefined): string;
+    /**
+     * An item's or ability's English name, from the same table as the names in `items`, `damage` and `kills`. Takes the ID
+     * (`item` in items, `abilityId` in damage), the internal class name or a short name: `itemName(3261353684)`,
+     * `itemName('upgrade_cooldown_reduction')` and `itemName('superior-cooldown')` are all "Superior Cooldown".
+     * Unknown ones read "Item 123" or "New Gadget" (`upgrade_new_gadget`). Nothing (null, '' or 0) is ''.
+     * Escape it before putting it into innerHTML.
+     */
+    function itemName(item: number | string | null | undefined): string;
     /** URL of the soul icon. */
     function soulIcon(): string;
     /** The team's colour: 2 amber, 3 blue. */
