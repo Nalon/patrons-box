@@ -33,11 +33,11 @@ Open a match in **Matches** and choose the **Map replay** tab. It shows one matc
 - **Latest** returns to the end of the recording, or to the current clock of a live match. While a match is still being read or broadcast, everything read so far can be played and looped; playback that catches up follows the match live again.
 - When the app joined a match in progress, the player starts where the recording does (**Recorded from**).
 
-The player (`sources/playback.js`) reads 20 seconds of records at a time, ahead of the moment shown, and keeps the start of the segment, so a loop restarts without a pause.
+The player (`sources/playback.js`) reads 20 seconds of records at a time, ahead of the moment shown (`m.historyAll`), and keeps the start of the segment, so a loop restarts without a pause.
 
 ## Data and coverage
 
-- Trooper positions and counts use the game’s minimap feed. Rift and Rem markers pair a once-per-second NPC sample with the nearest available same-team dot. Neither input includes the NPC identity in the minimap slot, so closely packed or stale NPC samples can make those associations ambiguous.
+- Trooper positions and counts use the game’s minimap feed: 192 slots with a position and flags each. `module.json` requests them as index ranges (`m_vecFOWEntities.0000..0039.m_nPosX`), spread over `trooper_map_0` to `trooper_map_4` because a request can have 128 fields. Changing how they are split makes the app extract them again for every stored match. Rift and Rem markers pair a once-per-second NPC sample with the nearest available same-team dot. Neither input includes the NPC identity in the minimap slot, so closely packed or stale NPC samples can make those associations ambiguous.
 - Rem’s markers are inferred from model scale. The core extractor currently filters `ActiveModifiers` to hero pawns, so the module cannot read the trooper’s `infest` modifier on either input.
 - Zip-line segments use the teams of their connected nodes. Segments between different teams appear neutral. Neutral camp markers group nearby NPC spawn positions and infer camp tiers from the NPC subclass or maximum health. The entity extractor reports a removal when an NPC leaves the input’s visibility, so a camp can disappear while its NPCs are still alive.
 - Bridge buff icons use the active pickup’s subclass at the spawner. The Curiosity shops are available on both inputs. The seasonal Broker has no verified entity mapping.
