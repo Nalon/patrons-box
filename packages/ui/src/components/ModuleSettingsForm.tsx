@@ -42,7 +42,7 @@ export function ModuleSettingsForm({ module: mod }: { module: CatalogModule }) {
         const checks = items.every((setting) => setting.type === 'boolean');
         return group ? (
           <fieldset key={group} className={`setting-group${checks ? ' checks' : ''}`}>
-            <legend>{group}</legend>
+            <legend className="legend">{group}</legend>
             {fields}
           </fieldset>
         ) : fields;

@@ -83,11 +83,11 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
         </p>
       ) : null}
       <div className="import-queue-list" role="list">
-        {queue.items.length === 0 ? <p className="muted">No imports in progress.</p> : queue.items.map((item) => (
+        {queue.items.length === 0 ? <p className="empty-state muted">No imports in progress.</p> : queue.items.map((item) => (
           <div key={keyOf(item)} className="import-queue-item" role="listitem">
             <div>
               <strong>Match {item.matchId}</strong>
-              <div className="match-meta">
+              <div className="muted">
                 {item.mode === 'download' ? 'Download only' : item.mode === 'follow' ? 'Follow along' : 'Final stats'}
                 {progressOf(item)}
                 {item.error ? ` · ${item.error}` : ''}

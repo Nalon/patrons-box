@@ -1,0 +1,646 @@
+/* Controls shared by every page: keys, latches, fields, lamps, tabs, menus, dialogs. */
+
+/* Keys: a flat cap with a lit top edge and a dark bottom edge. */
+button.primary,
+button.secondary,
+button.danger,
+.button-link,
+.pin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--key-edge);
+  border-radius: var(--radius);
+  background: var(--key);
+  box-shadow: inset 0 1px 0 var(--key-shine);
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.secondary:hover:not(:disabled),
+.button-link:hover,
+.pin-button:hover:not(:disabled) {
+  background: var(--key-hover);
+  color: var(--text);
+}
+
+:is(button.primary, button.secondary, button.danger, .button-link, .pin-button):active:not(:disabled) {
+  box-shadow: inset 0 1px 0 var(--key-edge);
+}
+
+button.primary,
+.button-link.primary,
+.pin-button.on {
+  background: var(--accent);
+  box-shadow: inset 0 1px 0 var(--accent-hover);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled),
+.button-link.primary:hover,
+.pin-button.on:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--ink);
+}
+
+button.danger {
+  color: var(--danger);
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--danger-surface);
+}
+
+button.text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.text-button:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--text);
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:is(button.primary, button.secondary, button.danger, .pin-button):disabled {
+  background: var(--panel);
+  border-color: var(--seam);
+  box-shadow: none;
+  color: var(--muted);
+  opacity: 0.62;
+}
+
+button.text-button:disabled {
+  opacity: 0.45;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Fields sit in a recessed well. */
+input[type="text"],
+input[type="number"],
+input[type="search"],
+textarea,
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--seam);
+  border-radius: var(--radius);
+  background: var(--well);
+  color: var(--text);
+}
+
+select {
+  padding-right: 4px;
+  text-overflow: ellipsis;
+}
+
+textarea {
+  padding-block: 6px;
+  resize: vertical;
+}
+
+:is(input[type="text"], input[type="number"], input[type="search"], textarea, select):hover:not(:disabled) {
+  border-color: var(--seam-strong);
+}
+
+:is(input[type="text"], input[type="number"], input[type="search"], textarea, select):focus-visible {
+  outline: 1px solid var(--accent-text);
+  outline-offset: 0;
+  border-color: var(--accent-text);
+}
+
+:is(input[type="text"], input[type="number"], input[type="search"], textarea, select):disabled {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button {
+  display: none;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* A field and the keys that act on it, joined into one unit. */
+.input-combo {
+  display: flex;
+  min-width: 0;
+}
+
+.input-combo > * {
+  border-radius: 0;
+}
+
+.input-combo > * + * {
+  flex: none;
+  margin-left: -1px;
+}
+
+.input-combo > :first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.input-combo > :last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.input-combo > :focus-visible {
+  z-index: 1;
+}
+
+/* Fader. */
+input[type="range"] {
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border: 1px solid var(--seam);
+  background: var(--well);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 2px;
+  border: 1px solid var(--seam);
+  background: var(--well);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  width: 10px;
+  height: 18px;
+  margin-top: -8px;
+  appearance: none;
+  border: 1px solid var(--key-edge);
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--accent) 0 3px, var(--ink) 3px 5px, var(--accent) 5px);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 8px;
+  height: 16px;
+  border: 1px solid var(--key-edge);
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--accent) 0 3px, var(--ink) 3px 5px, var(--accent) 5px);
+}
+
+input[type="range"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A checkbox drawn as a latching key: the lamp on it shows whether it is on. */
+.latch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 0 10px 0 9px;
+  border: 1px solid var(--key-edge);
+  border-radius: var(--radius);
+  background: var(--key);
+  box-shadow: inset 0 1px 0 var(--key-shine);
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.latch:hover {
+  background: var(--key-hover);
+}
+
+.latch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.latch::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--seam-strong);
+  background: var(--well);
+}
+
+.latch:has(input:checked) {
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}
+
+.latch:has(input:checked)::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.latch:has(input:focus-visible) {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+/* Lamps: a small square that is dark until something is on. */
+.signal-dot,
+.status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--seam-strong);
+  background: var(--well);
+}
+
+.signal-dot.live,
+.status-dot.on {
+  border-color: var(--good);
+  background: var(--good);
+}
+
+.signal-dot.pinned {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* Status text with its lamp. Never a pill. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-family: var(--label);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+
+.tag::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: currentcolor;
+}
+
+.tag.good { color: var(--good); }
+.tag.warning { color: var(--warning); }
+.tag.danger { color: var(--danger); }
+.tag.pinned-tag { color: var(--accent-text); }
+
+.nav-count {
+  color: var(--muted);
+  font-family: var(--label);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nav-count:empty {
+  display: none;
+}
+
+/* A side is always its Deadlock colour, next to its name. */
+.amber {
+  --team-color: var(--team-amber);
+  --team-text: var(--team-amber-text);
+  --team-field: var(--team-amber-field);
+  --team-border: var(--team-amber-border);
+}
+
+.sapphire {
+  --team-color: var(--team-sapphire);
+  --team-text: var(--team-sapphire-text);
+  --team-field: var(--team-sapphire-field);
+  --team-border: var(--team-sapphire-border);
+}
+
+.team-name::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  background: var(--team-color);
+}
+
+.team-vs {
+  margin: 0 7px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Tabs: a strip of equal seams, the open one joined to what it shows. */
+[role="tablist"] {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+[role="tab"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-right: 1px solid var(--seam);
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[role="tab"]:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+[role="tab"][aria-selected="true"] {
+  background: var(--panel);
+  box-shadow: inset 0 2px 0 var(--accent);
+  color: var(--text);
+}
+
+[role="tab"]:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Search */
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 22rem;
+  min-width: 0;
+  padding: 0 10px 0 var(--gutter);
+}
+
+.search-bar:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent-text);
+}
+
+.search-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.search-bar input[type="search"] {
+  flex: 1;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+}
+
+.search-bar input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-clear {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.search-count {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Menu */
+.menu {
+  position: relative;
+}
+
+.menu summary {
+  list-style: none;
+}
+
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu[open] summary {
+  background: var(--key-hover);
+}
+
+.menu-items {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 3px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 17rem;
+  border: 1px solid var(--seam-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.menu-items > :is(a, button) {
+  padding: 7px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--seam);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-items > :last-child {
+  border-bottom: 0;
+}
+
+.menu-items > :is(a, button):hover:not(:disabled) {
+  background: var(--accent-surface);
+}
+
+.menu-items > :focus-visible {
+  outline-offset: -2px;
+}
+
+.menu-items button:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+/* Notices */
+.notice {
+  padding: 8px var(--gutter);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-surface);
+  color: var(--text);
+}
+
+.notice.error {
+  border-left-color: var(--danger);
+  background: var(--danger-surface);
+}
+
+.notice.warning {
+  border-left-color: var(--warning);
+  background: var(--warning-surface);
+}
+
+.notice ul,
+.dialog-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 28px var(--gutter);
+}
+
+.empty-state strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.empty-state .actions,
+.empty-state .button-link {
+  margin-top: 6px;
+}
+
+/* Dialogs */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--scrim);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(32rem, 100%);
+  max-height: min(92vh, 48rem);
+  padding: 0 16px 16px;
+  overflow: auto;
+  border: 1px solid var(--seam-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.dialog > h2 {
+  margin: 0 -16px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--seam);
+  background: var(--raised);
+  font-size: 15px;
+}
+
+.dialog-list li + li {
+  margin-top: 6px;
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dialog-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.dialog-actions {
+  justify-content: flex-end;
+  margin: 4px -16px 0;
+  padding: 12px 16px 0;
+  border-top: 1px solid var(--seam);
+}
+
+.plain-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

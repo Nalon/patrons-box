@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getJson, request } from '@/api/client';
 import { MatchDetailsDialog } from '@/components/MatchDetailsDialog';
+import { MatchLabels } from '@/components/MatchLabels';
 import { Menu } from '@/components/Menu';
 import { ReportTabs } from '@/components/ReportTabs';
+import { TeamNames } from '@/components/TeamNames';
 import { clockText } from '@/lib/clock';
-import { isRunning, kindLabel, stateLabel, teamsLabel } from '@/lib/match';
+import { isRunning, kindLabel, stateLabel } from '@/lib/match';
 import { matchReports } from '@/lib/reports';
 import { withTheme } from '@/lib/urls';
 import { useLive } from '@/state/LiveStore';
@@ -119,20 +121,15 @@ function MatchView({ folder }: { folder: string }) {
   return (
     <div className="match-layout">
       <div className="page-header">
-        <div>
-          <p className="muted"><Link to="/matches">← Matches</Link></p>
-          <h1>{teamsLabel(details.teamNames)}<span>.</span></h1>
+        <div className="page-title">
+          <Link className="back-link" to="/matches">← Matches</Link>
+          <h1><TeamNames names={details.teamNames} /></h1>
           <p className="match-status">
             {live ? <span className="tag good">Active</span> : null}
             {pinned ? <span className="tag pinned-tag">Pinned</span> : null}
             <span>{[`Match ${row?.id ?? detail?.id ?? folder}`, kindLabel(kind), stateLabel({ live, state }), unread ? '' : clockText(row?.matchClock ?? detail?.meta?.matchClock)].filter(Boolean).join(' · ')}</span>
+            <MatchLabels {...details} />
           </p>
-          <div className="chip-row">
-            {(details.tags ?? []).map((tag) => <span className="chip" key={tag}>{tag}</span>)}
-            {details.series ? <span className="chip muted-chip">Series · {details.series}</span> : null}
-            {details.opponent ? <span className="chip muted-chip">vs {details.opponent}</span> : null}
-            {details.notes ? <span className="chip muted-chip" title={details.notes}>Notes</span> : null}
-          </div>
         </div>
         <div className="actions" id="match-actions">
           <button
@@ -143,7 +140,7 @@ function MatchView({ folder }: { folder: string }) {
             title={live ? 'Graphics already follow the active match' : unread ? 'Read the replay first' : 'Show this match in the graphics instead of the active one'}
             onClick={() => void act('overlay', { match: pinned ? null : folder }, pinned ? 'Unpinned · graphics follow the active match' : 'Graphics pinned to this match')}
           >
-            <span aria-hidden="true">{pinned ? '◆' : '◇'}</span> {pinned ? 'Unpin from graphics' : 'Pin to graphics'}
+            {pinned ? 'Unpin from graphics' : 'Pin to graphics'}
           </button>
           <Menu label="More">
             <button type="button" disabled={!detail && !row} onClick={() => setEditing(true)}>Edit team names, tags and notes</button>

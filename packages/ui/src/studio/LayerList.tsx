@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { moveLayer, moveLayerTo, rowDrag, type RowBox } from '@/studio/composition';
 
-export type LayerRow = { route: string; label: string; live: boolean };
+export type LayerRow = { route: string; title: string; module: string; live: boolean };
 
 /** Pointer travel, in px, that turns a click into a drag. */
 const DRAG_THRESHOLD = 4;
@@ -137,20 +137,21 @@ export function LayerList({ id, layers, selectedRoute, busy, onSelect, onReorder
     >
       {layers.length === 0 ? <p className="muted" id="active-layers-empty">No layers yet.</p> : null}
       {drag ? <div ref={slotRef} className="layer-drop-slot" aria-hidden="true" /> : null}
-      {layers.map(({ route, label, live }, index) => {
+      {layers.map(({ route, title, module, live }, index) => {
+        const label = module ? `${module} / ${title}` : title;
         const selected = route === selectedRoute;
         const dragged = drag?.route === route;
         return (
           <div
-            className={`active-layer${selected ? ' selected' : ''}${dragged ? ' dragged' : ''}`}
+            className={`active-layer${live ? ' live' : ''}${selected ? ' selected' : ''}${dragged ? ' dragged' : ''}`}
             key={route}
             role="listitem"
             onPointerDown={(event) => startDrag(event, route, index)}
           >
             <span className="active-layer-grip" aria-hidden="true" title="Drag to reorder">⠿</span>
             <button type="button" className="active-layer-select" aria-pressed={selected} onClick={() => onSelect(route)}>
-              {label}
-              {live ? null : <span className="tag">Staged</span>}
+              <span className="active-layer-title">{title}</span>
+              <small>{module}{live ? null : <span className="tag">Staged</span>}</small>
             </button>
             <button
               type="button"

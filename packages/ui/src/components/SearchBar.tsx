@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { Icon } from '@/components/Icon';
 
 export function SearchBar({
   id,
@@ -18,7 +19,7 @@ export function SearchBar({
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="search-bar" role="search">
-      <span className="search-icon" aria-hidden="true">⌕</span>
+      <Icon name="search" className="search-icon" />
       <input
         ref={inputRef}
         id={id}

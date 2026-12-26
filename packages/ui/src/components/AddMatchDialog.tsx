@@ -59,7 +59,7 @@ function ModeChoice<T extends string>({ name, value, options, onChange, disabled
 }) {
   return (
     <fieldset className="mode-choice" disabled={disabled}>
-      <legend>{legend}</legend>
+      <legend className="legend">{legend}</legend>
       <div className="mode-choice-options">
         {options.map((option) => (
           <label key={option.value} className={`mode-option${value === option.value ? ' selected' : ''}`}>
@@ -590,11 +590,10 @@ function ReplayPanel({ onClose, onLock }: { onClose: () => void; onLock: (locked
 
       {file ? (
         <div className={`replay-file${dragging ? ' dragging' : ''}`} onDragEnter={onDragEnter} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
-          <span className="replay-file-icon" aria-hidden="true">▣</span>
           <div className="replay-file-meta">
             <strong className="replay-file-name" title={file.name}>{file.name}</strong>
             <span className="muted">
-              {formatBytes(file.size)} · <span className="tag accent ext">{extensionOf(file.name)}</span>
+              {formatBytes(file.size)} · <code>{extensionOf(file.name)}</code>
             </span>
           </div>
           <div className="replay-file-actions">
@@ -620,11 +619,10 @@ function ReplayPanel({ onClose, onLock }: { onClose: () => void; onLock: (locked
           onDragLeave={onDragLeave}
           onDrop={onDrop}
         >
-          <span className="dropzone-icon" aria-hidden="true">⇪</span>
           <strong>{dragging ? 'Drop to select this replay' : 'Drag a replay here, or click to browse'}</strong>
           <span id={`${fieldId}-drop-hint`} className="dropzone-hint">
-            <span className="tag accent ext">.dem</span>
-            <span className="tag accent ext">.dem.bz2</span>
+            <code>.dem</code>
+            <code>.dem.bz2</code>
             <span className="muted">also .dem.zst · .dem.compressed · up to 4 GB</span>
           </span>
         </div>
