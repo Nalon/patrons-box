@@ -174,3 +174,114 @@ test('replaceWithReplay emits replace-progress and import-queue; failures stay p
     await assert.rejects(() => replaceWithReplay(empty, 'missing'), (error) => error.status === 404);
     assert.equal(empty.replaceJobs.length, 0);
 });
+
+test('retry after a failed replace reuses the same folder row (no stacked errors)', async (t) => {
+    const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const root = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-replace-retry-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const folder = '123_456';
+    const dir = path.join(root, folder);
+    mkdirSync(path.join(dir, 'recording', 'fragments'), { recursive: true });
+    writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ id: folder, kind: 'broadcast', state: 'closed' }));
+    writeFileSync(path.join(dir, 'recording', 'fragments', '1_full.bin'), 'x');
+
+    const app = stubApp();
+    app.args = { data: root };
+    app.session = null;
+    app.overlayMatch = null;
+    app.importing = null;
+    app.reextracting = new Set();
+    app.deletions = new Map();
+    app.closing = false;
+    app.sessionChange = null;
+    app.replaceQueue = null;
+    app.invalidateMatchList = () => {};
+    app.matchesPayload = () => ({ matches: [] });
+    app.getMatch = (name) => name === folder ? { meta: { kind: 'broadcast' }, teamNames: null } : null;
+    app.log = () => {};
+
+    const failFetch = async (_data, _id, report) => {
+        report({ stage: 'lookup' });
+        report({ stage: 'download', received: 1, total: 10 });
+        const error = new Error('lookup failed');
+        error.status = 502;
+        throw error;
+    };
+
+    await assert.rejects(() => replaceWithReplay(app, folder, { fetchReplay: failFetch }), (error) => error.status === 502);
+    assert.equal(app.replaceJobs.length, 1);
+    assert.equal(app.replaceJobs[0].status, 'error');
+    assert.match(app.replaceJobs[0].error, /lookup failed/);
+    const firstEnqueued = app.replaceJobs[0].enqueuedAt;
+
+    // Retry while the prior error row is still retained: must not stack a second row.
+    await assert.rejects(() => replaceWithReplay(app, folder, { fetchReplay: failFetch }), (error) => error.status === 502);
+    assert.equal(app.replaceJobs.length, 1, 'retry must keep a single row per folder');
+    assert.equal(app.replaceJobs.filter((job) => job.folder === folder).length, 1);
+    assert.equal(app.replaceJobs[0].status, 'error');
+    assert.match(app.replaceJobs[0].error, /lookup failed/);
+    assert.ok(app.replaceJobs[0].enqueuedAt >= firstEnqueued);
+    assert.equal(app.importQueueStatus().filter((job) => job.kind === 'replace' && job.folder === folder).length, 1);
+
+    // Another retry: during lookup the prior error is cleared on the same row.
+    let sawLookup = false;
+    await assert.rejects(
+        () => replaceWithReplay(app, folder, {
+            fetchReplay: async (_data, _id, report) => {
+                report({ stage: 'lookup' });
+                sawLookup = true;
+                assert.equal(
+                    app.importQueueStatus().filter((job) => job.kind === 'replace' && job.folder === folder).length,
+                    1,
+                );
+                const live = app.replaceJobs.find((job) => job.folder === folder);
+                assert.equal(live.status, 'downloading');
+                assert.equal(live.error, null);
+                assert.equal(live.stage, 'lookup');
+                assert.equal(live.received, null);
+                assert.equal(live.total, null);
+                const error = new Error('still unavailable');
+                error.status = 404;
+                throw error;
+            },
+        }),
+        (error) => error.status === 404,
+    );
+    assert.ok(sawLookup);
+    assert.equal(app.replaceJobs.length, 1);
+    assert.equal(app.replaceJobs[0].status, 'error');
+    assert.match(app.replaceJobs[0].error, /still unavailable/);
+
+    // A prior done row is also reused (not stacked) when starting again, then marked done again.
+    app.replaceJobs[0] = {
+        kind: 'replace', folder, matchId: '123', mode: 'replace',
+        status: 'done', stage: 'done', received: 20, total: 20, error: null,
+        enqueuedAt: Date.now() - 1000, updatedAt: Date.now() - 1000,
+    };
+    await assert.rejects(
+        () => replaceWithReplay(app, folder, {
+            fetchReplay: async (_data, _id, report) => {
+                report({ stage: 'lookup' });
+                report({ stage: 'ready', received: 20, total: 20 });
+                assert.equal(app.replaceJobs.length, 1);
+                assert.equal(app.replaceJobs[0].status, 'downloading');
+                assert.equal(app.replaceJobs[0].error, null);
+                // Simulate a completed job without reading a full replay: the outer catch still
+                // projects error, so force a clean done via the same single row after.
+                const error = new Error('stop before extract');
+                error.status = 502;
+                throw error;
+            },
+        }),
+        (error) => error.status === 502,
+    );
+    assert.equal(app.replaceJobs.length, 1);
+    // Mark success on that same row the way a finished run would, and confirm no second row appears.
+    Object.assign(app.replaceJobs[0], {
+        status: 'done', stage: 'done', error: null, received: 20, total: 20, updatedAt: Date.now(),
+    });
+    assert.equal(app.importQueueStatus().filter((job) => job.kind === 'replace' && job.folder === folder).length, 1);
+    assert.equal(app.importQueueStatus().find((job) => job.folder === folder).status, 'done');
+});

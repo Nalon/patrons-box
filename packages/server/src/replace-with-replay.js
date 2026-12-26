@@ -82,11 +82,17 @@ export function pruneReplaceJobs(app, cutoff = Date.now() - REPLACE_RETENTION_MS
 /**
  * Create or update the projected replace job and broadcast `import-queue` (throttled for byte ticks).
  * Does not touch `app.importQueue` — download/read ordering and POST /api/import-remove stay separate.
+ * At most one row per `folder`: a retry reuses (and resets) any prior `done` / `error` entry.
  */
 function trackReplaceJob(app, folder, matchId, progress, { forceBroadcast = false } = {}) {
     const now = Date.now();
     const jobs = jobsOf(app);
-    let job = jobs.find((entry) => entry.folder === folder && !['done', 'error'].includes(entry.status));
+    const forFolder = jobs.filter((entry) => entry.folder === folder);
+    let job = forFolder.find((entry) => !['done', 'error'].includes(entry.status)) ?? forFolder.at(-1) ?? null;
+    const restarting = !!job && ['done', 'error'].includes(job.status);
+    // Keep a single row for this folder (drops stacked terminal rows left by older retries).
+    app.replaceJobs = jobs.filter((entry) => entry.folder !== folder || entry === job);
+
     if (!job) {
         job = {
             kind: 'replace',
@@ -102,7 +108,20 @@ function trackReplaceJob(app, folder, matchId, progress, { forceBroadcast = fals
             updatedAt: now,
             _lastQueueBroadcast: 0,
         };
-        jobs.push(job);
+        app.replaceJobs.push(job);
+    } else if (restarting) {
+        Object.assign(job, {
+            matchId,
+            mode: 'replace',
+            status: replaceStageStatus(progress.stage),
+            stage: progress.stage,
+            received: progress.received ?? null,
+            total: progress.total ?? null,
+            error: progress.error ?? null,
+            enqueuedAt: now,
+            updatedAt: now,
+            _lastQueueBroadcast: 0,
+        });
     } else {
         job.stage = progress.stage;
         job.status = replaceStageStatus(progress.stage);
