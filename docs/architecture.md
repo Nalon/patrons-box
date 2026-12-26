@@ -460,6 +460,14 @@ Two requests for the same folder share one deletion. Reply: `{ ok: true, deleted
 | `409` | It is downloading, being re-extracted or being replaced with its replay, or its replay is really outside the data folder (`_replays` is a link) |
 | `500` | The disk refused. The message names the path and the error code |
 
+### Auto-purge of old matches
+
+**Off by default.** `settings.autoPurge` is `{ enabled: false, days: 7 }` when missing or invalid in `settings.json`. `POST /api/settings` with `{ autoPurge: { enabled?, days? } }` validates and saves it (`enabled` must be a boolean; `days` a whole number from 1 to 3650). Invalid values reply `400 { error }` and change nothing. The control snapshot includes `settings.autoPurge` and `lastAutoPurge` (`null` until a pass runs, then `{ at, deletedCount, skippedCount, errors: [{ folder, error }] }`).
+
+`packages/server/src/auto-purge.js` runs a pass when `enabled` is true: once shortly after startup, every hour (timer `.unref()`'d and cleared on shutdown), and when settings turn it on or lower `days`. Passes never overlap. Eligibility uses `meta.startedAt` for stored folders and the `_replays` file mtime for download-only rows; a missing or unparseable date is skipped. Matches that are active in Studio, pinned, downloading, queued, being imported (`MatchImport`), re-extracting, being replaced with a replay (`App.replacing`), or already being deleted are skipped. Each eligible folder is removed with `deleteMatch` (section above); a failure is recorded in `errors` and the pass continues. Control clients get an `auto-purge` event with the same payload as `lastAutoPurge`, and `matches` updates from each deletion as usual.
+
+**`GET /api/matches/purge-preview?days=N`** uses the same eligibility rules and replies `{ days, count, folders, skippedCount }` without deleting anything. Bad `days` are `400 { error }`.
+
 ## 16. Repository layout
 
 Patron’s Box separates parsing, extraction and shared storage from the HTTP server and CLI. The server hosts match sessions, the module loader and producer pages. The browser SDK and the bundled modules live alongside those packages.

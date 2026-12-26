@@ -176,6 +176,29 @@ export type SessionInfo = {
   teamNames?: { 2?: string; 3?: string };
 };
 
+/** Opt-in deletion of stored matches older than `days`. Off until the producer turns it on. */
+export type AutoPurgeSettings = {
+  enabled: boolean;
+  /** Whole number of days from 1 to 3650. */
+  days: number;
+};
+
+/** Result of the last auto-purge pass since the app started; null until one has run. */
+export type LastAutoPurge = {
+  at: string;
+  deletedCount: number;
+  skippedCount: number;
+  errors: Array<{ folder: string; error: string }>;
+};
+
+/** Dry-run of what auto-purge would delete for a given day count. */
+export type PurgePreview = {
+  days: number;
+  count: number;
+  folders: string[];
+  skippedCount: number;
+};
+
 export type AppSettings = {
   broadcast?: string;
   broadcastSources?: string[];
@@ -187,6 +210,8 @@ export type AppSettings = {
   modules?: Record<string, Record<string, unknown>>;
   inspectionsOff?: Record<string, string[]>;
   followConsole?: boolean;
+  /** Opt-in auto-purge of stored matches older than `days`. Defaults to off / 7. */
+  autoPurge?: AutoPurgeSettings;
 };
 
 export type Snapshot = {
@@ -195,6 +220,8 @@ export type Snapshot = {
   programs: string[];
   sourceSizes?: Record<string, NativeSize>;
   session: SessionInfo | null;
+  /** Last auto-purge pass since the app started; null until one has run. */
+  lastAutoPurge?: LastAutoPurge | null;
   observer?: {
     log?: string | null;
     lastUrl?: string | null;

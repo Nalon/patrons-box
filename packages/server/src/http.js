@@ -13,6 +13,7 @@
 //   GET  /api/state, /api/events.jsonl                             live match
 //   GET  /api/matches                                              match history (newest first; ?tag/tags/series/opponent/player)
 //   GET  /api/matches/import-queue                                 finished-match / import-batch queue status
+//   GET  /api/matches/purge-preview?days=N                       what auto-purge would delete now -> {days, count, folders, skippedCount}
 //   GET  /api/matches/search-index                                 roster names + hero IDs per stored match (producer search)
 //   POST /api/matches/import-batch {matches, mode?}                enqueue many finished match IDs (default mode: final)
 //   POST /api/import-remove {items: [{batchId, matchId}]} | {all}  take waiting imports off the queue
@@ -29,7 +30,7 @@
 //   POST /api/sync {clock:"7:01"}  /api/nudge {seconds}
 //   POST /api/observer-path {path}                                 console.log, deadlock.exe or the Deadlock folder; empty: Steam's usual folders
 //   POST /api/observer-browse                                      Windows file dialog -> {path|null}
-//        /api/settings {...}                                       broadcast / broadcastSources / broadcastBlank / sourcePositions
+//        /api/settings {...}                                       broadcast / broadcastSources / broadcastBlank / sourcePositions / autoPurge
 // Module CSV and other exports: GET /api/modules/<id>/export/<name>
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
@@ -39,6 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { createZstdDecompress } from 'node:zlib';
 import { annotationsFromMeta, eventLogFile, filterStoredMatches, stringify } from '@patrons-box/core';
+import { daysParam, purgePreview } from './auto-purge.js';
 import { deleteMatch } from './match-deletion.js';
 import { routeModules } from './modules/browser.js';
 import { invalidateCaches } from './modules/cache.js';
@@ -226,6 +228,9 @@ export function startServer(app, port, options = {}) {
             }
             if (req.method === 'GET' && p === '/api/matches/import-queue') {
                 return json(res, 200, { queue: app.importQueueStatus(), fetching: app.fetching ?? null });
+            }
+            if (req.method === 'GET' && p === '/api/matches/purge-preview') {
+                return json(res, 200, purgePreview(app, daysParam(url.searchParams.get('days'))));
             }
             if (req.method === 'GET' && p === '/api/matches') {
                 const payload = app.matchesPayload();

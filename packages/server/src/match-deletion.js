@@ -20,7 +20,7 @@ const refusal = (status, message, options) => Object.assign(new Error(message, o
  * While it runs, `app.deletions` holds the folder and the match counts as gone. Deleting it again joins that run.
  *
  * Rejects with an error that has an HTTP `status`: 400 (invalid folder), 404 (nothing stored), 409 (it is downloading,
- * being re-extracted, or its replay is outside the data folder) or 500 (the disk refused; the message names the path).
+ * being re-extracted, being replaced with its replay, or its replay is outside the data folder) or 500 (the disk refused; the message names the path).
  * After a 400, 404 or 409 nothing was changed.
  *
  * @param {object} app the running App
@@ -75,7 +75,7 @@ async function run(app, folder) {
 }
 
 /** Throws unless there is something to delete, all of it is inside the data folder, and nothing else is writing it. */
-function assertDeletable(app, folder) {
+export function assertDeletable(app, folder) {
     const data = app.args.data;
     const ids = cachedReplayIds(data, folder);
     if (app.importQueue.some((job) => job.status === 'downloading' && ids.has(job.matchId))) {
@@ -107,7 +107,7 @@ function storedReplay(data, id) {
 }
 
 /** The IDs of the downloaded replays a match folder may read: its own, and the one its `replay.json` names. */
-function cachedReplayIds(data, folder) {
+export function cachedReplayIds(data, folder) {
     const ids = new Set();
     const own = /^(\d{1,12})-demo$/.exec(folder)?.[1];
     if (own) ids.add(own);
