@@ -8,6 +8,7 @@ import { lockPath } from './package-files.js';
 
 export function moduleManagement(app) {
     const backfill = new Backfill(app.args?.data ?? '.', (dir) => app.importing && path.resolve(app.importing.dir) === dir ||
+        app.replacing?.has(path.basename(dir)) ||
         app.session && path.resolve(app.session.dir) === dir &&
         (!['ended', 'finished', 'closed', 'error'].includes(app.session.status.state) || !app.session.requested.closed));
     const manager = new ModuleManager({
@@ -17,6 +18,7 @@ export function moduleManagement(app) {
             // A module enabled, restored or edited mid-match must not start its tallies from zero.
             if (app.session?.refreshModules(registry)) app.session.rebuildModules();
             app.importing?.refreshModules();
+            for (const { reading } of app.replacing?.values() ?? []) reading?.refreshModules();
             if (pruneBroadcastSources(app.settings)) app.saveSettings();
             app.helloAll?.();
         },

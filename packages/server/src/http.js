@@ -20,6 +20,7 @@
 //   DELETE /api/matches/<id>                                       delete a stored match -> {ok, deleted, deletedCachedReplay}
 //   POST /api/matches/<id>/annotations                             update tags / series / opponent / notes
 //   POST /api/matches/<id>/reextract                               re-extract a stored match from its recording
+//   POST /api/matches/<id>/replace-with-replay                     replace a recorded broadcast with Valve's full replay
 //   POST /api/cache/refresh {folder?}                              invalidate analytics memory + on-disk summary caches
 //   POST /api/overlay {match: <id>|null}                           pin the overlay to a past match / back to live
 //   POST /api/connect {url|input, cdn?, matchId?, backfill?}     manual CDN stream -> {ok, session: {id, kind, url, matchId}}
@@ -49,6 +50,7 @@ import {
 } from './modules/library-api.js';
 import { moduleManagement, routeManagement } from './modules/management-http.js';
 import { reextractMatch } from './modules/reextract.js';
+import { replaceWithReplay } from './replace-with-replay.js';
 import { closeAfterReply, receiveReplay } from './replay-upload.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -278,6 +280,12 @@ export function startServer(app, port, options = {}) {
                 const result = await reextractMatch(app, folder);
                 app.broadcast('matches', app.matchesPayload(), 'control');
                 return json(res, 200, result);
+            }
+            const replaceRoute = /^\/api\/matches\/([^/]+)\/replace-with-replay$/.exec(p);
+            if (replaceRoute && req.method === 'POST') {
+                if (!fromApp(req)) return json(res, 403, { error: 'Open the local producer page to change settings' });
+                const folder = assertSafeMatchId(decodeURIComponent(replaceRoute[1]));
+                return json(res, 200, await replaceWithReplay(app, folder));
             }
             const mm = /^\/api\/matches\/([^/]+)(\/events\.jsonl)?$/.exec(p);
             if (req.method === 'DELETE' && mm && !mm[2]) {

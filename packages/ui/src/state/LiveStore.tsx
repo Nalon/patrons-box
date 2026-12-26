@@ -15,6 +15,7 @@ import type {
   ManagerModule,
   ModulesCatalog,
   NativeSize,
+  ReplaceProgress,
   SessionInfo,
   SessionSync,
   Snapshot,
@@ -38,10 +39,13 @@ type LiveState = {
   /** Modules that failed to load, and Logic modules reporting errors in the active match. */
   moduleIssues: ModuleIssue[];
   importQueue: ImportQueueItem[];
+  /** Latest `replace-progress` per match folder (broadcast → full replay). */
+  replaceProgress: Record<string, ReplaceProgress>;
   sourceSizes: Record<string, NativeSize>;
   toasts: Toast[];
   notify: (message: string, error?: boolean) => void;
   dismissToast: (id: number) => void;
+  clearReplaceProgress: (folder: string) => void;
   refreshModules: () => Promise<void>;
   command: <T = unknown>(action: string, body?: unknown) => Promise<T>;
   /** `command` for buttons: errors are already shown as a toast, so it answers whether it worked instead of throwing. */
@@ -91,6 +95,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
   const [modules, setModules] = useState<CatalogModule[]>([]);
   const [managerRows, setManagerRows] = useState<ManagerModule[]>([]);
   const [moduleIssues, setModuleIssues] = useState<ModuleIssue[]>([]);
+  const [replaceProgress, setReplaceProgress] = useState<Record<string, ReplaceProgress>>({});
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
   const backoff = useRef(500);
@@ -107,6 +112,15 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
 
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const clearReplaceProgress = useCallback((folder: string) => {
+    setReplaceProgress((prev) => {
+      if (!(folder in prev)) return prev;
+      const next = { ...prev };
+      delete next[folder];
+      return next;
+    });
   }, []);
 
   const refreshModules = useCallback(async () => {
@@ -211,6 +225,11 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
             importQueue: queue,
             history: { ...prev.history, importQueue: queue },
           } : prev));
+        } else if (type === 'replace-progress') {
+          const progress = data as ReplaceProgress;
+          if (progress?.folder) {
+            setReplaceProgress((prev) => ({ ...prev, [progress.folder]: progress }));
+          }
         }
       });
 
@@ -261,17 +280,20 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
     moduleCount,
     moduleIssues,
     importQueue,
+    replaceProgress,
     sourceSizes,
     toasts,
     notify,
     dismissToast,
+    clearReplaceProgress,
     refreshModules,
     command,
     run,
     sourceSizeFor,
   }), [
     connection, snapshot, clock, modules, managerRows, matchCount, moduleCount, moduleIssues,
-    importQueue, sourceSizes, toasts, notify, dismissToast, refreshModules, command, run, sourceSizeFor,
+    importQueue, replaceProgress, sourceSizes, toasts, notify, dismissToast, clearReplaceProgress,
+    refreshModules, command, run, sourceSizeFor,
   ]);
 
   return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;

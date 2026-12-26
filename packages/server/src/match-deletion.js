@@ -84,6 +84,7 @@ function assertDeletable(app, folder) {
     const stored = [storedFolder(data, folder), ...[...ids].map((id) => storedReplay(data, id))].filter(Boolean);
     if (!stored.length) throw refusal(404, 'unknown match');
     if ([...app.reextracting].some((running) => running.folder === folder)) throw refusal(409, 'This match is being re-extracted. Wait for that to finish, then delete it');
+    if (app.replacing?.has(folder)) throw refusal(409, 'This match is being replaced with its replay. Wait for that to finish, then delete it');
     const root = realpathSync(data);
     for (const file of stored) {
         const inside = path.relative(root, realpathSync(file));

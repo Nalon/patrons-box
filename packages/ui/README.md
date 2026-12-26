@@ -15,7 +15,7 @@ Patron’s Box producer SPA — React 19 + Vite 6 + TypeScript + `react-router-d
 |---|---|
 | `/`, `/control`, `/studio` | Studio (Preview + Program, Send to Program, layer order) |
 | `/matches` | Matches: search, filters, match details, **Delete**, and the **Add match** dialog (Match IDs, Manual CDN Stream, Local Replay File) |
-| `/matches/:folder` | One match: a tab per report, pin, **More** menu (**Delete match** at the bottom) |
+| `/matches/:folder` | One match: a tab per report, pin, **More** menu (**Get full replay** for partial broadcasts; **Delete match** at the bottom) |
 | `/matches/compare?matches=` | Several matches in reports with `"matches": "many"` |
 | `/analytics` | Redirects to `/matches` (old links) |
 | `/modules`, `/modules/:id` | Module manager |
