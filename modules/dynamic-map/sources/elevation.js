@@ -147,3 +147,26 @@ export function detectTunnelLayer(z, x, y, masks = null) {
 export function portraitOpacityForLayer(heroLayer, activeLayer) {
     return heroLayer === activeLayer ? LAYER_OPACITY_ACTIVE : LAYER_OPACITY_INACTIVE;
 }
+
+/**
+ * Sample RGBA ImageData from a loaded image for tunnel footprint hit-tests.
+ * Returns null on SecurityError (tainted canvas under CSP sandbox) or any other
+ * failure so callers fall back to {@link TUNNEL_BOUNDS} without aborting draw().
+ *
+ * @param {CanvasImageSource} img
+ * @param {number} width
+ * @param {number} height
+ * @param {{ createCanvas: (width: number, height: number) => { getContext: (type: '2d', attrs?: object) => any } }} factory
+ * @returns {ImageData | { width: number, height: number, data: Uint8ClampedArray | Uint8Array } | null}
+ */
+export function readTunnelMaskData(img, width, height, factory) {
+    try {
+        const canvas = factory.createCanvas(width, height);
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return null;
+        ctx.drawImage(img, 0, 0, width, height);
+        return ctx.getImageData(0, 0, width, height);
+    } catch {
+        return null;
+    }
+}

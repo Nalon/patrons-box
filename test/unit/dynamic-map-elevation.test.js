@@ -10,6 +10,7 @@ import {
     classifyElevation,
     detectTunnelLayer,
     portraitOpacityForLayer,
+    readTunnelMaskData,
 } from '../../modules/dynamic-map/sources/elevation.js';
 import { apply, emptyState } from '../../modules/dynamic-map/sources/map-state.js';
 import { Motion, between } from '../../modules/dynamic-map/sources/motion.js';
@@ -120,4 +121,54 @@ test('map-state positions preserve finite z and store null when missing', () => 
     });
     assert.deepEqual(state.hero[1], { x: 1, y: 3, z: 150 });
     assert.deepEqual(state.hero[2], { x: 3, y: 4, z: null });
+});
+
+test('readTunnelMaskData returns null when getImageData throws (tainted canvas) without rethrowing', () => {
+    const img = { tagName: 'IMG' };
+    const result = readTunnelMaskData(img, 8, 8, {
+        createCanvas() {
+            return {
+                getContext() {
+                    return {
+                        drawImage() {},
+                        getImageData() {
+                            const error = new Error("Failed to execute 'getImageData' on 'CanvasRenderingContext2D': The canvas has been tainted by cross-origin data.");
+                            error.name = 'SecurityError';
+                            throw error;
+                        },
+                    };
+                },
+            };
+        },
+    });
+    assert.equal(result, null);
+});
+
+test('readTunnelMaskData returns ImageData when the canvas is readable', () => {
+    const pixels = new Uint8ClampedArray(4 * 2 * 2);
+    pixels[3] = 200;
+    const result = readTunnelMaskData({}, 2, 2, {
+        createCanvas(width, height) {
+            assert.equal(width, 2);
+            assert.equal(height, 2);
+            return {
+                getContext() {
+                    return {
+                        drawImage() {},
+                        getImageData(x, y, w, h) {
+                            return { width: w, height: h, data: pixels };
+                        },
+                    };
+                },
+            };
+        },
+    });
+    assert.equal(result?.width, 2);
+    assert.equal(result?.data[3], 200);
+});
+
+test('detectTunnelLayer falls back to AABB when mask is null after a failed getImageData', () => {
+    const masks = { subway: null, rat: null };
+    assert.equal(detectTunnelLayer(140, 0, 0, masks), 'subway');
+    assert.equal(detectTunnelLayer(250, -6000, -2000, masks), 'rat');
 });

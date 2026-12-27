@@ -6,6 +6,7 @@ import {
     classifyElevation,
     detectTunnelLayer,
     portraitOpacityForLayer,
+    readTunnelMaskData,
 } from './elevation.js';
 import { BOUNDS, BUFF_TYPES, IMAGE, TROOPER_SAMPLE_TTL, zipLinks } from './map-state.js';
 
@@ -17,6 +18,8 @@ const SUBWAY = './files/assets/midtown_mid_tunnels.png';
 const RAT = './files/assets/midtown_rat_tunnels.png';
 /** Dim the base map when a tunnel overlay is active so passages stay readable. */
 const BASE_DIM_WHEN_TUNNEL = 0.45;
+/** Tunnel PNGs need CORS so getImageData works under CSP `sandbox allow-scripts` (opaque null origin; assets send ACAO: null). */
+const TUNNEL_SRCS = new Set([SUBWAY, RAT]);
 
 export const COLORS = {
     team2: '#E7B659', team3: '#5B79E6',                       // ColorTeam1 / ColorTeam2 (spectator)
@@ -38,6 +41,9 @@ function image(src) {
     let img = images.get(src);
     if (!img) {
         img = new Image();
+        // Must set before src. Tunnel masks are read with getImageData; without CORS the
+        // offscreen canvas is tainted under sandbox (null origin) and draw() throws.
+        if (TUNNEL_SRCS.has(src)) img.crossOrigin = 'anonymous';
         img.decoding = 'async';
         img.onload = () => onLoad();
         img.src = src;
@@ -181,21 +187,29 @@ export function createRenderer(canvas, requestDraw) {
     /** Alive hero portrait centres in canvas space for Map Replay hit-testing (report only). */
     /** @type {Array<{ player: number, x: number, y: number, r: number }>} */
     let heroHits = [];
-    /** Cached RGBA for tunnel footprint hit-tests (Node-free in the browser). */
+    /** Cached RGBA for tunnel footprint hit-tests (null = missing / CORS fallback to AABB). */
     /** @type {{ subway: ImageData | null, rat: ImageData | null }} */
     const tunnelMasks = { subway: null, rat: null };
+    /** Once true, do not retry getImageData every frame (success or safe failure). */
+    /** @type {{ subway: boolean, rat: boolean }} */
+    const tunnelMaskAttempted = { subway: false, rat: false };
     /** @type {'ground' | 'subway' | 'rat' | null} */
     let lastMapLayer = null;
 
     function cacheTunnelMask(/** @type {'subway' | 'rat'} */ which, src) {
+        if (tunnelMaskAttempted[which]) return;
         const img = image(src);
-        if (!img || tunnelMasks[which]) return;
-        const off = document.createElement('canvas');
-        off.width = IMAGE.width;
-        off.height = IMAGE.height;
-        const ctx = /** @type {CanvasRenderingContext2D} */ (off.getContext('2d', { willReadFrequently: true }));
-        ctx.drawImage(img, 0, 0, IMAGE.width, IMAGE.height);
-        tunnelMasks[which] = ctx.getImageData(0, 0, IMAGE.width, IMAGE.height);
+        if (!img) return; // still loading; try again on a later frame
+        // Never throw from here — a tainted canvas would abort the whole draw().
+        tunnelMaskAttempted[which] = true;
+        tunnelMasks[which] = readTunnelMaskData(img, IMAGE.width, IMAGE.height, {
+            createCanvas(width, height) {
+                const off = document.createElement('canvas');
+                off.width = width;
+                off.height = height;
+                return off;
+            },
+        });
     }
 
     function sprite(src, x, y, size, { color = null, alpha = 1, rotate = 0 } = {}) {
