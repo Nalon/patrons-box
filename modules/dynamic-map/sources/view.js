@@ -21,7 +21,9 @@ const CAUGHT_UP = 1.5;        // match seconds behind a growing match that count
 /**
  * @param {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} m
  * @param {HTMLCanvasElement} canvas
- * @param {{ layers: () => Record<string, boolean>, perspective: () => number | null, onMoment?: (clock: number | null, live: boolean) => void,
+ * @param {{ layers: () => Record<string, boolean>, perspective: () => number | null,
+ *   mapLayer?: () => 'ground' | 'subway' | 'rat',
+ *   onMoment?: (clock: number | null, live: boolean) => void,
  *   onPlayback?: (playing: boolean, error?: any) => void }} options
  */
 export function createMapView(m, canvas, options) {
@@ -127,7 +129,15 @@ export function createMapView(m, canvas, options) {
         const clock = following ? m.match?.displayClock ?? state.clock : state.clock;
         drawnClock = clock == null ? null : Number(clock);
         const shown = following ? (Number.isFinite(tick) ? motion.place(state, tick) : state) : heldTick != null ? motion.place(state, heldTick) : state;
-        renderer.draw(shown, { layers: options.layers(), perspective: options.perspective(), players: players(), clock, changed });
+        const mapLayer = options.mapLayer?.() ?? 'ground';
+        renderer.draw(shown, {
+            layers: options.layers(),
+            perspective: options.perspective(),
+            mapLayer,
+            players: players(),
+            clock,
+            changed,
+        });
         const moment = `${clock == null ? null : Math.floor(clock)}/${following}`;
         if (changed || moment !== announced) { announced = moment; options.onMoment?.(clock ?? null, following); }
         changed = false;

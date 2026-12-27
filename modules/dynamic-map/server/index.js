@@ -2,6 +2,9 @@
 // Builds the dynamic map's game state in match order and saves a keyframe of it every KEYFRAME seconds of match
 // clock. A page shows any moment by loading the last keyframe at or before it and replaying the records after the
 // keyframe's tick (sources/main.js). The static zip line geometry goes in the module state (m.state.zipGeo).
+//
+// Hero keyframes carry `z` via snapshot()/apply() once positions rows include it. Older stored keyframes that
+// omit `z` stay valid: motion and render treat missing z as unknown until the next positions record arrives.
 import { apply, emptyState, ITEMS, settle, snapshot } from '../sources/map-state.js';
 
 const KEYFRAME = 10; // match seconds between keyframes

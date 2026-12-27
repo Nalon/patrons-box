@@ -30,12 +30,19 @@ Open a match in **Matches** and choose the **Map replay** tab. It shows one matc
 
 **Show** filters on Map Replay are the same 23 layers as **Modules → Dynamic map**, grouped as **Objectives** (8), **Map** (9) and **Units** (6). A **Hide all / Show all** control sits on the **Show** heading and on each category: it reads **Hide all** while any filter in that scope is checked, and **Show all** when every filter in that scope is off. Category toggles leave the other groups alone; the master control and every category button stay in sync when a pill or toggle is clicked.
 
+**Map Layer** (Map Replay only): a segmented **Ground | Subway | Rat tunnels** toggle (default **Ground**). Subway and Rat tunnels dim the Midtown base and draw the matching overlay from `assets/midtown_mid_tunnels.png` / `assets/midtown_rat_tunnels.png` (same 1037×1147 canvas and (8, 61) offset as the base, from `research/interactive-map/render_tunnels.py`). Hero portraits on the active vertical layer stay at full opacity; heroes on other layers dim to ~40%. Elevation arrows sit centred on portraits: **down** when underground, **up** on highground (none on street/`base` or when `z` is unknown). The OBS source `/m/dynamic-map/map` always stays on **Ground**. Thresholds and layer rules live in `sources/elevation.js`.
+
 - **Play** (or Space) plays the match on the map from the moment shown, at 0.5× to 16×. Pressed at the end, it starts from the beginning of the segment. The slider jumps to any moment, also while playing. Pauses in the match are skipped.
 - **Segment**: drag the two handles under the slider, type **From** and **to** (`12:34`), or use **Start here** and **End here** (`[` and `]`) at the moment shown. The segment then loops; turn **Loop** off to play it once. **Whole match** clears it.
 - **Latest** returns to the end of the recording, or to the current clock of a live match. While a match is still being read or broadcast, everything read so far can be played and looped; playback that catches up follows the match live again.
 - When the app joined a match in progress, the player starts where the recording does (**Recorded from**).
 
 The player (`sources/playback.js`) reads 20 seconds of records at a time, ahead of the moment shown (`m.historyAll`), and keeps the start of the segment, so a loop restarts without a pause.
+
+## Elevation and tunnels
+
+- `positions.heroes[].z` is stored on map-state hero rows, keyframed with the rest of the state, and linearly interpolated in `sources/motion.js` when both samples have finite `z`.
+- Calibrated bands (soultest.dem + data-reference Midtown geometry): underground `z < 192`, street/`base` through `z < 640`, highground `z ≥ 640`. Tunnel membership also requires `z < 320` plus an XY hit on the subway or rat overlay (PNG alpha in the browser; AABB fallback in Node tests). Overlapping footprints prefer subway when `z < 200`.
 
 ## Data and coverage
 

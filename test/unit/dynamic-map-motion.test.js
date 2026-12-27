@@ -47,7 +47,7 @@ test('playback jumps with the match, never runs backwards by itself, and stops a
 });
 
 test('heroes move in a straight line between samples, and teleports are not drawn as a slide', () => {
-    assert.deepEqual(between([sample(0, 0), sample(16, 160)], 4), { x: 40, y: 0 });
+    assert.deepEqual(between([sample(0, 0), sample(16, 160)], 4), { x: 40, y: 0, z: null });
     assert.equal(between([sample(0, 0), sample(16, 9000)], 15).x, 0);
     // Standing still during a pause, then moving: the move starts just before the next sample.
     assert.equal(between([sample(0, 0), sample(640, 160)], 600).x, 0);
