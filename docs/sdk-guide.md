@@ -60,7 +60,9 @@ else hover.hide();
 
 - Loads `m.historyAll('items')` once per match and caches it (invalidates on `$match` / `$reset`).
 - Header: hero portrait + player/hero name + context (`Final build` or `Build at 2:01`).
-- Item HUD (Deadlock inventory layout): a 6×2 grid of main item squares from `orderedItems` (purchase order, no category headers or tier badges) beside a 2×2 active-item grid from `activeItems`, separated by a hairline. Filled squares use official icons with a subtle slot-tinted border; unused slots are empty recessed squares. Inventories over 12 (or over 4 actives) overflow into extra rows — special/event items are never dropped.
+- Item HUD (Deadlock inventory layout, no category headers or tier badges):
+  - Normal matches (`!isHolidayEvent`): strictly a 6×2 grid from `mainItems.slice(0, 12)` beside a 2×2 active grid from `activeItems.slice(0, 4)`. No overflow row; unused slots are empty recessed / hatched squares.
+  - Holiday-event matches (`isHolidayEvent`): the same 6×2 main grid beside **5** active slots (`maxActiveSlots === 5`) in a 3×2 grid (3 on top, 2 on bottom — no 6th cell), plus a `Holiday` micro-header and 4-slot row from `holidayItems.slice(0, 4)` between the item HUD and abilities.
 - Abilities underneath with official icons and `{totalApSpent} AP`. Unlocked abilities show 0–3 upgrade pips; locked (`unlocked === false`) abilities stay in the 2×2 grid but render dimmed with a `Locked` label instead of pips.
 - Empty: `No item data for this match` when `!hasData`; `No items bought yet` when `hasData` and there are no items or abilities.
 - Viewport-clamped via CSSOM `left`/`top` (no static inline `style` attributes; `pointer-events: none` so leaving the trigger dismisses immediately).

@@ -9,7 +9,7 @@ import {
     abilityProgressFromUpgradeInfo,
     resolveAbilityProgress,
 } from '../../packages/sdk/build.js';
-import { itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml, hudPadCount } from '../../packages/sdk/ui.js';
+import { itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml, hudCapCount } from '../../packages/sdk/ui.js';
 
 const WEAPON = { id: 26002154, name: 'Melee Charge', slot: 'weapon', tier: 2, cost: 1600 };
 const VITALITY = { id: 112198670, name: 'Spirit Shielding', slot: 'vitality', tier: 2, cost: 1600 };
@@ -504,32 +504,47 @@ test('ui.hitTestHero picks the closest portrait circle', () => {
     assert.equal(hitTestHero(hits, 0, 0), null);
 });
 
-test('hudPadCount pads to min or the next full row', () => {
-    assert.equal(hudPadCount(0, 12, 6), 12);
-    assert.equal(hudPadCount(5, 12, 6), 12);
-    assert.equal(hudPadCount(12, 12, 6), 12);
-    assert.equal(hudPadCount(13, 12, 6), 18);
-    assert.equal(hudPadCount(14, 12, 6), 18);
-    assert.equal(hudPadCount(3, 4, 2), 4);
-    assert.equal(hudPadCount(5, 4, 2), 6);
+test('hudCapCount clamps to a fixed slot budget', () => {
+    assert.equal(hudCapCount(0, 12), 0);
+    assert.equal(hudCapCount(5, 12), 5);
+    assert.equal(hudCapCount(12, 12), 12);
+    assert.equal(hudCapCount(14, 12), 12);
+    assert.equal(hudCapCount(5, 4), 4);
 });
 
-test('buildBodyHtml renders Deadlock HUD 6×2 + 2×2 actives without category headers or tiers', () => {
+test('buildBodyHtml normal match: strictly 12 main + 4 active, no Holiday section', () => {
     const emptyItems = { weapon: [], vitality: [], spirit: [], other: [] };
-    const ordered = [
-        { id: WEAPON.id, name: WEAPON.name, slot: 'weapon', tier: 2, cost: 1600, active: false },
-        { id: VITALITY.id, name: VITALITY.name, slot: 'vitality', tier: 2, cost: 1600, active: false },
-        { id: SPIRIT.id, name: SPIRIT.name, slot: 'spirit', tier: 2, cost: 1600, active: false },
-        { id: WARP_STONE.id, name: WARP_STONE.name, slot: 'vitality', tier: 3, cost: 3200, active: true },
-        { id: COMPONENT.id, name: COMPONENT.name, slot: 'weapon', tier: 1, cost: 800, active: false },
+    const mainItems = [
+        { id: WEAPON.id, name: WEAPON.name, slot: 'weapon', tier: 2, cost: 1600, active: false, holiday: false },
+        { id: VITALITY.id, name: VITALITY.name, slot: 'vitality', tier: 2, cost: 1600, active: false, holiday: false },
+        { id: SPIRIT.id, name: SPIRIT.name, slot: 'spirit', tier: 2, cost: 1600, active: false, holiday: false },
+        { id: WARP_STONE.id, name: WARP_STONE.name, slot: 'vitality', tier: 3, cost: 3200, active: true, holiday: false },
+        { id: COMPONENT.id, name: COMPONENT.name, slot: 'weapon', tier: 1, cost: 800, active: false, holiday: false },
+        // Extra past 12 must not create a 3rd row.
+        ...Array.from({ length: 10 }, (_, i) => ({
+            id: 8_000_000 + i, name: `Extra ${i}`, slot: 'weapon', tier: 1, cost: 500, active: false, holiday: false,
+        })),
     ];
-    const actives = ordered.filter((i) => i.active);
+    const actives = [
+        ...mainItems.filter((i) => i.active),
+        { id: 8_000_100, name: 'Extra Active', slot: 'spirit', tier: 2, cost: 1600, active: true, holiday: false },
+        { id: 8_000_101, name: 'Extra Active 2', slot: 'spirit', tier: 2, cost: 1600, active: true, holiday: false },
+        { id: 8_000_102, name: 'Extra Active 3', slot: 'spirit', tier: 2, cost: 1600, active: true, holiday: false },
+        { id: 8_000_103, name: 'Extra Active 4', slot: 'spirit', tier: 2, cost: 1600, active: true, holiday: false },
+    ];
+    assert.ok(mainItems.length > 12);
+    assert.ok(actives.length > 4);
+
     const html = buildBodyHtml({
         hasData: true,
-        totalItems: ordered.length,
+        totalItems: mainItems.length,
         items: emptyItems,
-        orderedItems: ordered,
+        orderedItems: mainItems,
+        mainItems,
+        holidayItems: [],
         activeItems: actives,
+        maxActiveSlots: 4,
+        isHolidayEvent: false,
         totalApSpent: 1,
         abilities: [
             { id: SIGNATURE.id, name: SIGNATURE.name, unlocked: false, tier: 0, apSpent: 0 },
@@ -540,72 +555,79 @@ test('buildBodyHtml renders Deadlock HUD 6×2 + 2×2 actives without category he
     });
 
     assert.match(html, /class="build-hud"/);
-    assert.match(html, /class="build-hud-items"/);
-    assert.match(html, /class="build-hud-actives"/);
-    assert.match(html, /class="build-hud-rule"/);
-    // No category headers or tier badges in the HUD.
+    assert.doesNotMatch(html, /is-holiday|build-holiday|>Holiday</);
     assert.doesNotMatch(html, /build-slot|>Weapon<|>Vitality<|>Spirit<|>Other</);
     assert.doesNotMatch(html, /build-tier|>T[1-4]</);
 
     const mainBlock = html.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)[1];
-    assert.equal((mainBlock.match(/<li\b/g) || []).length, 12); // padded empty slots
-    assert.equal((mainBlock.match(/is-empty/g) || []).length, 7); // 12 - 5 filled
-    assert.match(html, /build-tile is-weapon/);
-    assert.match(html, /build-tile is-vitality/);
-    assert.match(html, /build-tile is-spirit/);
-    assert.match(html, new RegExp(`title="${WEAPON.name}"`));
-    assert.match(html, /aria-label="/);
+    assert.equal((mainBlock.match(/<li\b/g) || []).length, 12);
+    assert.equal((mainBlock.match(/is-empty/g) || []).length, 0); // first 12 filled
+    assert.doesNotMatch(html, /Extra 9/); // 13th+ main item dropped from HUD
 
     const activeBlock = html.match(/<ul class="build-hud-actives">([\s\S]*?)<\/ul>/)[1];
     assert.equal((activeBlock.match(/<li\b/g) || []).length, 4);
+    assert.doesNotMatch(html, /Extra Active 4/); // 5th active capped away
     assert.match(html, /build-tile is-vitality is-active/);
-    assert.equal((activeBlock.match(/is-empty/g) || []).length, 3);
 
     assert.match(html, /class="build-abilities"/);
-    const lockedRows = [...html.matchAll(/<li class="is-locked">[\s\S]*?<\/li>/g)].map((m) => m[0]);
-    assert.equal(lockedRows.length, 2);
-    for (const row of lockedRows) {
-        assert.match(row, /build-popover-locked">Locked</);
-        assert.doesNotMatch(row, /build-pips/);
-    }
+    assert.equal((html.match(/build-popover-locked/g) || []).length, 2);
     assert.equal((html.match(/build-pips/g) || []).length, 2);
 });
 
-test('buildBodyHtml overflows >12 ordered items and >4 actives without dropping', () => {
+test('buildBodyHtml holiday match: 12 main + 5 actives + 4-slot Holiday row', () => {
     const emptyItems = { weapon: [], vitality: [], spirit: [], other: [] };
-    const ordered = Array.from({ length: 14 }, (_, i) => ({
-        id: 9_000_000 + i,
-        name: `Item ${i + 1}`,
-        slot: i === 13 ? 'other' : 'weapon',
-        tier: 1,
-        cost: 500,
-        active: i >= 10,
-    }));
-    const actives = ordered.filter((i) => i.active);
-    assert.equal(actives.length, 4);
-
-    // Force 5 actives to check active overflow padding.
-    const fiveActives = [
-        ...actives,
-        { id: 9_000_200, name: 'Extra Active', slot: 'spirit', tier: 2, cost: 1600, active: true },
+    const mainItems = [
+        { id: WEAPON.id, name: WEAPON.name, slot: 'weapon', tier: 2, cost: 1600, active: false, holiday: false },
+        { id: SPIRIT.id, name: SPIRIT.name, slot: 'spirit', tier: 2, cost: 1600, active: false, holiday: false },
+        { id: WARP_STONE.id, name: WARP_STONE.name, slot: 'vitality', tier: 3, cost: 3200, active: true, holiday: false },
+        { id: COLD_FRONT.id, name: COLD_FRONT.name, slot: 'spirit', tier: 2, cost: 1600, active: true, holiday: false },
+        { id: MAJESTIC_LEAP.id, name: MAJESTIC_LEAP.name, slot: 'vitality', tier: 3, cost: 3200, active: true, holiday: false },
     ];
+    const holidayItems = [
+        { id: HAND_WARMERS.id, name: HAND_WARMERS.name, slot: 'weapon', tier: 1, cost: 800, active: false, holiday: true },
+        { id: SUGAR_COOKIE.id, name: SUGAR_COOKIE.name, slot: 'spirit', tier: 1, cost: 800, active: true, holiday: true },
+        { id: 382309054, name: 'Christmas Cracker', slot: 'other', tier: 1, cost: 500, active: false, holiday: true },
+    ];
+    const activeItems = [
+        ...mainItems.filter((i) => i.active),
+        { id: SUGAR_COOKIE.id, name: SUGAR_COOKIE.name, slot: 'spirit', tier: 1, cost: 800, active: true, holiday: true },
+        { id: 8_000_201, name: 'Fifth Active', slot: 'spirit', tier: 2, cost: 1600, active: true, holiday: false },
+    ];
+
     const html = buildBodyHtml({
         hasData: true,
-        totalItems: ordered.length,
+        totalItems: mainItems.length + holidayItems.length,
         items: emptyItems,
-        orderedItems: ordered,
-        activeItems: fiveActives,
+        orderedItems: [...mainItems, ...holidayItems],
+        mainItems,
+        holidayItems,
+        activeItems,
+        maxActiveSlots: 5,
+        isHolidayEvent: true,
         totalApSpent: 0,
-        abilities: [],
+        abilities: [
+            { id: SIGNATURE.id, name: SIGNATURE.name, unlocked: true, tier: 0, apSpent: 0 },
+        ],
     });
 
+    assert.match(html, /class="build-hud is-holiday"/);
+    assert.match(html, /class="build-hud-actives is-holiday"/);
+    assert.match(html, /class="build-holiday"/);
+    assert.match(html, /<h3>Holiday<\/h3>/);
+
     const mainBlock = html.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)[1];
-    assert.equal((mainBlock.match(/<li\b/g) || []).length, 18); // next multiple of 6
-    assert.match(html, /Item 14/);
-    assert.match(html, /is-other/);
-    const activeBlock = html.match(/<ul class="build-hud-actives">([\s\S]*?)<\/ul>/)[1];
-    assert.equal((activeBlock.match(/<li\b/g) || []).length, 6); // next multiple of 2
-    assert.match(html, /Extra Active/);
+    assert.equal((mainBlock.match(/<li\b/g) || []).length, 12);
+
+    const activeBlock = html.match(/<ul class="build-hud-actives is-holiday">([\s\S]*?)<\/ul>/)[1];
+    assert.equal((activeBlock.match(/<li\b/g) || []).length, 5); // exactly 5, no 6th cell
+    assert.match(html, /Fifth Active/);
+
+    const holidayBlock = html.match(/<ul class="build-holiday-items">([\s\S]*?)<\/ul>/)[1];
+    assert.equal((holidayBlock.match(/<li\b/g) || []).length, 4);
+    assert.equal((holidayBlock.match(/is-empty/g) || []).length, 1); // 3 filled + 1 empty
+    assert.match(html, /Hand Warmers/);
+    assert.match(html, /Christmas Cracker/);
+    assert.match(html, /Sugar Cookie/);
 });
 
 test('buildBodyHtml empty / no-data fallbacks', () => {
@@ -616,7 +638,11 @@ test('buildBodyHtml empty / no-data fallbacks', () => {
             totalItems: 0,
             items: { weapon: [], vitality: [], spirit: [], other: [] },
             orderedItems: [],
+            mainItems: [],
+            holidayItems: [],
             activeItems: [],
+            maxActiveSlots: 4,
+            isHolidayEvent: false,
             abilities: [],
             totalApSpent: 0,
         }),

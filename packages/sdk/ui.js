@@ -91,10 +91,8 @@ export function fit(element = document.body.firstElementChild) {
 
 const POPOVER_PAD = 8;
 const POPOVER_GAP = 10;
-const HUD_MAIN_MIN = 12;
-const HUD_MAIN_COLS = 6;
-const HUD_ACTIVE_MIN = 4;
-const HUD_ACTIVE_COLS = 2;
+const HUD_MAIN_SLOTS = 12;
+const HUD_HOLIDAY_SLOTS = 4;
 const SLOT_CLASS = Object.freeze({
     weapon: 'is-weapon',
     vitality: 'is-vitality',
@@ -102,11 +100,13 @@ const SLOT_CLASS = Object.freeze({
     other: 'is-other',
 });
 
-/** Pad a HUD grid to at least `min` cells, or the next full row when overflowing. */
-export function hudPadCount(count, min, columns) {
-    const n = Math.max(0, Number(count) || 0);
-    if (n <= min) return min;
-    return Math.ceil(n / columns) * columns;
+/**
+ * Fixed HUD slot count helpers (no overflow rows). Exported for unit tests.
+ * @param {unknown} count
+ * @param {number} slots
+ */
+export function hudCapCount(count, slots) {
+    return Math.max(0, Math.min(Number(count) || 0, slots));
 }
 
 /** @param {HTMLImageElement} img */
@@ -127,7 +127,7 @@ function buildIconHtml(id, name) {
 }
 
 /**
- * One filled HUD inventory / active square (icon + 404 glyph fallback).
+ * One filled HUD inventory / active / holiday square (icon + 404 glyph fallback).
  * @param {{ id: number, name: string, slot?: string }} item
  * @param {string} [extraClass]
  */
@@ -150,15 +150,13 @@ function emptyTileHtml(extraClass = '') {
 }
 
 /**
- * Pad `items` into a HUD grid list (filled tiles + empty recesses).
+ * Exactly `slots` tiles from `items` (slice + empty recesses; never overflow).
  * @param {Array<{ id: number, name: string, slot?: string }>} items
- * @param {number} min
- * @param {number} columns
+ * @param {number} slots
  * @param {string} [extraClass]
  */
-function hudTilesHtml(items, min, columns, extraClass = '') {
-    const list = Array.isArray(items) ? items : [];
-    const slots = hudPadCount(list.length, min, columns);
+function hudFixedTilesHtml(items, slots, extraClass = '') {
+    const list = Array.isArray(items) ? items.slice(0, slots) : [];
     const parts = [];
     for (let i = 0; i < slots; i++) {
         parts.push(i < list.length ? buildTileHtml(list[i], extraClass) : emptyTileHtml(extraClass));
@@ -167,29 +165,62 @@ function hudTilesHtml(items, min, columns, extraClass = '') {
 }
 
 /**
- * Inner HTML for the build popover body (Deadlock HUD item grid + abilities).
+ * Resolve main / holiday / active lists + caps with legacy fallbacks.
+ * @param {import('./build.js').buildAt extends Function ? ReturnType<typeof import('./build.js').buildAt> : never} build
+ */
+export function resolveHudBuild(build) {
+    const isHolidayEvent = build.isHolidayEvent === true;
+    const mainItems = Array.isArray(build.mainItems)
+        ? build.mainItems
+        : (Array.isArray(build.orderedItems) ? build.orderedItems : []);
+    const holidayItems = Array.isArray(build.holidayItems) ? build.holidayItems : [];
+    const activeItems = Array.isArray(build.activeItems) ? build.activeItems : [];
+    const maxActiveSlots = build.maxActiveSlots === 5 || build.maxActiveSlots === 4
+        ? build.maxActiveSlots
+        : (isHolidayEvent ? 5 : 4);
+    return { isHolidayEvent, mainItems, holidayItems, activeItems, maxActiveSlots };
+}
+
+/**
+ * Inner HTML for the build popover body (Deadlock HUD + optional Holiday row + abilities).
  * Exported for unit tests.
  * @param {import('./build.js').buildAt extends Function ? ReturnType<typeof import('./build.js').buildAt> : never} build
  */
 export function buildBodyHtml(build) {
     if (!build.hasData) return `<p class="build-empty">No item data for this match</p>`;
 
-    const ordered = Array.isArray(build.orderedItems) ? build.orderedItems : [];
-    const actives = Array.isArray(build.activeItems) ? build.activeItems : [];
+    const { isHolidayEvent, mainItems, holidayItems, activeItems, maxActiveSlots } = resolveHudBuild(build);
     const abilities = Array.isArray(build.abilities) ? build.abilities : [];
+    const orderedFallback = Array.isArray(build.orderedItems) ? build.orderedItems : [];
 
-    if (ordered.length === 0 && actives.length === 0 && abilities.length === 0) {
+    if (
+        mainItems.length === 0
+        && holidayItems.length === 0
+        && activeItems.length === 0
+        && orderedFallback.length === 0
+        && abilities.length === 0
+    ) {
         return `<p class="build-empty">No items bought yet</p>`;
     }
 
+    const hudClass = isHolidayEvent ? 'build-hud is-holiday' : 'build-hud';
+    const activeClass = isHolidayEvent ? 'build-hud-actives is-holiday' : 'build-hud-actives';
     const parts = [];
     parts.push(
-        `<section class="build-hud" aria-label="Item build">`
-        + `<ul class="build-hud-items">${hudTilesHtml(ordered, HUD_MAIN_MIN, HUD_MAIN_COLS)}</ul>`
+        `<section class="${hudClass}" aria-label="Item build">`
+        + `<ul class="build-hud-items">${hudFixedTilesHtml(mainItems, HUD_MAIN_SLOTS)}</ul>`
         + `<div class="build-hud-rule" aria-hidden="true"></div>`
-        + `<ul class="build-hud-actives">${hudTilesHtml(actives, HUD_ACTIVE_MIN, HUD_ACTIVE_COLS, 'is-active')}</ul>`
+        + `<ul class="${activeClass}">${hudFixedTilesHtml(activeItems, maxActiveSlots, 'is-active')}</ul>`
         + `</section>`,
     );
+
+    if (isHolidayEvent) {
+        parts.push(
+            `<section class="build-holiday"><h3>Holiday</h3>`
+            + `<ul class="build-holiday-items">${hudFixedTilesHtml(holidayItems, HUD_HOLIDAY_SLOTS, 'is-holiday')}</ul>`
+            + `</section>`,
+        );
+    }
 
     if (abilities.length) {
         parts.push(`<section class="build-abilities"><h3>Abilities <span class="build-ap">${escape(String(build.totalApSpent))} AP</span></h3><ul>${abilities.map((ab) => {
