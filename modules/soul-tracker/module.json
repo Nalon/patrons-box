@@ -15,7 +15,8 @@
       "players",
       "kills",
       "soul_bags",
-      "items"
+      "items",
+      "game_events"
     ],
     "inputs": ["cdn", "replay"]
   },

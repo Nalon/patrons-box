@@ -17,6 +17,7 @@
       "damage",
       "kills",
       "items",
+      "game_events",
       "parry-tracker.parried",
       "parry-tracker.parry_death"
     ],

@@ -38,6 +38,7 @@
       "rift_zone",
       "rejuvenator",
       "items",
+      "game_events",
       "dynamic-map.keyframe"
     ],
     "request": [

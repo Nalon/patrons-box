@@ -8,6 +8,10 @@ import {
     AP_COST,
     abilityProgressFromUpgradeInfo,
     resolveAbilityProgress,
+    BASE_MAIN_SLOTS,
+    MAX_FLEX_SLOTS,
+    unlockedFlexSlotsFromEvents,
+    resolveUnlockedFlexSlots,
 } from '../../packages/sdk/build.js';
 import { itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml, hudCapCount } from '../../packages/sdk/ui.js';
 
@@ -49,6 +53,8 @@ test('empty / missing records → hasData: false', () => {
         assert.deepEqual(build.activeItems, []);
         assert.equal(build.isHolidayEvent, false);
         assert.equal(build.maxActiveSlots, 4);
+        assert.equal(build.unlockedFlexSlots, 3);
+        assert.equal(build.unlockedMainSlots, 12);
         assert.equal(build.abilities.length, 0);
         assert.equal(build.totalApSpent, 0);
     }
@@ -312,6 +318,95 @@ test('(b) holiday-event match: separates holidayItems, maxActiveSlots 5, match-l
     assert.equal(peer.maxActiveSlots, 5);
     assert.deepEqual(peer.holidayItems, []);
     assert.deepEqual(peer.mainItems.map((i) => i.id), [WEAPON.id]);
+});
+
+function flexEvent(partial = {}) {
+    const { data, ...rest } = partial;
+    return {
+        type: 'user_message',
+        name: 'FlexSlotUnlocked',
+        tick: 0,
+        clock: 0,
+        ...rest,
+        data: { ...(data || {}) },
+    };
+}
+
+test('flex slots: 0 unlocked early → unlockedFlexSlots 0, unlockedMainSlots 9', () => {
+    assert.equal(BASE_MAIN_SLOTS, 9);
+    assert.equal(MAX_FLEX_SLOTS, 3);
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 30, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot }),
+    ];
+    const events = [
+        flexEvent({ tick: 100, clock: 120, data: { teamNumber: 2, flexslotUnlocked: 1 } }),
+    ];
+    const early = buildAt(records, 1, 60, { gameEvents: events, team: 2 });
+    assert.equal(early.unlockedFlexSlots, 0);
+    assert.equal(early.unlockedMainSlots, 9);
+    assert.equal(unlockedFlexSlotsFromEvents(events, 2, 60), 0);
+});
+
+test('flex slots: team isolation + clock filtering for FlexSlotUnlocked 1..3', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot }),
+    ];
+    const events = [
+        flexEvent({ tick: 10, clock: 100, data: { teamNumber: 2, flexslotUnlocked: 1 } }),
+        flexEvent({ tick: 20, clock: 200, data: { teamNumber: 2, flexslotUnlocked: 2 } }),
+        flexEvent({ tick: 30, clock: 300, data: { teamNumber: 3, flexslotUnlocked: 1 } }),
+        flexEvent({ tick: 40, clock: 400, data: { teamNumber: 2, flexslotUnlocked: 3 } }),
+        // Duplicate / replayed message must not inflate past 3.
+        flexEvent({ tick: 41, clock: 401, data: { teamNumber: 2, flexslotUnlocked: 3 } }),
+        // snake_case fixture still parses.
+        flexEvent({ tick: 50, clock: 500, data: { team_number: 3, flexslot_unlocked: 2 } }),
+    ];
+
+    assert.equal(buildAt(records, 1, 150, { gameEvents: events, team: 2 }).unlockedFlexSlots, 1);
+    assert.equal(buildAt(records, 1, 250, { gameEvents: events, team: 2 }).unlockedFlexSlots, 2);
+    assert.equal(buildAt(records, 1, 250, { gameEvents: events, team: 2 }).unlockedMainSlots, 11);
+    assert.equal(buildAt(records, 1, null, { gameEvents: events, team: 2 }).unlockedFlexSlots, 3);
+    assert.equal(buildAt(records, 1, null, { gameEvents: events, team: 2 }).unlockedMainSlots, 12);
+    assert.equal(buildAt(records, 1, 350, { gameEvents: events, team: 3 }).unlockedFlexSlots, 1);
+    assert.equal(buildAt(records, 1, null, { gameEvents: events, team: 3 }).unlockedFlexSlots, 2);
+    assert.equal(buildAt(records, 1, null, { gameEvents: events, team: 3 }).unlockedMainSlots, 11);
+
+    // 0-based index observation → count = max + 1.
+    assert.equal(unlockedFlexSlotsFromEvents([
+        flexEvent({ clock: 1, data: { teamNumber: 2, flexslotUnlocked: 0 } }),
+        flexEvent({ clock: 2, data: { teamNumber: 2, flexslotUnlocked: 1 } }),
+    ], 2), 2);
+});
+
+test('flex slots: late-join floor when mainItems.length > 9 with 0 FlexSlotUnlocked events', () => {
+    const records = [];
+    for (let i = 0; i < 11; i++) {
+        records.push(row({
+            type: 'item_changed', tick: i + 1, clock: i + 1, changeName: 'added', itemType: 'upgrade',
+            item: 8_100_000 + i, name: `Main ${i}`, slot: i % 3 === 0 ? 'weapon' : i % 3 === 1 ? 'vitality' : 'spirit',
+        }));
+    }
+    const build = buildAt(records, 1, null, { gameEvents: [], team: 2 });
+    assert.equal(build.mainItems.length, 11);
+    assert.equal(build.unlockedFlexSlots, 2); // min(3, 11 - 9)
+    assert.equal(build.unlockedMainSlots, 11);
+    assert.equal(resolveUnlockedFlexSlots({ gameEvents: [], team: 2 }, 12, null), 3);
+    assert.equal(resolveUnlockedFlexSlots({ gameEvents: [], team: 2 }, 9, null), 0);
+});
+
+test('flex slots: missing gameEvents/team defaults to unlockedFlexSlots 3 / main 12', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot }),
+    ];
+    for (const options of [undefined, null, {}, { gameEvents: null, team: 2 }, { gameEvents: [], team: null }, { team: 2 }]) {
+        const build = options === undefined ? buildAt(records, 1) : buildAt(records, 1, null, options);
+        assert.equal(build.unlockedFlexSlots, 3, JSON.stringify(options));
+        assert.equal(build.unlockedMainSlots, 12, JSON.stringify(options));
+    }
+    // Explicit empty events + team → 0 (no unlocks yet), not the default.
+    const tracked = buildAt(records, 1, null, { gameEvents: [], team: 2 });
+    assert.equal(tracked.unlockedFlexSlots, 0);
+    assert.equal(tracked.unlockedMainSlots, 9);
 });
 
 test('(d) late-join CDN inventory via ability_added upgrade, then sold/upgraded', () => {

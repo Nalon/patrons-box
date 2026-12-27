@@ -2,7 +2,7 @@
 // Browser pages:   import { connect, ui } from '/sdk/module.js';
 // Logic scripts:   export default function setup(mod) { ... }   with   /** @param {import('/sdk/module.js').LogicApi} mod */
 // Data record types (KillsRecord, ItemsRecord, PositionsRecord, ...) are generated from the data reference in ./data.d.ts.
-import type { ItemsRecord, PlayerSnapshot, StandardItems } from './data.js';
+import type { GameEventsRecord, ItemsRecord, PlayerSnapshot, StandardItems } from './data.js';
 
 export type * from './data.js';
 
@@ -307,7 +307,18 @@ export interface BuildAbility {
     apSpent: number;
 }
 
-/** Result of `ui.buildAt(records, player, clock?)`. */
+/** Optional 4th argument to `ui.buildAt` for team flex-slot unlocks. */
+export interface BuildAtOptions {
+    /**
+     * `m.history('game_events')` / `historyAll('game_events')` rows. Pass `[]` when the
+     * stream is present but empty; omit / `null` to skip flex tracking (defaults to 3 unlocked).
+     */
+    gameEvents?: Iterable<AnyRecord | GameEventsRecord> | null;
+    /** Player team number (`2` / `3`) used to filter `FlexSlotUnlocked` messages. */
+    team?: number | null;
+}
+
+/** Result of `ui.buildAt(records, player, clock?, options?)`. */
 export interface PlayerBuild {
     items: {
         weapon: BuildItem[];
@@ -336,6 +347,15 @@ export interface PlayerBuild {
      * Drives `maxActiveSlots` even if the queried player owns none.
      */
     isHolidayEvent: boolean;
+    /**
+     * Team flex slots unlocked (`0..3`). From `FlexSlotUnlocked` in `options.gameEvents`
+     * (plus a late-join floor from `mainItems.length`), or `3` when gameEvents/team omitted.
+     */
+    unlockedFlexSlots: number;
+    /**
+     * Main inventory capacity: `9 + unlockedFlexSlots` (`9..12`). Slots above this are locked.
+     */
+    unlockedMainSlots: number;
     totalItems: number;
     abilities: BuildAbility[];
     totalApSpent: number;
@@ -410,11 +430,14 @@ export namespace ui {
      * Pass `m.history('items')` / `m.historyAll('items')` rows. `clock == null` → end-of-match; otherwise keep
      * rows with `record.clock == null` or `record.clock <= clock`. Shop ownership uses `item_changed` and
      * late-join CDN `ability_*` rows with `itemType === 'upgrade'` (not `item_purchased` / `item_sold`).
+     * Optional `options.gameEvents` + `options.team` drive `unlockedFlexSlots` / `unlockedMainSlots`
+     * (9 base + up to 3 flex); omit them to default to all 3 flex slots unlocked.
      */
     function buildAt(
         records: Iterable<ItemsRecord | AnyRecord> | null | undefined,
         player: number | string,
         clock?: number | null,
+        options?: BuildAtOptions,
     ): PlayerBuild;
     /**
      * Hit-test drawn alive hero portraits in canvas image space (Map Replay).

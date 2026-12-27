@@ -192,9 +192,96 @@ function recordReferencesHoliday(record) {
     return false;
 }
 
-/** @param {boolean} hasData @param {boolean} [isHolidayEvent] */
-function emptyBuild(hasData, isHolidayEvent = false) {
+/**
+ * Current 3-lane Deadlock inventory: 9 base universal main slots + up to 3 flex
+ * slots unlocked as the team destroys enemy Walkers (`FlexSlotUnlocked`).
+ */
+export const BASE_MAIN_SLOTS = 9;
+export const MAX_FLEX_SLOTS = 3;
+
+/** @param {number} unlockedFlexSlots */
+export function unlockedMainSlotsFor(unlockedFlexSlots) {
+    const flex = Math.max(0, Math.min(MAX_FLEX_SLOTS, Math.trunc(unlockedFlexSlots) || 0));
+    return BASE_MAIN_SLOTS + flex;
+}
+
+/**
+ * Read `CCitadelUserMsg_FlexSlotUnlocked` fields from a `game_events` row.
+ * Proto / deadem decode to camelCase (`teamNumber`, `flexslotUnlocked`); snake_case
+ * is accepted for fixtures.
+ * @param {object} record
+ * @returns {{ team: number, flexslotUnlocked: number }|null}
+ */
+export function readFlexSlotUnlocked(record) {
+    if (!record || typeof record !== 'object') return null;
+    if (record.name != null && record.name !== 'FlexSlotUnlocked') return null;
+    if (record.type != null && record.type !== 'user_message') return null;
+    const data = record.data && typeof record.data === 'object' ? record.data : record;
+    const team = asNumber(data.teamNumber ?? data.team_number);
+    const flex = asInt(data.flexslotUnlocked ?? data.flexslot_unlocked);
+    if (team == null || flex == null) return null;
+    return { team, flexslotUnlocked: flex };
+}
+
+/**
+ * Derive unlocked flex-slot count (`0..3`) from `FlexSlotUnlocked` user messages.
+ *
+ * Field semantics (verified against `CCitadelUserMsg_FlexSlotUnlocked` in deadem):
+ * `data.flexslotUnlocked` is the 1-based flex slot that just unlocked / cumulative
+ * unlocked count (`1..3`). Taking the max across matching events yields the team's
+ * unlocked flex count. If a `0` is observed, treat values as 0-based indices (`0..2`)
+ * and use `max + 1`. Duplicate / replayed messages are harmless under `max`.
+ *
+ * @param {Iterable<object>|null|undefined} gameEvents
+ * @param {number|string|null|undefined} team
+ * @param {number|null|undefined} [clock]
+ * @returns {number} `0..3`
+ */
+export function unlockedFlexSlotsFromEvents(gameEvents, team, clock) {
+    const teamId = asNumber(team);
+    if (teamId == null || gameEvents == null) return 0;
+    const list = Array.isArray(gameEvents) ? gameEvents : [...gameEvents];
+    const at = clock == null ? null : asNumber(clock);
+    /** @type {number[]} */
+    const values = [];
+    for (const record of list) {
+        if (at != null) {
+            const rowClock = record?.clock;
+            if (rowClock != null && asNumber(rowClock) != null && asNumber(rowClock) > at) continue;
+        }
+        const parsed = readFlexSlotUnlocked(record);
+        if (!parsed || parsed.team !== teamId) continue;
+        values.push(parsed.flexslotUnlocked);
+    }
+    if (!values.length) return 0;
+    const maxVal = Math.max(...values);
+    const zeroBased = values.some((v) => v === 0);
+    const count = zeroBased ? maxVal + 1 : maxVal;
+    return Math.max(0, Math.min(MAX_FLEX_SLOTS, count));
+}
+
+/**
+ * Resolve flex unlocks for a build: event-derived count, late-join floor from owned
+ * main items, or the full `3` default when `gameEvents` / `team` are omitted.
+ * @param {{ gameEvents?: Iterable<object>|null, team?: number|null }} [options]
+ * @param {number} mainItemCount
+ * @param {number|null|undefined} clock
+ */
+export function resolveUnlockedFlexSlots(options, mainItemCount, clock) {
+    const gameEvents = options?.gameEvents;
+    const team = options?.team;
+    if (gameEvents == null || team == null || asNumber(team) == null) {
+        return MAX_FLEX_SLOTS;
+    }
+    const unlockedFromEvents = unlockedFlexSlotsFromEvents(gameEvents, team, clock);
+    const ownedFloor = Math.min(MAX_FLEX_SLOTS, Math.max(0, mainItemCount - BASE_MAIN_SLOTS));
+    return Math.max(unlockedFromEvents, ownedFloor);
+}
+
+/** @param {boolean} hasData @param {boolean} [isHolidayEvent] @param {number} [unlockedFlexSlots] */
+function emptyBuild(hasData, isHolidayEvent = false, unlockedFlexSlots = MAX_FLEX_SLOTS) {
     const holiday = !!isHolidayEvent;
+    const flex = Math.max(0, Math.min(MAX_FLEX_SLOTS, Math.trunc(unlockedFlexSlots) || 0));
     return {
         items: { weapon: [], vitality: [], spirit: [], other: [] },
         orderedItems: [],
@@ -203,6 +290,8 @@ function emptyBuild(hasData, isHolidayEvent = false) {
         activeItems: [],
         maxActiveSlots: /** @type {4|5} */ (holiday ? 5 : 4),
         isHolidayEvent: holiday,
+        unlockedFlexSlots: flex,
+        unlockedMainSlots: unlockedMainSlotsFor(flex),
         totalItems: 0,
         abilities: [],
         totalApSpent: 0,
@@ -328,6 +417,9 @@ function removeShopEntity(entity, ownedItems, entityToItemId) {
  * @param {Iterable<object>|null|undefined} records `m.history('items')` / `historyAll` rows (or null when the stream is missing).
  * @param {number|string} player Player number 1–12 (matches `record.player`).
  * @param {number|null|undefined} [clock] Match seconds. `null`/`undefined` → end-of-match; otherwise keep rows with `record.clock == null` or `record.clock <= clock`.
+ * @param {{ gameEvents?: Iterable<object>|null, team?: number|null }} [options]
+ *   Optional `game_events` history + player `team` for flex-slot unlocks. When either is
+ *   omitted/`null`, `unlockedFlexSlots` defaults to `3` (all flex slots open).
  * @returns {{
  *   items: { weapon: object[], vitality: object[], spirit: object[], other: object[] },
  *   orderedItems: object[],
@@ -336,22 +428,26 @@ function removeShopEntity(entity, ownedItems, entityToItemId) {
  *   activeItems: object[],
  *   maxActiveSlots: 4|5,
  *   isHolidayEvent: boolean,
+ *   unlockedFlexSlots: number,
+ *   unlockedMainSlots: number,
  *   totalItems: number,
  *   abilities: Array<{ id: number, name: string, unlocked: boolean, tier: 0|1|2|3, apSpent: number }>,
  *   totalApSpent: number,
  *   hasData: boolean,
  * }}
  */
-export function buildAt(records, player, clock) {
-    if (records == null) return emptyBuild(false);
+export function buildAt(records, player, clock, options) {
+    if (records == null) return emptyBuild(false, false, resolveUnlockedFlexSlots(options, 0, clock));
     const list = Array.isArray(records) ? records : [...records];
-    if (list.length === 0) return emptyBuild(false);
+    if (list.length === 0) return emptyBuild(false, false, resolveUnlockedFlexSlots(options, 0, clock));
 
     // Match-level: any player / any clock row that references a Broker Christmas item.
     const isHolidayEvent = list.some((record) => recordReferencesHoliday(record));
 
     const playerId = asNumber(player);
-    if (playerId == null) return emptyBuild(true, isHolidayEvent);
+    if (playerId == null) {
+        return emptyBuild(true, isHolidayEvent, resolveUnlockedFlexSlots(options, 0, clock));
+    }
 
     const at = clock == null ? null : asNumber(clock);
     /** @type {Map<number, object>} */
@@ -513,6 +609,8 @@ export function buildAt(records, player, clock) {
 
     const totalItems = orderedItems.length;
     const totalApSpent = abilityList.reduce((sum, row) => sum + row.apSpent, 0);
+    const unlockedFlexSlots = resolveUnlockedFlexSlots(options, mainItems.length, clock);
+    const unlockedMainSlots = unlockedMainSlotsFor(unlockedFlexSlots);
 
     return {
         items: grouped,
@@ -522,6 +620,8 @@ export function buildAt(records, player, clock) {
         activeItems,
         maxActiveSlots: isHolidayEvent ? 5 : 4,
         isHolidayEvent,
+        unlockedFlexSlots,
+        unlockedMainSlots,
         totalItems,
         abilities: abilityList,
         totalApSpent,
