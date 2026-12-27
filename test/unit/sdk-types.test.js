@@ -60,6 +60,10 @@ same<typeof build.unlockedFlexSlots, number>(true);
 same<typeof build.unlockedMainSlots, number>(true);
 const withFlex = ui.buildAt([], 1, 121, { gameEvents: [], team: 2 });
 same<typeof withFlex.unlockedFlexSlots, number>(true);
+const withObjectives = ui.buildAt([], 1, 121, { objectives: [], team: 2 });
+same<typeof withObjectives.unlockedFlexSlots, number>(true);
+const withBoth = ui.buildAt([], 1, 121, { objectives: [], gameEvents: [], team: 2 });
+same<typeof withBoth.unlockedMainSlots, number>(true);
 same<typeof build.abilities, import('/sdk/module.js').BuildAbility[]>(true);
 const sampleItem: import('/sdk/module.js').BuildItem = {
     id: 1, name: 'Test', slot: 'weapon', tier: 1, cost: 800, active: false, holiday: false,

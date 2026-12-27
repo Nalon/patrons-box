@@ -39,6 +39,7 @@
       "rejuvenator",
       "items",
       "game_events",
+      "objectives",
       "dynamic-map.keyframe"
     ],
     "request": [

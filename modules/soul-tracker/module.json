@@ -16,7 +16,8 @@
       "kills",
       "soul_bags",
       "items",
-      "game_events"
+      "game_events",
+      "objectives"
     ],
     "inputs": ["cdn", "replay"]
   },
