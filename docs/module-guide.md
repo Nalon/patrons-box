@@ -68,7 +68,7 @@ Analytics-only modules may omit `sources/*.html` entirely (`"sources": []` in th
 - Only `sources/`, `control/` and `assets/` are served. Types: `.html .js .mjs .css .svg .png .webp .woff .woff2 .json`. HTML and SVG files only from `assets/`. No `.jpg` or `.gif`: convert them to `.png` or `.webp`.
 - **No inline scripts.** `<script>…</script>` with code is blocked by the page's security policy. Put code in a file: `<script type="module" src="./files/sources/main.js"></script>`. Inline `<style>` and `style=""` are fine.
 - **No other websites** (fonts, CDNs, APIs) unless the manifest asks for the `network` permission, which producers must accept. Copy files into `assets/` instead.
-- Absolute paths allowed: `/sdk/…` (the SDK, including its [stylesheets and fonts](#colours-fonts-and-names)) and `/hero/<hero id>.png` (portraits; use `ui.heroIcon`).
+- Absolute paths allowed: `/sdk/…` (the SDK, including its [stylesheets and fonts](#colours-fonts-and-names)), `/hero/<hero id>.png` (portraits; use `ui.heroIcon`), and `/item/<id>` (shop item / ability icons; use `ui.itemIcon`).
 - No npm packages, no build step. Plain ES modules. Vendored libraries go in the folder.
 - `module test` reports every path that would not be served, with the fix.
 

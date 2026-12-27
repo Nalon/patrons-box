@@ -246,7 +246,7 @@ If the broadcast server stops answering or falls behind, the match shows **Waiti
 - `modules/soul-tracker/` contains the soul tracker’s tallies and producer corrections. The match event journal lives at `events.jsonl` (not under a module folder).
 - `meta.json` contains times, status, last clock, team names, team totals, and optional operator annotations (`tags`, `series`, `opponent`, `notes`). `replacedFrom` and `replacedAt` say that a broadcast was replaced with its replay, and when.
 
-`data/_hero-icons/` holds the cached hero minimap icons and hero list. The match library includes replay files from `data/_replays/` as soon as they finish downloading.
+`data/_hero-icons/` holds the cached hero minimap icons and hero list. `data/_item-icons/` holds cached official shop item and ability icons (served at `/item/<id>`). The match library includes replay files from `data/_replays/` as soon as they finish downloading.
 
 ## Architecture
 

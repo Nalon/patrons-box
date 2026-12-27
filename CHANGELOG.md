@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- SDK: `ui.buildAt(records, player, clock?)` reconstructs a player's shop items + ability upgrades from the `items` stream at any match clock (also `/sdk/build.js`). Shop ownership uses `item_changed` and late-join CDN `ability_*` upgrade rows (not `item_purchased` / `item_sold`); innate/melee/zipline abilities are filtered; AP costs are `0/1/3/8`.
+- Official item / ability icons: `ItemIcons` caches Deadlock assets API art under `data/_item-icons/`; `GET /item/<id>` serves WebP/PNG with the real `Content-Type`; `ui.itemIcon(id)` returns `/item/<id>` (mirrors `ui.heroIcon`).
+- Manifest-only: `soul-tracker`, `parry-tracker`, and `dynamic-map` now declare `items` in `data.use` so reports can call `historyAll('items')` for build popovers.
 - Fixed late-start coverage on real Valve broadcast archives: ignore signup `*_start.bin` when scanning fragment numbers, and treat a late `recordedFromClock` (> 60 s) as late-start even when `recording/fragments/` is present (reason is still listed once).
 - **Partial recording indicators in Matches.** Partial broadcast/archive rows show an amber **Partial** lamp with readable reasons (Joined late / *N* gap(s) / Ended early), the recorded clock range in **Clock** when known, and a **Get full replay** button on that row. The match page shows a calm banner above the reports with the same cue. Clean broadcasts, `.dem` replays, and already-replaced matches stay unmarked.
 - **Replace jobs in the Import queue UI.** `kind: 'replace'` entries render as **Get full replay** with match ID, stage, download MB, status, and verbatim errors. Active replace jobs count in the top-bar badge. **Retry** posts to `/api/matches/<folder>/replace-with-replay`; there is no **Remove** on replace jobs.

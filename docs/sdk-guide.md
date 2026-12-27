@@ -5,7 +5,8 @@ Browser modules and Node packages share the `@patrons-box/sdk` workspace. Pages 
 | Import | Role |
 |---|---|
 | `/sdk/module.js` | `connect()`, `ui` re-export — live / history / report client |
-| `/sdk/ui.js` | Escape, clocks, team helpers, hero and item names (`heroName`, `itemName`), `fit` / `theme` |
+| `/sdk/ui.js` | Escape, clocks, team helpers, hero/item names (`heroName`, `itemName`), icons (`heroIcon`, `itemIcon`), `buildAt`, `fit` / `theme` |
+| `/sdk/build.js` | Pure `buildAt(records, player, clock?)` — reconstruct a player's shop items + ability upgrades from the `items` stream |
 | `/sdk/tokens.css` | The app’s colours, fonts and spacing as CSS variables, for both themes. For any page, including OBS sources |
 | `/sdk/report.css` | Base styles for reports and control pages, in the look of the app. Includes `tokens.css`. Not for OBS sources: it paints a background |
 | `/sdk/module.d.ts`, `/sdk/data.d.ts` | TypeScript definitions for editors |
@@ -19,6 +20,28 @@ The values are the app’s own (`packages/ui/src/styles/tokens.css`), and `test/
 ## Hero and item names
 
 `ui.heroName` and `ui.itemName` read `packages/sdk/name-table.js`. It is generated from the tables in `packages/core/src/extract/`, so don’t edit it. After a game patch run `npm run data:heroes` and `npm run data:items`; both download the community Deadlock API’s public lists and rewrite it.
+
+## Player build at a match clock (`ui.buildAt`)
+
+`ui.buildAt(records, player, clock?)` (also `/sdk/build.js`) reconstructs one player's shop inventory and ability upgrades from `items` history (`m.history('items')` / `m.historyAll('items')`).
+
+- `clock == null` / `undefined` → end-of-match build; otherwise keep rows with `record.clock == null` or `record.clock <= clock`.
+- Shop ownership comes from `item_changed` (`changeName` `added` / `removed`) and late-join CDN `ability_added` / `ability_removed` with `itemType === 'upgrade'`. Do **not** also apply `item_purchased` / `item_sold` — they double-count the same AbilitiesChanged edges.
+- Active items are grouped by `slot` (`weapon` / `vitality` / `spirit`, plus `other`). Missing names fall back to `ui.itemName(id)`.
+- Abilities: track `ability_added` / `ability_state` / `ability_removed` for hero-build abilities (`signature` / `ultimate`). Innate, melee, zipline, and other non-AP kinds are filtered out. `ability_state` often omits `itemType`; upgrades (`0|1|2|3`) are carried forward. AP costs: `0→0`, `1→1`, `2→3`, `3→8`.
+- `hasData` is `false` when `records` is null/undefined/empty (e.g. a selective extract without `items`).
+
+```js
+import { ui } from '/sdk/module.js';
+const records = await m.historyAll('items');
+const build = ui.buildAt(records, player, m.match?.displayClock);
+// build.items.weapon / .vitality / .spirit / .other
+// build.abilities[{ id, name, tier, apSpent }], build.totalApSpent, build.hasData
+```
+
+## Item and ability icons
+
+`ui.itemIcon(id)` returns `/item/<id>` (or `''` when the id is missing / not a positive integer), matching `ui.heroIcon`. The server serves `GET /item/<id>` from a local cache under `data/_item-icons/` (see `ItemIcons` in core), downloading official WebP/PNG art from the community Deadlock assets API on first use. Module CSP allows `img-src … /item/`.
 
 See the [module guide](module-guide.md) for `connect()` / report APIs and the [data reference](data-reference.md) for extract field meanings.
 

@@ -16,6 +16,7 @@
       "modifiers",
       "damage",
       "kills",
+      "items",
       "parry-tracker.parried",
       "parry-tracker.parry_death"
     ],
