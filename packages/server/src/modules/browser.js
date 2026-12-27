@@ -324,7 +324,7 @@ function servePage(app, res, host, descriptor, url) {
     const network = module.manifest.permissions?.includes('network') ? ' https:' : '';
     const policy = [
         'sandbox allow-scripts', "default-src 'none'", `script-src ${origin}/sdk/ ${moduleRoot}`,
-        `style-src ${moduleRoot} ${origin}/sdk/ 'unsafe-inline'`, `img-src ${moduleRoot} ${origin}/hero/ ${origin}/sdk/ data:${network}`,
+        `style-src ${moduleRoot} ${origin}/sdk/ 'unsafe-inline'`, `img-src ${moduleRoot} ${origin}/hero/ ${origin}/item/ ${origin}/sdk/ data:${network}`,
         `font-src ${moduleRoot} ${origin}/sdk/`,
         `connect-src ${origin}/api/module/${token}/${network}`,
         "form-action 'none'", "base-uri 'none'",

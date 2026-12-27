@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
 import {
-    checkConsoleLog, consoleLogAt, defaultDataDir, DEFAULT_CDN_BASE, DEFAULT_TEAM_NAMES, demoId, findRecording, fetchReplay, HeroIcons,
+    checkConsoleLog, consoleLogAt, defaultDataDir, DEFAULT_CDN_BASE, DEFAULT_TEAM_NAMES, demoId, findRecording, fetchReplay, HeroIcons, ItemIcons,
     locateConsoleLog, ObserverLog, parseBroadcastInput, replayFile, writeJson,
 } from '@patrons-box/core';
 import { AutoPurge, changedAutoPurge, DEFAULT_AUTO_PURGE, savedAutoPurge } from './auto-purge.js';
@@ -1069,6 +1069,7 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     });
 }
 app.heroIcons = new HeroIcons(args.data);
+app.itemIcons = new ItemIcons(args.data);
 const server = startServer(app, args.port);
 await once(server, 'listening');
 args.port = server.address().port;
