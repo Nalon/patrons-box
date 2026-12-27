@@ -714,22 +714,26 @@ input[type="range"]::-moz-range-thumb {
   padding-inline: 0;
 }
 
-/* Player build hover popover (inspection / report pages only — never OBS sources). */
+/* Player build hover popover (inspection / report pages only — never OBS sources).
+   Compact 2-column item / ability grids so a full 12-item + 4-ability build fits
+   without vertical clipping on typical producer viewports (no 420px height cap). */
 .build-popover {
   position: fixed;
   z-index: 1000;
+  box-sizing: border-box;
   width: max-content;
-  max-width: min(320px, calc(100vw - 16px));
-  max-height: min(420px, calc(100vh - 16px));
+  min-width: min(340px, calc(100vw - 16px));
+  max-width: min(440px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
   overflow: auto;
-  padding: 10px 12px 12px;
+  padding: 8px 10px 10px;
   border: 1px solid var(--seam-strong);
   border-radius: var(--radius);
   background: var(--raised);
   box-shadow: 0 10px 28px var(--scrim), inset 0 1px 0 var(--key-shine);
   color: var(--text);
   font-size: 12px;
-  line-height: 1.35;
+  line-height: 1.3;
   pointer-events: none;
 }
 
@@ -740,9 +744,9 @@ input[type="range"]::-moz-range-thumb {
 .build-popover-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--seam);
 }
 
@@ -753,7 +757,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .build-popover-when {
-  margin-top: 2px;
+  margin-top: 1px;
   color: var(--muted);
   font-family: var(--label);
   font-size: 11px;
@@ -765,13 +769,13 @@ input[type="range"]::-moz-range-thumb {
 .build-hero {
   position: relative;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 
 .build-hero > .hero {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 
 .build-hero.build-icon-fallback,
@@ -780,37 +784,37 @@ input[type="range"]::-moz-range-thumb {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
   background: var(--key);
   box-shadow: inset 0 0 0 1px var(--seam);
   color: var(--muted);
   font-family: var(--label);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
 }
 
 .build-hero.build-icon-fallback,
 .build-hero > .build-icon-fallback {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .build-icon {
   position: relative;
   flex: none;
   display: inline-flex;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .build-icon > img {
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
   object-fit: cover;
   background: var(--well);
 }
@@ -827,7 +831,7 @@ input[type="range"]::-moz-range-thumb {
 
 .build-slot,
 .build-abilities {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .build-slot:first-child,
@@ -838,7 +842,7 @@ input[type="range"]::-moz-range-thumb {
 
 .build-slot > h3,
 .build-abilities > h3 {
-  margin-bottom: 4px;
+  margin-bottom: 3px;
   color: var(--muted);
   font-family: var(--label);
   font-size: 10px;
@@ -856,10 +860,21 @@ input[type="range"]::-moz-range-thumb {
   font-size: 11px;
 }
 
-.build-slot > ul,
+/* Item rows: 2 columns when the popover is wide enough; collapses to one for tiny builds. */
+.build-slot > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 2px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Abilities: crisp 2×2 under the item build (1–2 abilities still sit cleanly). */
 .build-abilities > ul {
   display: grid;
-  gap: 3px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -868,10 +883,11 @@ input[type="range"]::-moz-range-thumb {
 .build-slot li,
 .build-abilities li {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  min-height: 24px;
+  gap: 6px;
+  min-height: 22px;
+  min-width: 0;
 }
 
 .build-item-name {
@@ -898,8 +914,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .build-pips > i {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 1px;
   background: var(--seam-strong);
   opacity: 0.35;
