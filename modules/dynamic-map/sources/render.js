@@ -169,8 +169,10 @@ export function createRenderer(canvas, requestDraw) {
 
     /**
      * @param {any} state map state at the moment shown
-     * @param {{ layers: Record<string, boolean>, perspective: number | null, players: Array<any>, clock: number | null, changed: boolean }} view
+     * @param {{ layers: Record<string, boolean>, perspective: number | null, players: Array<any>, clock: number | null, changed: boolean,
+     *   viewport?: { scale: number, tx: number, ty: number } }} view
      *   changed: something other than the heroes, troopers and urn changed since the last draw
+     *   viewport: optional Map Replay zoom/pan (canvas-space translate then scale). OBS omits it.
      */
     function draw(state, view) {
         const { layers, perspective } = view;
@@ -184,6 +186,8 @@ export function createRenderer(canvas, requestDraw) {
             return COLORS.lane[row.l] ?? COLORS.friend;
         };
         const unitColor = (team) => spectator ? teamColor(team) : team === perspective ? COLORS.friend : COLORS.enemy;
+        const viewport = view.viewport;
+        const zoomed = viewport && (viewport.scale !== 1 || viewport.tx !== 0 || viewport.ty !== 0);
 
         if (view.changed) {
             g = below;
@@ -195,11 +199,19 @@ export function createRenderer(canvas, requestDraw) {
         }
         g = screen;
         g.clearRect(0, 0, canvas.width, canvas.height);
+        // Apply zoom/pan inside the 2D context (not CSS transform) so markers stay crisp.
+        // heroHits stay in logical IMAGE space; Map Replay inverts this same transform for hit-testing.
+        if (zoomed) {
+            g.save();
+            g.translate(viewport.tx, viewport.ty);
+            g.scale(viewport.scale, viewport.scale);
+        }
         g.drawImage(below.canvas, 0, 0);
         drawTroopers();
         g.drawImage(above.canvas, 0, 0);
         drawUrn();
         drawHeroes();
+        if (zoomed) g.restore();
 
         function drawBelow() {
             const base = image(BASE);

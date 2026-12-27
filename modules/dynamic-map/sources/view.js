@@ -22,7 +22,9 @@ const CAUGHT_UP = 1.5;        // match seconds behind a growing match that count
  * @param {import('/sdk/module.js').ModuleClient<import('../server/index.js').State>} m
  * @param {HTMLCanvasElement} canvas
  * @param {{ layers: () => Record<string, boolean>, perspective: () => number | null, onMoment?: (clock: number | null, live: boolean) => void,
- *   onPlayback?: (playing: boolean, error?: any) => void }} options
+ *   onPlayback?: (playing: boolean, error?: any) => void,
+ *   viewport?: () => { scale: number, tx: number, ty: number } }} options
+ *   viewport: Map Replay only — optional zoom/pan for the canvas 2D context. OBS omits it.
  */
 export function createMapView(m, canvas, options) {
     let frame = 0;
@@ -127,7 +129,14 @@ export function createMapView(m, canvas, options) {
         const clock = following ? m.match?.displayClock ?? state.clock : state.clock;
         drawnClock = clock == null ? null : Number(clock);
         const shown = following ? (Number.isFinite(tick) ? motion.place(state, tick) : state) : heldTick != null ? motion.place(state, heldTick) : state;
-        renderer.draw(shown, { layers: options.layers(), perspective: options.perspective(), players: players(), clock, changed });
+        renderer.draw(shown, {
+            layers: options.layers(),
+            perspective: options.perspective(),
+            players: players(),
+            clock,
+            changed,
+            viewport: options.viewport?.(),
+        });
         const moment = `${clock == null ? null : Math.floor(clock)}/${following}`;
         if (changed || moment !== announced) { announced = moment; options.onMoment?.(clock ?? null, following); }
         changed = false;
