@@ -138,11 +138,13 @@ function readJson(file) {
     }
 }
 
-/** Earliest fragment number among archived full/delta/start files, or null when none. */
+/** Earliest gameplay fragment number among archived full/delta files, or null when none.
+ *  Ignores `*_start.bin` (Valve signup/header; always fragment 0) so late-start detection
+ *  is not masked by a present start file. */
 function earliestFragmentNumber(fragmentsDir) {
     let earliest = null;
     for (const name of readdirSync(fragmentsDir)) {
-        const match = /^(\d+)_(?:full|delta|start)\.bin$/.exec(name);
+        const match = /^(\d+)_(?:full|delta)\.bin$/.exec(name);
         if (!match) continue;
         const n = Number(match[1]);
         if (earliest == null || n < earliest) earliest = n;
@@ -182,14 +184,16 @@ export function computeMatchCoverage(dir, meta, { live = false, recordedFromCloc
 
     const fromClock = recordedFromClock !== undefined ? recordedFromClock : earliestRecordedClock(dir);
     const fragments = archiveFragments(dir);
+    let lateStart = false;
     if (fragments) {
         const earliest = earliestFragmentNumber(fragments);
         const sync = readJson(path.join(dir, 'recording', 'last_sync.json'));
         const start = Number.isFinite(sync?.signup_fragment) ? sync.signup_fragment : 1;
-        if (earliest != null && earliest > start + LATE_START_FRAGMENTS) reasons.push('late-start');
-    } else if (fromClock != null && fromClock > LATE_START_CLOCK_S) {
-        reasons.push('late-start');
+        if (earliest != null && earliest > start + LATE_START_FRAGMENTS) lateStart = true;
     }
+    // Independent of fragment presence: a late first clock also means late-start.
+    if (fromClock != null && fromClock > LATE_START_CLOCK_S) lateStart = true;
+    if (lateStart) reasons.push('late-start');
 
     if (ENDED_EARLY_STATES.has(meta.state) || ENDED_EARLY_EXTRACT.has(index?.status)) {
         reasons.push('ended-early');

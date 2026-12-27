@@ -77,6 +77,19 @@ test('late-start broadcast from fragments well after signup', () => {
     assert.equal(coverage.gapCount, 0);
 });
 
+test('late-start ignores 0_start.bin and uses late gameplay fragments', () => {
+    const dir = writeMatch(scratch(), 'late_start_bin', {
+        fragments: ['0_start.bin', '100_full.bin', '100_delta.bin', '101_delta.bin'],
+        lastSync: { signup_fragment: 0 },
+        events: '{"type":"x","clock":5}\n',
+        index: { version: 1, status: 'complete', gaps: [] },
+        meta: { state: 'ended', matchClock: 900 },
+    });
+    const coverage = computeMatchCoverage(dir, { kind: 'broadcast', state: 'ended', matchClock: 900 });
+    assert.equal(coverage.partial, true);
+    assert.deepEqual(coverage.reasons, ['late-start']);
+});
+
 test('late-start from recordedFromClock when fragments are absent', () => {
     const dir = writeMatch(scratch(), 'late_clock', {
         events: '{"type":"x","clock":90}\n',
@@ -87,6 +100,45 @@ test('late-start from recordedFromClock when fragments are absent', () => {
     assert.equal(coverage.partial, true);
     assert.ok(coverage.reasons.includes('late-start'));
     assert.equal(coverage.recordedFromClock, 90);
+});
+
+test('late-start from recordedFromClock even when fragments/ dir exists (no duplicate reason)', () => {
+    for (const fromClock of [450.4, 1204.3]) {
+        const dir = writeMatch(scratch(), `late_clock_with_frags_${fromClock}`, {
+            fragments: ['0_start.bin', '1_full.bin', '1_delta.bin', '2_delta.bin'],
+            lastSync: { signup_fragment: 0 },
+            events: `{"type":"x","clock":${fromClock}}\n`,
+            index: { version: 1, status: 'complete', gaps: [] },
+            meta: { state: 'ended', matchClock: 2000 },
+        });
+        const coverage = computeMatchCoverage(
+            dir,
+            { kind: 'broadcast', state: 'ended', matchClock: 2000 },
+            { recordedFromClock: fromClock },
+        );
+        assert.equal(coverage.partial, true, String(fromClock));
+        assert.deepEqual(coverage.reasons, ['late-start'], String(fromClock));
+        assert.equal(coverage.recordedFromClock, fromClock);
+        assert.equal(coverage.reasons.filter((r) => r === 'late-start').length, 1);
+    }
+});
+
+test('full broadcast with 0_start.bin, early fragments, and recordedFromClock 0 is not partial', () => {
+    const dir = writeMatch(scratch(), 'clean_start_bin', {
+        fragments: ['0_start.bin', '1_full.bin', '1_delta.bin', '2_delta.bin'],
+        lastSync: { signup_fragment: 0 },
+        events: '{"type":"x","clock":0}\n',
+        index: { version: 1, status: 'complete', gaps: [] },
+        meta: { state: 'ended', matchClock: 1200 },
+    });
+    const coverage = computeMatchCoverage(
+        dir,
+        { kind: 'broadcast', state: 'ended', matchClock: 1200 },
+        { recordedFromClock: 0 },
+    );
+    assert.equal(coverage.partial, false);
+    assert.deepEqual(coverage.reasons, []);
+    assert.equal(coverage.recordedFromClock, 0);
 });
 
 test('gaps from extract/index.json', () => {
