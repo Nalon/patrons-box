@@ -2,7 +2,7 @@
 // Browser pages:   import { connect, ui } from '/sdk/module.js';
 // Logic scripts:   export default function setup(mod) { ... }   with   /** @param {import('/sdk/module.js').LogicApi} mod */
 // Data record types (KillsRecord, ItemsRecord, PositionsRecord, ...) are generated from the data reference in ./data.d.ts.
-import type { GameEventsRecord, ItemsRecord, PlayerSnapshot, StandardItems } from './data.js';
+import type { GameEventsRecord, ItemsRecord, ObjectivesRecord, PlayerSnapshot, StandardItems } from './data.js';
 
 export type * from './data.js';
 
@@ -310,11 +310,22 @@ export interface BuildAbility {
 /** Optional 4th argument to `ui.buildAt` for team flex-slot unlocks. */
 export interface BuildAtOptions {
     /**
-     * `m.history('game_events')` / `historyAll('game_events')` rows. Pass `[]` when the
-     * stream is present but empty; omit / `null` to skip flex tracking (defaults to 3 unlocked).
+     * `m.history('objectives')` / `historyAll('objectives')` rows. Preferred source for
+     * flex unlocks: count distinct enemy `CNPC_Boss_Tier2` Walkers destroyed (plus
+     * `BossKilled` without double-counting). Pass `[]` when the stream is present but
+     * empty; omit / `null` to fall back to `gameEvents`.
+     */
+    objectives?: Iterable<AnyRecord | ObjectivesRecord> | null;
+    /**
+     * `m.history('game_events')` / `historyAll('game_events')` rows. Fallback when
+     * `objectives` is omitted/`null`. Pass `[]` when the stream is present but empty;
+     * omit / `null` (with no objectives) to skip flex tracking (defaults to 3 unlocked).
      */
     gameEvents?: Iterable<AnyRecord | GameEventsRecord> | null;
-    /** Player team number (`2` / `3`) used to filter `FlexSlotUnlocked` messages. */
+    /**
+     * Player team number (`2` / `3`). Enemy Walkers are the other team; also filters
+     * fallback `FlexSlotUnlocked` messages.
+     */
     team?: number | null;
 }
 
@@ -348,8 +359,10 @@ export interface PlayerBuild {
      */
     isHolidayEvent: boolean;
     /**
-     * Team flex slots unlocked (`0..3`). From `FlexSlotUnlocked` in `options.gameEvents`
-     * (plus a late-join floor from `mainItems.length`), or `3` when gameEvents/team omitted.
+     * Team flex slots unlocked (`0..3`). Prefer enemy Walker destroys in
+     * `options.objectives` (1 per `CNPC_Boss_Tier2`); else `FlexSlotUnlocked` in
+     * `options.gameEvents`. Always takes a late-join floor from `mainItems.length`.
+     * Defaults to `3` when neither stream (or `team`) is provided.
      */
     unlockedFlexSlots: number;
     /**
@@ -371,7 +384,7 @@ export type BuildHoverAnchor =
 
 /** Controller returned by `ui.buildHover(client)` for report / inspection pages. */
 export interface BuildHover {
-    /** Prefetch and cache `historyAll('items')` for the current match. */
+    /** Prefetch and cache `historyAll('items'|'objectives'|'game_events')` for the current match. */
     ready(): Promise<void>;
     /**
      * Show the popover for `player`. `clock == null` → Final build; otherwise Build at MM:SS.
@@ -430,8 +443,9 @@ export namespace ui {
      * Pass `m.history('items')` / `m.historyAll('items')` rows. `clock == null` → end-of-match; otherwise keep
      * rows with `record.clock == null` or `record.clock <= clock`. Shop ownership uses `item_changed` and
      * late-join CDN `ability_*` rows with `itemType === 'upgrade'` (not `item_purchased` / `item_sold`).
-     * Optional `options.gameEvents` + `options.team` drive `unlockedFlexSlots` / `unlockedMainSlots`
-     * (9 base + up to 3 flex); omit them to default to all 3 flex slots unlocked.
+     * Optional `options.objectives` (preferred) or `options.gameEvents` + `options.team`
+     * drive `unlockedFlexSlots` / `unlockedMainSlots` (9 base + up to 3 flex from enemy
+     * Walkers); omit them to default to all 3 flex slots unlocked.
      */
     function buildAt(
         records: Iterable<ItemsRecord | AnyRecord> | null | undefined,
@@ -450,8 +464,9 @@ export namespace ui {
     ): number | null;
     /**
      * Shared player-build hover popover for inspection / report pages (not OBS sources).
-     * Caches `client.historyAll('items')` once per match. Use `bind` for DOM triggers with
-     * `data-player` (optional `data-clock`), or `show` / `hide` for canvas / coordinate hovers.
+     * Caches `client.historyAll('items'|'objectives'|'game_events')` once per match.
+     * Use `bind` for DOM triggers with `data-player` (optional `data-clock`), or `show` /
+     * `hide` for canvas / coordinate hovers.
      */
     function buildHover(client: ModuleClient): BuildHover;
     /** URL of the soul icon. */

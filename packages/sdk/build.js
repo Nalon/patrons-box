@@ -194,15 +194,34 @@ function recordReferencesHoliday(record) {
 
 /**
  * Current 3-lane Deadlock inventory: 9 base universal main slots + up to 3 flex
- * slots unlocked as the team destroys enemy Walkers (`FlexSlotUnlocked`).
+ * slots unlocked as the team destroys enemy Walkers (1 flex per enemy `CNPC_Boss_Tier2`).
  */
 export const BASE_MAIN_SLOTS = 9;
 export const MAX_FLEX_SLOTS = 3;
+/** Walker entity class in `objectives` `objective_state` / `BossKilled` rows. */
+export const WALKER_CLASS = 'CNPC_Boss_Tier2';
 
 /** @param {number} unlockedFlexSlots */
 export function unlockedMainSlotsFor(unlockedFlexSlots) {
     const flex = Math.max(0, Math.min(MAX_FLEX_SLOTS, Math.trunc(unlockedFlexSlots) || 0));
     return BASE_MAIN_SLOTS + flex;
+}
+
+/** @param {number|string|null|undefined} team */
+function enemyTeamOf(team) {
+    const teamId = asNumber(team);
+    if (teamId === 2) return 3;
+    if (teamId === 3) return 2;
+    return null;
+}
+
+/** @param {object|null|undefined} record @param {number|null|undefined} at */
+function withinClock(record, at) {
+    if (at == null) return true;
+    const rowClock = record?.clock;
+    if (rowClock == null) return true;
+    const n = asNumber(rowClock);
+    return n == null || n <= at;
 }
 
 /**
@@ -232,6 +251,9 @@ export function readFlexSlotUnlocked(record) {
  * unlocked flex count. If a `0` is observed, treat values as 0-based indices (`0..2`)
  * and use `max + 1`. Duplicate / replayed messages are harmless under `max`.
  *
+ * Prefer {@link unlockedFlexSlotsFromObjectives} when `objectives` history is available —
+ * Walker destroys are the authoritative unlock signal; `FlexSlotUnlocked` is a fallback.
+ *
  * @param {Iterable<object>|null|undefined} gameEvents
  * @param {number|string|null|undefined} team
  * @param {number|null|undefined} [clock]
@@ -245,10 +267,7 @@ export function unlockedFlexSlotsFromEvents(gameEvents, team, clock) {
     /** @type {number[]} */
     const values = [];
     for (const record of list) {
-        if (at != null) {
-            const rowClock = record?.clock;
-            if (rowClock != null && asNumber(rowClock) != null && asNumber(rowClock) > at) continue;
-        }
+        if (!withinClock(record, at)) continue;
         const parsed = readFlexSlotUnlocked(record);
         if (!parsed || parsed.team !== teamId) continue;
         values.push(parsed.flexslotUnlocked);
@@ -261,21 +280,187 @@ export function unlockedFlexSlotsFromEvents(gameEvents, team, clock) {
 }
 
 /**
- * Resolve flex unlocks for a build: event-derived count, late-join floor from owned
- * main items, or the full `3` default when `gameEvents` / `team` are omitted.
- * @param {{ gameEvents?: Iterable<object>|null, team?: number|null }} [options]
+ * True when a Walker row is destroyed.
+ *
+ * Matches dynamic-map (`map-state.js`): `m_bDestroyed === true` or `m_lifeState !== 0`.
+ * `m_iHealth === 0` only counts after the entity was observed with positive health, so
+ * spawn / pre-init zero-health rows never false-positive.
+ *
+ * @param {{ m_bDestroyed?: unknown, m_lifeState?: unknown, m_iHealth?: unknown }} fields
+ * @param {{ sawPositiveHealth: boolean }} state
+ */
+export function walkerDestroyed(fields, state) {
+    if (fields?.m_bDestroyed === true) return true;
+    if (fields?.m_lifeState != null && asNumber(fields.m_lifeState) !== 0) return true;
+    const health = asNumber(fields?.m_iHealth);
+    if (health === 0 && state?.sawPositiveHealth) return true;
+    return false;
+}
+
+/** @param {unknown} value */
+function isWalkerClass(value) {
+    return value === WALKER_CLASS
+        || (typeof value === 'string' && /Boss_Tier2/i.test(value));
+}
+
+/**
+ * Count distinct enemy Walkers destroyed as of `clock` from the `objectives` stream.
+ *
+ * Tracks `CNPC_Boss_Tier2` `objective_state` entities with carried-forward `m_iTeamNum`
+ * (later delta rows omit it), plus `BossKilled` rows without double-counting the same
+ * entity. Enemy team is `3` when `team === 2`, and `2` when `team === 3`.
+ *
+ * @param {Iterable<object>|null|undefined} objectives
+ * @param {number|string|null|undefined} team Benefiting team (`2` / `3`).
+ * @param {number|null|undefined} [clock]
+ * @returns {number} `0..3`
+ */
+export function unlockedFlexSlotsFromObjectives(objectives, team, clock) {
+    const teamId = asNumber(team);
+    const enemyTeam = enemyTeamOf(teamId);
+    if (teamId == null || enemyTeam == null || objectives == null) return 0;
+    const list = Array.isArray(objectives) ? objectives : [...objectives];
+    const at = clock == null ? null : asNumber(clock);
+
+    /**
+     * @type {Map<number, {
+     *   team: number|null,
+     *   destroyed: boolean,
+     *   sawPositiveHealth: boolean,
+     *   isWalker: boolean,
+     * }>}
+     */
+    const byEntity = new Map();
+    /** @type {Set<number>} */
+    const destroyedEnemy = new Set();
+    let anonymousBossKills = 0;
+
+    /** @param {number} entity */
+    const ensure = (entity) => {
+        let row = byEntity.get(entity);
+        if (!row) {
+            row = { team: null, destroyed: false, sawPositiveHealth: false, isWalker: false };
+            byEntity.set(entity, row);
+        }
+        return row;
+    };
+
+    /** @param {number|null} entity @param {number|null} ownerTeam */
+    const markDestroyedEnemy = (entity, ownerTeam) => {
+        if (ownerTeam !== enemyTeam) return;
+        if (entity != null) destroyedEnemy.add(entity);
+        else anonymousBossKills += 1;
+    };
+
+    for (const record of list) {
+        if (!record || typeof record !== 'object') continue;
+        if (!withinClock(record, at)) continue;
+
+        const name = record.name;
+        const data = record.data && typeof record.data === 'object' ? record.data : null;
+
+        if (name === 'BossKilled') {
+            const payload = data ?? record;
+            const entity = asInt(payload.entityKilled ?? payload.entity);
+            const classHint = payload.entityKilledClassName
+                ?? (typeof payload.entityKilledClass === 'string' ? payload.entityKilledClass : null);
+            const prior = entity != null ? byEntity.get(entity) : null;
+            const knownWalker = prior?.isWalker === true;
+            const classIsWalker = isWalkerClass(classHint);
+            // Numeric entityKilledClass alone cannot identify Walkers without a class-id table.
+            if (!knownWalker && !classIsWalker) continue;
+
+            if (entity != null) {
+                const row = ensure(entity);
+                row.isWalker = true;
+                row.destroyed = true;
+                const owner = asNumber(
+                    payload.objectiveTeam ?? payload.m_iTeamNum ?? payload.team ?? row.team,
+                );
+                if (owner != null) row.team = owner;
+                markDestroyedEnemy(entity, row.team);
+            } else {
+                const owner = asNumber(payload.objectiveTeam ?? payload.m_iTeamNum ?? payload.team);
+                markDestroyedEnemy(null, owner);
+            }
+            continue;
+        }
+
+        // objective_state (and fixture-style objective rows) for CNPC_Boss_Tier2.
+        const className = name ?? record.className;
+        if (!isWalkerClass(className)) continue;
+        if (record.type != null
+            && record.type !== 'objective_state'
+            && record.type !== 'objective'
+            && record.type !== 'entity_removed') {
+            continue;
+        }
+
+        const entity = asInt(record.entity);
+        if (entity == null) continue;
+        const row = ensure(entity);
+        row.isWalker = true;
+        const teamNum = asNumber(record.m_iTeamNum ?? record.team ?? data?.m_iTeamNum ?? data?.team);
+        if (teamNum != null) row.team = teamNum;
+        const health = asNumber(record.m_iHealth ?? data?.m_iHealth);
+        if (health != null && health > 0) row.sawPositiveHealth = true;
+
+        if (record.type === 'entity_removed') {
+            row.destroyed = true;
+        } else {
+            const fields = {
+                m_bDestroyed: record.m_bDestroyed ?? data?.m_bDestroyed,
+                m_lifeState: record.m_lifeState ?? data?.m_lifeState,
+                m_iHealth: health,
+            };
+            if (walkerDestroyed(fields, row)) row.destroyed = true;
+        }
+        if (row.destroyed) markDestroyedEnemy(entity, row.team);
+    }
+
+    // Re-scan map in case team was carried onto a row after it was marked destroyed.
+    for (const [entity, row] of byEntity) {
+        if (row.isWalker && row.destroyed && row.team === enemyTeam) destroyedEnemy.add(entity);
+    }
+
+    const count = destroyedEnemy.size + anonymousBossKills;
+    return Math.max(0, Math.min(MAX_FLEX_SLOTS, count));
+}
+
+/**
+ * Resolve flex unlocks for a build.
+ *
+ * Prefer enemy Walker destroys from `options.objectives` (plus a late-join floor from
+ * owned main items). When `objectives` is omitted/`null`, fall back to
+ * `FlexSlotUnlocked` in `gameEvents`. When neither stream (or `team`) is provided,
+ * defaults to all `3` flex slots open.
+ *
+ * @param {{
+ *   objectives?: Iterable<object>|null,
+ *   gameEvents?: Iterable<object>|null,
+ *   team?: number|null,
+ * }} [options]
  * @param {number} mainItemCount
  * @param {number|null|undefined} clock
  */
 export function resolveUnlockedFlexSlots(options, mainItemCount, clock) {
-    const gameEvents = options?.gameEvents;
     const team = options?.team;
-    if (gameEvents == null || team == null || asNumber(team) == null) {
-        return MAX_FLEX_SLOTS;
-    }
-    const unlockedFromEvents = unlockedFlexSlotsFromEvents(gameEvents, team, clock);
+    const objectives = options?.objectives;
+    const gameEvents = options?.gameEvents;
     const ownedFloor = Math.min(MAX_FLEX_SLOTS, Math.max(0, mainItemCount - BASE_MAIN_SLOTS));
-    return Math.max(unlockedFromEvents, ownedFloor);
+    const teamId = asNumber(team);
+
+    // When objectives is present (even `[]`), trust it — never let a bogus FlexSlotUnlocked
+    // unlock the wrong team.
+    if (objectives != null && teamId != null) {
+        const fromObjectives = unlockedFlexSlotsFromObjectives(objectives, teamId, clock);
+        return Math.min(MAX_FLEX_SLOTS, Math.max(fromObjectives, ownedFloor));
+    }
+    if (gameEvents != null && teamId != null) {
+        const fromEvents = unlockedFlexSlotsFromEvents(gameEvents, teamId, clock);
+        return Math.min(MAX_FLEX_SLOTS, Math.max(fromEvents, ownedFloor));
+    }
+    return MAX_FLEX_SLOTS;
 }
 
 /** @param {boolean} hasData @param {boolean} [isHolidayEvent] @param {number} [unlockedFlexSlots] */
@@ -417,8 +602,14 @@ function removeShopEntity(entity, ownedItems, entityToItemId) {
  * @param {Iterable<object>|null|undefined} records `m.history('items')` / `historyAll` rows (or null when the stream is missing).
  * @param {number|string} player Player number 1–12 (matches `record.player`).
  * @param {number|null|undefined} [clock] Match seconds. `null`/`undefined` → end-of-match; otherwise keep rows with `record.clock == null` or `record.clock <= clock`.
- * @param {{ gameEvents?: Iterable<object>|null, team?: number|null }} [options]
- *   Optional `game_events` history + player `team` for flex-slot unlocks. When either is
+ * @param {{
+ *   objectives?: Iterable<object>|null,
+ *   gameEvents?: Iterable<object>|null,
+ *   team?: number|null,
+ * }} [options]
+ *   Optional `objectives` / `game_events` history + player `team` for flex-slot unlocks.
+ *   Prefer `objectives` (enemy `CNPC_Boss_Tier2` destroys). When `objectives` and `team`
+ *   are set, `gameEvents` is ignored for unlocks. When both streams (or `team`) are
  *   omitted/`null`, `unlockedFlexSlots` defaults to `3` (all flex slots open).
  * @returns {{
  *   items: { weapon: object[], vitality: object[], spirit: object[], other: object[] },

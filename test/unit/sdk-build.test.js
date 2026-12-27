@@ -10,7 +10,10 @@ import {
     resolveAbilityProgress,
     BASE_MAIN_SLOTS,
     MAX_FLEX_SLOTS,
+    WALKER_CLASS,
     unlockedFlexSlotsFromEvents,
+    unlockedFlexSlotsFromObjectives,
+    walkerDestroyed,
     resolveUnlockedFlexSlots,
 } from '../../packages/sdk/build.js';
 import {
@@ -397,19 +400,254 @@ test('flex slots: late-join floor when mainItems.length > 9 with 0 FlexSlotUnloc
     assert.equal(resolveUnlockedFlexSlots({ gameEvents: [], team: 2 }, 9, null), 0);
 });
 
-test('flex slots: missing gameEvents/team defaults to unlockedFlexSlots 3 / main 12', () => {
+test('flex slots: missing objectives/gameEvents/team defaults to unlockedFlexSlots 3 / main 12', () => {
     const records = [
         row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot }),
     ];
-    for (const options of [undefined, null, {}, { gameEvents: null, team: 2 }, { gameEvents: [], team: null }, { team: 2 }]) {
+    for (const options of [
+        undefined, null, {},
+        { gameEvents: null, team: 2 },
+        { objectives: null, team: 2 },
+        { gameEvents: [], team: null },
+        { objectives: [], team: null },
+        { team: 2 },
+    ]) {
         const build = options === undefined ? buildAt(records, 1) : buildAt(records, 1, null, options);
         assert.equal(build.unlockedFlexSlots, 3, JSON.stringify(options));
         assert.equal(build.unlockedMainSlots, 12, JSON.stringify(options));
     }
-    // Explicit empty events + team → 0 (no unlocks yet), not the default.
-    const tracked = buildAt(records, 1, null, { gameEvents: [], team: 2 });
-    assert.equal(tracked.unlockedFlexSlots, 0);
-    assert.equal(tracked.unlockedMainSlots, 9);
+    // Explicit empty streams + team → 0 (no unlocks yet), not the default.
+    const trackedEvents = buildAt(records, 1, null, { gameEvents: [], team: 2 });
+    assert.equal(trackedEvents.unlockedFlexSlots, 0);
+    assert.equal(trackedEvents.unlockedMainSlots, 9);
+    const trackedObj = buildAt(records, 1, null, { objectives: [], team: 2 });
+    assert.equal(trackedObj.unlockedFlexSlots, 0);
+    assert.equal(trackedObj.unlockedMainSlots, 9);
+});
+
+function walkerState(partial = {}) {
+    return {
+        type: 'objective_state',
+        name: WALKER_CLASS,
+        tick: 0,
+        clock: 0,
+        ...partial,
+    };
+}
+
+function bossKilled(partial = {}) {
+    const { data, ...rest } = partial;
+    return {
+        type: 'objective',
+        name: 'BossKilled',
+        tick: 0,
+        clock: 0,
+        ...rest,
+        data: { ...(data || {}) },
+    };
+}
+
+test('walkerDestroyed: m_bDestroyed / m_lifeState; m_iHealth===0 only after positive health', () => {
+    assert.equal(walkerDestroyed({ m_bDestroyed: true }, { sawPositiveHealth: false }), true);
+    assert.equal(walkerDestroyed({ m_lifeState: 2 }, { sawPositiveHealth: false }), true);
+    assert.equal(walkerDestroyed({ m_lifeState: 0 }, { sawPositiveHealth: false }), false);
+    // Spawn / pre-init zero health must not false-positive.
+    assert.equal(walkerDestroyed({ m_iHealth: 0 }, { sawPositiveHealth: false }), false);
+    assert.equal(walkerDestroyed({ m_iHealth: 0 }, { sawPositiveHealth: true }), true);
+});
+
+test('flex slots from objectives: 0/1/2/3 enemy Walkers with realistic delta rows', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot }),
+    ];
+    // Team 3 Walkers (enemies for team 2). m_iTeamNum only on spawn; later deltas omit it.
+    const objectives = [
+        walkerState({ entity: 201, clock: 10, tick: 10, m_iTeamNum: 3, m_iHealth: 12000, m_lifeState: 0, m_bDestroyed: false }),
+        walkerState({ entity: 201, clock: 100, tick: 100, m_iHealth: 8000 }),
+        walkerState({ entity: 202, clock: 20, tick: 20, m_iTeamNum: 3, m_iHealth: 12000, m_lifeState: 0 }),
+        walkerState({ entity: 203, clock: 30, tick: 30, m_iTeamNum: 3, m_iHealth: 12000, m_lifeState: 0 }),
+        // Own (team 2) Walkers — must never unlock team 2.
+        walkerState({ entity: 301, clock: 40, tick: 40, m_iTeamNum: 2, m_iHealth: 12000, m_lifeState: 0 }),
+        walkerState({ entity: 301, clock: 50, tick: 50, m_bDestroyed: true, m_lifeState: 2, m_iHealth: 0 }),
+    ];
+    assert.equal(buildAt(records, 1, null, { objectives, team: 2 }).unlockedFlexSlots, 0);
+    assert.equal(unlockedFlexSlotsFromObjectives(objectives, 2, null), 0);
+
+    const after1 = [
+        ...objectives,
+        walkerState({ entity: 201, clock: 200, tick: 200, m_lifeState: 2, m_iHealth: 0, m_bDestroyed: true }),
+    ];
+    assert.equal(buildAt(records, 1, null, { objectives: after1, team: 2 }).unlockedFlexSlots, 1);
+    assert.equal(buildAt(records, 1, null, { objectives: after1, team: 2 }).unlockedMainSlots, 10);
+
+    const after2 = [
+        ...after1,
+        walkerState({ entity: 202, clock: 300, tick: 300, m_bDestroyed: true }),
+    ];
+    assert.equal(buildAt(records, 1, null, { objectives: after2, team: 2 }).unlockedFlexSlots, 2);
+
+    const after3 = [
+        ...after2,
+        walkerState({ entity: 203, clock: 400, tick: 400, m_lifeState: 1 }),
+    ];
+    assert.equal(buildAt(records, 1, null, { objectives: after3, team: 2 }).unlockedFlexSlots, 3);
+    assert.equal(buildAt(records, 1, null, { objectives: after3, team: 2 }).unlockedMainSlots, 12);
+});
+
+test('flex slots from objectives: strict team isolation (enemy Walkers only)', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot }),
+    ];
+    // Destroy all three of team 3's Walkers → unlocks team 2, NOT team 3.
+    const killTeam3 = [
+        walkerState({ entity: 1, clock: 1, m_iTeamNum: 3, m_iHealth: 5000 }),
+        walkerState({ entity: 2, clock: 2, m_iTeamNum: 3, m_iHealth: 5000 }),
+        walkerState({ entity: 3, clock: 3, m_iTeamNum: 3, m_iHealth: 5000 }),
+        walkerState({ entity: 1, clock: 100, m_bDestroyed: true, m_lifeState: 2, m_iHealth: 0 }),
+        walkerState({ entity: 2, clock: 200, m_bDestroyed: true, m_lifeState: 2, m_iHealth: 0 }),
+        walkerState({ entity: 3, clock: 300, m_bDestroyed: true, m_lifeState: 2, m_iHealth: 0 }),
+    ];
+    assert.equal(buildAt(records, 1, null, { objectives: killTeam3, team: 2 }).unlockedFlexSlots, 3);
+    assert.equal(buildAt(records, 1, null, { objectives: killTeam3, team: 3 }).unlockedFlexSlots, 0);
+
+    // Destroy team 2's Walkers → unlocks team 3 only.
+    const killTeam2 = [
+        walkerState({ entity: 10, clock: 1, m_iTeamNum: 2, m_iHealth: 5000 }),
+        walkerState({ entity: 11, clock: 2, m_iTeamNum: 2, m_iHealth: 5000 }),
+        walkerState({ entity: 10, clock: 100, m_bDestroyed: true }),
+        walkerState({ entity: 11, clock: 200, m_lifeState: 2 }),
+    ];
+    assert.equal(buildAt(records, 1, null, { objectives: killTeam2, team: 3 }).unlockedFlexSlots, 2);
+    assert.equal(buildAt(records, 1, null, { objectives: killTeam2, team: 2 }).unlockedFlexSlots, 0);
+});
+
+test('flex slots from objectives: point-in-time clock filtering', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot }),
+    ];
+    const objectives = [
+        walkerState({ entity: 1, clock: 10, m_iTeamNum: 3, m_iHealth: 9000 }),
+        walkerState({ entity: 2, clock: 20, m_iTeamNum: 3, m_iHealth: 9000 }),
+        walkerState({ entity: 3, clock: 30, m_iTeamNum: 3, m_iHealth: 9000 }),
+        walkerState({ entity: 1, clock: 100, m_bDestroyed: true, m_lifeState: 2, m_iHealth: 0 }),
+        walkerState({ entity: 2, clock: 200, m_bDestroyed: true, m_lifeState: 2, m_iHealth: 0 }),
+        walkerState({ entity: 3, clock: 300, m_bDestroyed: true, m_lifeState: 2, m_iHealth: 0 }),
+    ];
+    assert.equal(buildAt(records, 1, 50, { objectives, team: 2 }).unlockedFlexSlots, 0);
+    assert.equal(buildAt(records, 1, 100, { objectives, team: 2 }).unlockedFlexSlots, 1);
+    assert.equal(buildAt(records, 1, 200, { objectives, team: 2 }).unlockedFlexSlots, 2);
+    assert.equal(buildAt(records, 1, 300, { objectives, team: 2 }).unlockedFlexSlots, 3);
+    assert.equal(unlockedFlexSlotsFromObjectives(objectives, 2, 150), 1);
+});
+
+test('flex slots from objectives: BossKilled + no double-count with objective_state', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot }),
+    ];
+    const objectives = [
+        walkerState({ entity: 55, clock: 10, m_iTeamNum: 3, m_iHealth: 8000 }),
+        walkerState({ entity: 55, clock: 100, m_bDestroyed: true, m_lifeState: 2, m_iHealth: 0 }),
+        bossKilled({
+            clock: 100.1, tick: 101,
+            data: {
+                entityKilled: 55,
+                entityKilledClassName: WALKER_CLASS,
+                objectiveTeam: 3,
+            },
+        }),
+        // BossKilled-only Walker (no prior objective_state destroy) still counts once.
+        bossKilled({
+            clock: 200, tick: 200,
+            data: {
+                entityKilled: 66,
+                entityKilledClassName: WALKER_CLASS,
+                objectiveTeam: 3,
+            },
+        }),
+        // Non-Walker BossKilled must not count.
+        bossKilled({
+            clock: 210, tick: 210,
+            data: {
+                entityKilled: 77,
+                entityKilledClassName: 'CNPC_TrooperBoss',
+                objectiveTeam: 3,
+            },
+        }),
+    ];
+    assert.equal(unlockedFlexSlotsFromObjectives(objectives, 2, null), 2);
+    assert.equal(buildAt(records, 1, null, { objectives, team: 2 }).unlockedFlexSlots, 2);
+
+    // objectives present → ignore bogus/inverted FlexSlotUnlocked for the wrong team.
+    const bogusEvents = [
+        flexEvent({ clock: 50, data: { teamNumber: 2, flexslotUnlocked: 3 } }),
+    ];
+    assert.equal(buildAt(records, 1, null, {
+        objectives: [],
+        gameEvents: bogusEvents,
+        team: 2,
+    }).unlockedFlexSlots, 0);
+    assert.equal(buildAt(records, 1, null, {
+        objectives,
+        gameEvents: bogusEvents,
+        team: 2,
+    }).unlockedFlexSlots, 2);
+});
+
+test('flex slots from objectives: unlock positions 10 → 5 → 11 via buildBodyHtml', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot }),
+    ];
+    const base = [
+        walkerState({ entity: 1, clock: 1, m_iTeamNum: 3, m_iHealth: 5000 }),
+        walkerState({ entity: 2, clock: 2, m_iTeamNum: 3, m_iHealth: 5000 }),
+        walkerState({ entity: 3, clock: 3, m_iTeamNum: 3, m_iHealth: 5000 }),
+    ];
+    assert.deepEqual([...FLEX_SLOT_ORDER], [10, 5, 11]);
+
+    const zero = buildBodyHtml(buildAt(records, 1, null, { objectives: base, team: 2 }));
+    assert.deepEqual(lockedCellIndices(zero), [5, 10, 11]);
+
+    const one = buildBodyHtml(buildAt(records, 1, null, {
+        objectives: [...base, walkerState({ entity: 1, clock: 100, m_bDestroyed: true })],
+        team: 2,
+    }));
+    assert.deepEqual(lockedCellIndices(one), [5, 11]); // unlocked cell 10
+
+    const two = buildBodyHtml(buildAt(records, 1, null, {
+        objectives: [
+            ...base,
+            walkerState({ entity: 1, clock: 100, m_bDestroyed: true }),
+            walkerState({ entity: 2, clock: 200, m_bDestroyed: true }),
+        ],
+        team: 2,
+    }));
+    assert.deepEqual(lockedCellIndices(two), [11]); // unlocked 10 then 5
+
+    const three = buildBodyHtml(buildAt(records, 1, null, {
+        objectives: [
+            ...base,
+            walkerState({ entity: 1, clock: 100, m_bDestroyed: true }),
+            walkerState({ entity: 2, clock: 200, m_bDestroyed: true }),
+            walkerState({ entity: 3, clock: 300, m_bDestroyed: true }),
+        ],
+        team: 2,
+    }));
+    assert.deepEqual(lockedCellIndices(three), []);
+});
+
+test('flex slots from objectives: late-join floor still applies', () => {
+    const records = [];
+    for (let i = 0; i < 11; i++) {
+        records.push(row({
+            type: 'item_changed', tick: i + 1, clock: i + 1, changeName: 'added', itemType: 'upgrade',
+            item: 8_200_000 + i, name: `Main ${i}`, slot: i % 3 === 0 ? 'weapon' : i % 3 === 1 ? 'vitality' : 'spirit',
+        }));
+    }
+    const build = buildAt(records, 1, null, { objectives: [], team: 2 });
+    assert.equal(build.mainItems.length, 11);
+    assert.equal(build.unlockedFlexSlots, 2);
+    assert.equal(resolveUnlockedFlexSlots({ objectives: [], team: 2 }, 12, null), 3);
+    assert.equal(resolveUnlockedFlexSlots({ objectives: [], team: 2 }, 9, null), 0);
 });
 
 test('(d) late-join CDN inventory via ability_added upgrade, then sold/upgraded', () => {
@@ -924,11 +1162,15 @@ test('buildBodyHtml: omitted unlockedMainSlots defaults to 12 (legacy / syntheti
     assert.equal(plainEmptyInMain(html), 10);
 });
 
-test('ui.buildHover fetches/caches game_events and soft-fails to null', async (t) => {
+test('ui.buildHover fetches/caches objectives + game_events and soft-fails to null', async (t) => {
     const items = [row({
         type: 'item_changed', changeName: 'added', itemType: 'upgrade',
         item: WEAPON.id, name: WEAPON.name, slot: 'weapon',
     })];
+    const objectives = [
+        walkerState({ entity: 9, clock: 10, m_iTeamNum: 3, m_iHealth: 8000 }),
+        walkerState({ entity: 9, clock: 120, m_bDestroyed: true, m_lifeState: 2, m_iHealth: 0 }),
+    ];
 
     /** Minimal DOM so buildHover can mount its popover node. */
     function el() {
@@ -991,8 +1233,9 @@ test('ui.buildHover fetches/caches game_events and soft-fails to null', async (t
         async historyAll(item) {
             calls.push(item);
             if (item === 'items') return items;
+            if (item === 'objectives') return objectives;
             if (item === 'game_events') {
-                return [{ type: 'game_event', gameEvent: 'FlexSlotUnlocked', team: 2, clock: 120, tick: 100 }];
+                return [flexEvent({ clock: 120, data: { teamNumber: 2, flexslotUnlocked: 1 } })];
             }
             throw new Error(`unexpected ${item}`);
         },
@@ -1000,19 +1243,23 @@ test('ui.buildHover fetches/caches game_events and soft-fails to null', async (t
     t.after(() => hover.destroy());
 
     await hover.ready();
-    assert.deepEqual([...calls].sort(), ['game_events', 'items']);
+    assert.deepEqual([...calls].sort(), ['game_events', 'items', 'objectives']);
     calls.length = 0;
     await hover.ready(); // cache hit
     assert.deepEqual(calls, []);
 
-    hover.show(1, { clock: 60 }); // 0 flex unlocked at clock 60 → locked flex tiles
+    hover.show(1, { clock: 60 }); // 0 Walkers destroyed at clock 60 → locked flex tiles
     const earlyHtml = body.children[0].innerHTML;
     assert.match(earlyHtml, /Locked flex slot/);
     assert.equal(lockedFlexInMain(earlyHtml), 3);
 
+    hover.show(1, { clock: 120 }); // 1 enemy Walker destroyed → unlock cell 10
+    const midHtml = body.children[0].innerHTML;
+    assert.deepEqual(lockedCellIndices(midHtml), [5, 11]);
+
     hover.destroy();
 
-    // Soft-fail: game_events rejects → null (buildAt defaults to 3 flex / 12 main).
+    // Soft-fail: objectives + game_events reject → null (buildAt defaults to 3 flex / 12 main).
     const failCalls = [];
     const hoverFail = buildHover({
         match: { id: 'no-events', folder: 'no-events', saved: '1' },
@@ -1021,13 +1268,14 @@ test('ui.buildHover fetches/caches game_events and soft-fails to null', async (t
         async historyAll(item) {
             failCalls.push(item);
             if (item === 'items') return items;
+            if (item === 'objectives') throw new Error('objectives missing');
             if (item === 'game_events') throw new Error('stream missing');
             throw new Error(`unexpected ${item}`);
         },
     });
     t.after(() => hoverFail.destroy());
     await hoverFail.ready();
-    assert.deepEqual([...failCalls].sort(), ['game_events', 'items']);
+    assert.deepEqual([...failCalls].sort(), ['game_events', 'items', 'objectives']);
     hoverFail.show(1, { clock: null });
     assert.doesNotMatch(body.children[0].innerHTML, /Locked flex slot/);
 });

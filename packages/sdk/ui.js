@@ -386,8 +386,16 @@ export function buildHover(client) {
     /** @type {Array<object>|null} */
     let records = null;
     /**
-     * Cached `game_events` for flex unlocks.
-     * `null` = unavailable / fetch failed (buildAt defaults to 3 unlocked flex).
+     * Cached `objectives` for Walker-based flex unlocks.
+     * `null` = unavailable / fetch failed.
+     * Array (possibly empty) = stream present.
+     * @type {Array<object>|null}
+     */
+    let objectives = null;
+    /**
+     * Cached `game_events` fallback for flex unlocks when `objectives` is null.
+     * `null` = unavailable / fetch failed (buildAt defaults to 3 unlocked flex when
+     * both streams are null).
      * Array (possibly empty) = stream present.
      * @type {Array<object>|null}
      */
@@ -412,6 +420,7 @@ export function buildHover(client) {
 
     const invalidate = () => {
         records = null;
+        objectives = null;
         gameEvents = null;
         cacheKey = null;
         loading = null;
@@ -437,11 +446,13 @@ export function buildHover(client) {
         if (records && cacheKey === key) return;
         if (loading) return loading;
         loading = (async () => {
-            const [itemsNext, eventsNext] = await Promise.all([
+            const [itemsNext, objectivesNext, eventsNext] = await Promise.all([
                 historyAllOrNull('items'),
+                historyAllOrNull('objectives'),
                 historyAllOrNull('game_events'),
             ]);
             records = itemsNext;
+            objectives = objectivesNext;
             gameEvents = eventsNext;
             cacheKey = key;
             loading = null;
@@ -480,6 +491,7 @@ export function buildHover(client) {
             if (shownPlayer !== playerId || shownClock !== clockKey) return;
             const info = client.players?.get?.(playerId);
             const build = buildAt(records, playerId, atFinal ? null : clockKey, {
+                objectives,
                 gameEvents,
                 team: info?.team ?? null,
             });

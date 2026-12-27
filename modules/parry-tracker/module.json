@@ -18,6 +18,7 @@
       "kills",
       "items",
       "game_events",
+      "objectives",
       "parry-tracker.parried",
       "parry-tracker.parry_death"
     ],
