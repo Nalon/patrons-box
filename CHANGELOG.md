@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Dynamic map Map Replay Show filters are categorized.** The 23 layer pills sit under **Objectives**, **Map** and **Units** (same groups as `module.json`), with **Hide all / Show all** on the **Show** heading and on each category. Local to the report; the OBS source is unchanged.
 - **Dynamic map player health bars.** Alive hero portraits on the minimap show a compact real-time health bar (emerald / amber / crimson by remaining fraction). Toggle **Player health bars** under **Units** in **Modules → Dynamic map**, or **Health bars** in the Map replay **Show** pills. Uses existing `players` `m_iHealth` / `m_iHealthMax` (no re-extract).
 - **Import queue lists newest jobs first.** `importQueueStatus()` / WS `import-queue` / `GET /api/matches/import-queue` sort finished-match imports and `kind: 'replace'` jobs together by enqueue time (newest first), with a monotonic sequence breaking same-millisecond ties. Retrying a failed replace bumps its enqueue time so it rises to the top. Internal finished-match download/read order stays FIFO.
 - Fixed late-start coverage on real Valve broadcast archives: ignore signup `*_start.bin` when scanning fragment numbers, and treat a late `recordedFromClock` (> 60 s) as late-start even when `recording/fragments/` is present (reason is still listed once).
