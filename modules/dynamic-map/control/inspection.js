@@ -11,6 +11,17 @@ import {
     toggleLayers,
 } from '../sources/layers.js';
 import { parseClock } from '../sources/playback.js';
+import {
+    canReset,
+    canZoomIn,
+    canZoomOut,
+    formatScale,
+    panBy,
+    resetViewport,
+    screenToMap,
+    zoomByButton,
+    zoomByWheel,
+} from '../sources/viewport.js';
 import { createMapView } from '../sources/view.js';
 
 const theme = new URLSearchParams(location.search).get('theme');
@@ -70,9 +81,12 @@ let segment = { from: 0, to: /** @type {number | null} */ (null), loop: false };
 let first = 0;
 const latest = () => Math.max(0, Math.floor(m.match?.displayClock ?? 0));
 
+/** Map Replay zoom/pan in canvas / IMAGE space. The OBS source never wires this. */
+let viewport = resetViewport();
 const view = createMapView(m, canvas, {
     layers: () => chosen,
     perspective: () => (select.value ? Number(select.value) : null),
+    viewport: () => viewport,
     onMoment(clock, live) {
         following = live;
         shown = clock ?? latest();
@@ -92,6 +106,26 @@ const view = createMapView(m, canvas, {
         if (error) showError(error); else if (now) failure = '';
     },
 });
+
+const zoomOut = /** @type {HTMLButtonElement} */ (document.querySelector('#zoomOut'));
+const zoomIn = /** @type {HTMLButtonElement} */ (document.querySelector('#zoomIn'));
+const zoomReset = /** @type {HTMLButtonElement} */ (document.querySelector('#zoomReset'));
+
+function syncZoomUi() {
+    zoomOut.disabled = !canZoomOut(viewport);
+    zoomIn.disabled = !canZoomIn(viewport);
+    zoomReset.disabled = !canReset(viewport);
+    zoomReset.textContent = formatScale(viewport.scale);
+    canvas.classList.toggle('is-zoomed', viewport.scale > 1 + 1e-9);
+}
+
+function setViewport(next) {
+    viewport = next;
+    syncZoomUi();
+    view.draw();
+}
+
+syncZoomUi();
 
 /** Sync checkbox lamps and every Hide all / Show all label with `chosen`. */
 function syncLayerControls() {
@@ -235,8 +269,9 @@ showSegment();
 // OBS source (`sources/main.html`) never loads this page and never gets a popover.
 const hover = ui.buildHover(m);
 hover.ready();
-/** Convert a pointer event into IMAGE (1037×1147) canvas space. */
-const canvasPoint = (/** @type {MouseEvent} */ event) => {
+
+/** Convert a pointer event into canvas buffer space (before the zoom/pan transform). */
+const canvasPoint = (/** @type {Pick<MouseEvent, 'clientX' | 'clientY'>} */ event) => {
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
     return {
@@ -246,17 +281,83 @@ const canvasPoint = (/** @type {MouseEvent} */ event) => {
         clientY: event.clientY,
     };
 };
-canvas.addEventListener('mousemove', (event) => {
+
+/** @type {{ pointerId: number, x: number, y: number } | null} */
+let drag = null;
+
+/** Hit-test in logical IMAGE space by inverting the same viewport transform render.js applies. */
+function hoverAt(/** @type {MouseEvent} */ event) {
+    if (drag) { hover.hide(); return; }
     const pt = canvasPoint(event);
     if (!pt) { hover.hide(); return; }
-    const player = ui.hitTestHero(view.heroHits, pt.x, pt.y);
+    const map = screenToMap(viewport, pt.x, pt.y);
+    const player = ui.hitTestHero(view.heroHits, map.x, map.y);
     if (player == null) { hover.hide(); return; }
     const at = view.clock;
     hover.show(player, {
         clock: at == null ? null : at,
         anchor: { clientX: pt.clientX, clientY: pt.clientY },
     });
+}
+
+zoomOut.addEventListener('click', () => {
+    hover.hide();
+    setViewport(zoomByButton(viewport, { direction: -1, width: canvas.width, height: canvas.height }));
 });
-canvas.addEventListener('mouseleave', () => hover.hide());
+zoomIn.addEventListener('click', () => {
+    hover.hide();
+    setViewport(zoomByButton(viewport, { direction: 1, width: canvas.width, height: canvas.height }));
+});
+zoomReset.addEventListener('click', () => {
+    hover.hide();
+    setViewport(resetViewport());
+});
+
+canvas.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    hover.hide();
+    const pt = canvasPoint(event);
+    if (!pt) return;
+    setViewport(zoomByWheel(viewport, {
+        x: pt.x,
+        y: pt.y,
+        deltaY: event.deltaY,
+        width: canvas.width,
+        height: canvas.height,
+    }));
+}, { passive: false });
+canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || viewport.scale <= 1 + 1e-9) return;
+    hover.hide();
+    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    canvas.classList.add('is-grabbing');
+    canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) {
+        hoverAt(event);
+        return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const dx = (event.clientX - drag.x) * (canvas.width / rect.width);
+    const dy = (event.clientY - drag.y) * (canvas.height / rect.height);
+    drag = { pointerId: drag.pointerId, x: event.clientX, y: event.clientY };
+    setViewport(panBy(viewport, { dx, dy, width: canvas.width, height: canvas.height }));
+});
+const endDrag = (/** @type {PointerEvent} */ event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    drag = null;
+    canvas.classList.remove('is-grabbing');
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('dblclick', (event) => {
+    event.preventDefault();
+    hover.hide();
+    setViewport(resetViewport());
+});
+canvas.addEventListener('mouseleave', () => { if (!drag) hover.hide(); });
 
 await Promise.all([view.live(), findStart()]).catch(showError);

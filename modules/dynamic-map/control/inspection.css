@@ -21,6 +21,72 @@ canvas {
     height: auto;
     aspect-ratio: 1037 / 1147;
     background: var(--well);
+    touch-action: none;
+}
+
+canvas.is-zoomed {
+    cursor: grab;
+}
+
+canvas.is-grabbing {
+    cursor: grabbing;
+}
+
+/* Compact zoom strip tucked into the map corner (tokens.css / report.css variables). */
+.zoom {
+    position: absolute;
+    right: var(--space-2, 8px);
+    bottom: var(--space-2, 8px);
+    z-index: 2;
+    display: inline-flex;
+    align-items: stretch;
+    gap: 0;
+    min-width: 0;
+    border: 1px solid var(--seam);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    box-shadow: 0 1px 0 var(--key-shine, transparent);
+    overflow: hidden;
+}
+
+.zoom button {
+    min-width: 2rem;
+    min-height: 1.75rem;
+    padding: 0 0.55rem;
+    border: 0;
+    border-radius: 0;
+    border-right: 1px solid var(--seam);
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.zoom button:last-child {
+    border-right: 0;
+}
+
+.zoom button:hover:not(:disabled) {
+    background: var(--key);
+    color: var(--text);
+}
+
+.zoom button:active:not(:disabled) {
+    background: var(--key-hover);
+}
+
+.zoom button:disabled {
+    color: var(--muted);
+    opacity: 0.55;
+    cursor: default;
+}
+
+.zoom #zoomReset {
+    min-width: 2.75rem;
 }
 
 #status {
@@ -29,6 +95,7 @@ canvas {
     right: 0;
     left: 0;
     text-align: center;
+    pointer-events: none;
 }
 
 aside.panel {
