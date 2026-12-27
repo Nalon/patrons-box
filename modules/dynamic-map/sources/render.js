@@ -64,6 +64,39 @@ const fowToImage = (fx, fy) => [IMAGE.x + fx / 256 * IMAGE.size, IMAGE.y + (256 
 const health = (row) => row.mhp > 0 && Number.isFinite(row.hp) ? Math.max(0, Math.min(1, row.hp / row.mhp)) : 1;
 const weakened = (row) => row.ph === 1 && row.as === 3;
 
+/** Compact HP fill under a hero portrait: emerald / amber / crimson by remaining fraction. */
+function heroHealthFill(ratio) {
+    if (ratio > 0.5) return '#22c55e';
+    if (ratio > 0.25) return '#f59e0b';
+    return '#ef4444';
+}
+
+/**
+ * Draw a crisp health bar centred under a portrait. Skips cleanly when max health is unknown.
+ * @param {CanvasRenderingContext2D} g
+ */
+function drawHeroHealthBar(g, x, y, healthValue, maxHealth) {
+    if (!Number.isFinite(healthValue) || !Number.isFinite(maxHealth) || maxHealth <= 0) return;
+    const ratio = Math.max(0, Math.min(1, healthValue / maxHealth));
+    const barW = 50;
+    const barH = 7;
+    const left = Math.round(x - barW / 2) + 0.5;
+    const top = Math.round(y) + 0.5;
+    g.save();
+    g.fillStyle = '#11131a';
+    g.fillRect(left, top, barW, barH);
+    g.lineWidth = 1;
+    g.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+    g.strokeRect(left, top, barW, barH);
+    const inset = 1;
+    const fillW = Math.max(0, (barW - inset * 2) * ratio);
+    if (fillW > 0) {
+        g.fillStyle = heroHealthFill(ratio);
+        g.fillRect(left + inset, top + inset, fillW, barH - inset * 2);
+    }
+    g.restore();
+}
+
 /** Reuse map-feed dots for special troopers; sampled NPC positions can stop updating out of view. */
 function specialTroopers(state, dots, clock) {
     const matches = [];
@@ -371,6 +404,7 @@ export function createRenderer(canvas, requestDraw) {
                 g.strokeStyle = unitColor(player.team);
                 g.stroke();
                 g.restore();
+                if (layers.showHealthBars) drawHeroHealthBar(g, x, y + r + 4, player.health, player.maxHealth);
             }
         }
     }

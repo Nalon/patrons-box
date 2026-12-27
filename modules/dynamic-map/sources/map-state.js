@@ -216,12 +216,21 @@ export function apply(state, item, record) {
             return true;
         case 'players': {
             if (record.player == null) return false;
-            if (record.type === 'player') {
+            const health = record.m_iHealth;
+            const maxHealth = record.m_iHealthMax;
+            const hasHealth = Number.isFinite(health);
+            const hasMax = Number.isFinite(maxHealth);
+            if (record.type === 'player' || hasHealth || hasMax) {
                 const row = state.roster[record.player] ??= { player: record.player };
-                set(row, 'team', record, 'team'); set(row, 'hero', record, 'hero');
+                if (record.type === 'player') {
+                    set(row, 'team', record, 'team'); set(row, 'hero', record, 'hero');
+                }
+                // Change-only deltas: keep the last known value when a record omits health fields.
+                if (hasHealth) row.health = health;
+                if (hasMax) row.maxHealth = maxHealth;
             }
             if (record.m_bAlive !== undefined) state.alive[record.player] = record.m_bAlive;
-            return record.type === 'player' || record.m_bAlive !== undefined;
+            return record.type === 'player' || record.m_bAlive !== undefined || hasHealth || hasMax;
         }
         default:
             return false;
