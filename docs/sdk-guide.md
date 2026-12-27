@@ -59,9 +59,9 @@ else hover.hide();
 
 - Loads `m.historyAll('items')` once per match and caches it (invalidates on `$match` / `$reset`).
 - Header: hero portrait + player/hero name + context (`Final build` or `Build at 2:01`).
-- Items grouped Weapon / Vitality / Spirit (`Other` only when non-empty), each with official icon, name, and `T1`–`T4`.
+- Item HUD (Deadlock inventory layout): a 6×2 grid of main item squares from `orderedItems` (purchase order, no category headers or tier badges) beside a 2×2 active-item grid from `activeItems`, separated by a hairline. Filled squares use official icons with a subtle slot-tinted border; unused slots are empty recessed squares. Inventories over 12 (or over 4 actives) overflow into extra rows — special/event items are never dropped.
 - Abilities underneath with official icons and `{totalApSpent} AP`. Unlocked abilities show 0–3 upgrade pips; locked (`unlocked === false`) abilities stay in the 2×2 grid but render dimmed with a `Locked` label instead of pips.
-- Empty: `No item data for this match` when `!hasData`; `No items bought yet` when `hasData && totalItems === 0` (abilities still listed when present).
+- Empty: `No item data for this match` when `!hasData`; `No items bought yet` when `hasData` and there are no items or abilities.
 - Viewport-clamped via CSSOM `left`/`top` (no static inline `style` attributes; `pointer-events: none` so leaving the trigger dismisses immediately).
 
 `ui.hitTestHero(hits, x, y)` picks the closest drawn portrait circle in canvas / IMAGE space (used by Map Replay).

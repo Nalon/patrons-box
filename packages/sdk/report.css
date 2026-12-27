@@ -715,15 +715,23 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Player build hover popover (inspection / report pages only — never OBS sources).
-   Compact 2-column item / ability grids so a full 12-item + 4-ability build fits
-   without vertical clipping on typical producer viewports (no 420px height cap). */
+   Deadlock in-game HUD layout: 6×2 main item squares + 2×2 actives + abilities. */
 .build-popover {
+  /* Restrained slot accents from theme tokens (borders only — no hard-coded hues). */
+  --build-slot-weapon: var(--warning);
+  --build-slot-vitality: var(--good);
+  --build-slot-spirit: var(--accent);
+  --build-slot-other: var(--muted);
+  --build-tile: 38px;
+  --build-tile-active: 30px;
+  --build-tile-gap: 3px;
+
   position: fixed;
   z-index: 1000;
   box-sizing: border-box;
   width: max-content;
-  min-width: min(340px, calc(100vw - 16px));
-  max-width: min(440px, calc(100vw - 16px));
+  min-width: min(300px, calc(100vw - 16px));
+  max-width: min(410px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);
   overflow: auto;
   padding: 8px 10px 10px;
@@ -825,22 +833,142 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .build-icon > img[hidden] + .build-icon-fallback,
-.build-hero > img[hidden] + .build-icon-fallback {
+.build-hero > img[hidden] + .build-icon-fallback,
+.build-tile-icon > img[hidden] + .build-tile-fallback {
   display: inline-flex;
 }
 
-.build-slot,
-.build-abilities {
-  margin-top: 6px;
+/* Side-by-side HUD: 6×2 (or more) main inventory + 2×2 actives. */
+.build-hud {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
-.build-slot:first-child,
+.build-hud-items,
+.build-hud-actives {
+  display: grid;
+  gap: var(--build-tile-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.build-hud-items {
+  grid-template-columns: repeat(6, var(--build-tile));
+}
+
+.build-hud-actives {
+  grid-template-columns: repeat(2, var(--build-tile-active));
+  padding-top: 1px;
+}
+
+.build-hud-rule {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: 1px 0;
+  background: var(--seam-strong);
+  opacity: 0.55;
+}
+
+.build-tile {
+  box-sizing: border-box;
+  position: relative;
+  width: var(--build-tile);
+  height: var(--build-tile);
+  border: 1px solid var(--seam-strong);
+  border-radius: 3px;
+  background: var(--key);
+  box-shadow: inset 0 1px 0 var(--key-shine);
+  overflow: hidden;
+}
+
+.build-tile.is-active {
+  width: var(--build-tile-active);
+  height: var(--build-tile-active);
+}
+
+.build-tile.is-weapon {
+  border-color: color-mix(in srgb, var(--build-slot-weapon) 55%, var(--seam-strong));
+}
+
+.build-tile.is-vitality {
+  border-color: color-mix(in srgb, var(--build-slot-vitality) 55%, var(--seam-strong));
+}
+
+.build-tile.is-spirit {
+  border-color: color-mix(in srgb, var(--build-slot-spirit) 55%, var(--seam-strong));
+}
+
+.build-tile.is-other {
+  border-color: color-mix(in srgb, var(--build-slot-other) 45%, var(--seam-strong));
+}
+
+.build-tile.is-empty {
+  border-color: var(--seam);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--key-edge);
+}
+
+.build-tile.is-empty.is-active {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 3px,
+      color-mix(in srgb, var(--seam) 55%, transparent) 3px 4px
+    ),
+    var(--well);
+}
+
+.build-tile-icon {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.build-tile-icon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--well);
+}
+
+.build-tile-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--muted);
+  font-family: var(--label);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--key);
+}
+
+.build-tile-icon > .build-tile-fallback {
+  position: absolute;
+  inset: 0;
+}
+
+.build-tile.is-active .build-tile-fallback {
+  font-size: 10px;
+}
+
+.build-abilities {
+  margin-top: 8px;
+}
+
 .build-abilities:first-child,
-.build-empty:first-child {
+.build-empty:first-child,
+.build-hud:first-child {
   margin-top: 0;
 }
 
-.build-slot > h3,
 .build-abilities > h3 {
   margin-bottom: 3px;
   color: var(--muted);
@@ -860,27 +988,16 @@ input[type="range"]::-moz-range-thumb {
   font-size: 11px;
 }
 
-/* Item rows: 2 columns when the popover is wide enough; collapses to one for tiny builds. */
-.build-slot > ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
-  gap: 2px 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Abilities: crisp 2×2 under the item build (1–2 abilities still sit cleanly). */
+/* Abilities: crisp 2×2 under the item HUD. */
 .build-abilities > ul {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 10px;
+  gap: 2px 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.build-slot li,
 .build-abilities li {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) auto;
@@ -896,15 +1013,6 @@ input[type="range"]::-moz-range-thumb {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
-}
-
-.build-tier {
-  flex: none;
-  color: var(--muted);
-  font-family: var(--label);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
 }
 
 .build-pips {
@@ -962,6 +1070,16 @@ input[type="range"]::-moz-range-thumb {
 
 .player[data-player] {
   cursor: default;
+}
+
+/* Narrow producer panes: keep the HUD readable without horizontal overflow. */
+@media (max-width: 560px) {
+  .build-popover {
+    --build-tile: 32px;
+    --build-tile-active: 26px;
+    --build-tile-gap: 2px;
+    max-width: calc(100vw - 16px);
+  }
 }
 
 @media (max-width: 720px) {

@@ -9,7 +9,7 @@ import {
     abilityProgressFromUpgradeInfo,
     resolveAbilityProgress,
 } from '../../packages/sdk/build.js';
-import { itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml } from '../../packages/sdk/ui.js';
+import { itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml, hudPadCount } from '../../packages/sdk/ui.js';
 
 const WEAPON = { id: 26002154, name: 'Melee Charge', slot: 'weapon', tier: 2, cost: 1600 };
 const VITALITY = { id: 112198670, name: 'Spirit Shielding', slot: 'vitality', tier: 2, cost: 1600 };
@@ -436,35 +436,122 @@ test('ui.hitTestHero picks the closest portrait circle', () => {
     assert.equal(hitTestHero(hits, 0, 0), null);
 });
 
-test('buildBodyHtml dims locked abilities and keeps unlocked pips', () => {
+test('hudPadCount pads to min or the next full row', () => {
+    assert.equal(hudPadCount(0, 12, 6), 12);
+    assert.equal(hudPadCount(5, 12, 6), 12);
+    assert.equal(hudPadCount(12, 12, 6), 12);
+    assert.equal(hudPadCount(13, 12, 6), 18);
+    assert.equal(hudPadCount(14, 12, 6), 18);
+    assert.equal(hudPadCount(3, 4, 2), 4);
+    assert.equal(hudPadCount(5, 4, 2), 6);
+});
+
+test('buildBodyHtml renders Deadlock HUD 6×2 + 2×2 actives without category headers or tiers', () => {
     const emptyItems = { weapon: [], vitality: [], spirit: [], other: [] };
+    const ordered = [
+        { id: WEAPON.id, name: WEAPON.name, slot: 'weapon', tier: 2, cost: 1600, active: false },
+        { id: VITALITY.id, name: VITALITY.name, slot: 'vitality', tier: 2, cost: 1600, active: false },
+        { id: SPIRIT.id, name: SPIRIT.name, slot: 'spirit', tier: 2, cost: 1600, active: false },
+        { id: WARP_STONE.id, name: WARP_STONE.name, slot: 'vitality', tier: 3, cost: 3200, active: true },
+        { id: COMPONENT.id, name: COMPONENT.name, slot: 'weapon', tier: 1, cost: 800, active: false },
+    ];
+    const actives = ordered.filter((i) => i.active);
     const html = buildBodyHtml({
         hasData: true,
-        totalItems: 0,
+        totalItems: ordered.length,
         items: emptyItems,
+        orderedItems: ordered,
+        activeItems: actives,
         totalApSpent: 1,
         abilities: [
             { id: SIGNATURE.id, name: SIGNATURE.name, unlocked: false, tier: 0, apSpent: 0 },
             { id: ULTIMATE.id, name: ULTIMATE.name, unlocked: true, tier: 1, apSpent: 1 },
-            { id: 10116178, name: 'Sleep Dagger', tier: 0, apSpent: 0 }, // omitted unlocked → treat as unlocked
+            { id: 10116178, name: 'Sleep Dagger', tier: 0, apSpent: 0 },
             { id: 152191637, name: 'Hyper Beam', unlocked: false, tier: 0, apSpent: 0 },
         ],
     });
 
-    assert.match(html, /class="build-abilities"/);
-    assert.equal((html.match(/<li\b/g) || []).length, 4);
+    assert.match(html, /class="build-hud"/);
+    assert.match(html, /class="build-hud-items"/);
+    assert.match(html, /class="build-hud-actives"/);
+    assert.match(html, /class="build-hud-rule"/);
+    // No category headers or tier badges in the HUD.
+    assert.doesNotMatch(html, /build-slot|>Weapon<|>Vitality<|>Spirit<|>Other</);
+    assert.doesNotMatch(html, /build-tier|>T[1-4]</);
 
+    const mainBlock = html.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)[1];
+    assert.equal((mainBlock.match(/<li\b/g) || []).length, 12); // padded empty slots
+    assert.equal((mainBlock.match(/is-empty/g) || []).length, 7); // 12 - 5 filled
+    assert.match(html, /build-tile is-weapon/);
+    assert.match(html, /build-tile is-vitality/);
+    assert.match(html, /build-tile is-spirit/);
+    assert.match(html, new RegExp(`title="${WEAPON.name}"`));
+    assert.match(html, /aria-label="/);
+
+    const activeBlock = html.match(/<ul class="build-hud-actives">([\s\S]*?)<\/ul>/)[1];
+    assert.equal((activeBlock.match(/<li\b/g) || []).length, 4);
+    assert.match(html, /build-tile is-vitality is-active/);
+    assert.equal((activeBlock.match(/is-empty/g) || []).length, 3);
+
+    assert.match(html, /class="build-abilities"/);
     const lockedRows = [...html.matchAll(/<li class="is-locked">[\s\S]*?<\/li>/g)].map((m) => m[0]);
     assert.equal(lockedRows.length, 2);
     for (const row of lockedRows) {
         assert.match(row, /build-popover-locked">Locked</);
         assert.doesNotMatch(row, /build-pips/);
     }
-
-    // Two unlocked rows: explicit true + omitted unlocked — plain <li> with pips, no is-locked.
-    assert.equal((html.match(/<li>/g) || []).length, 2);
-    assert.match(html, /build-pips" data-tier="1"/);
-    assert.match(html, /build-pips" data-tier="0"/);
-    assert.equal((html.match(/build-popover-locked/g) || []).length, 2);
     assert.equal((html.match(/build-pips/g) || []).length, 2);
+});
+
+test('buildBodyHtml overflows >12 ordered items and >4 actives without dropping', () => {
+    const emptyItems = { weapon: [], vitality: [], spirit: [], other: [] };
+    const ordered = Array.from({ length: 14 }, (_, i) => ({
+        id: 9_000_000 + i,
+        name: `Item ${i + 1}`,
+        slot: i === 13 ? 'other' : 'weapon',
+        tier: 1,
+        cost: 500,
+        active: i >= 10,
+    }));
+    const actives = ordered.filter((i) => i.active);
+    assert.equal(actives.length, 4);
+
+    // Force 5 actives to check active overflow padding.
+    const fiveActives = [
+        ...actives,
+        { id: 9_000_200, name: 'Extra Active', slot: 'spirit', tier: 2, cost: 1600, active: true },
+    ];
+    const html = buildBodyHtml({
+        hasData: true,
+        totalItems: ordered.length,
+        items: emptyItems,
+        orderedItems: ordered,
+        activeItems: fiveActives,
+        totalApSpent: 0,
+        abilities: [],
+    });
+
+    const mainBlock = html.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)[1];
+    assert.equal((mainBlock.match(/<li\b/g) || []).length, 18); // next multiple of 6
+    assert.match(html, /Item 14/);
+    assert.match(html, /is-other/);
+    const activeBlock = html.match(/<ul class="build-hud-actives">([\s\S]*?)<\/ul>/)[1];
+    assert.equal((activeBlock.match(/<li\b/g) || []).length, 6); // next multiple of 2
+    assert.match(html, /Extra Active/);
+});
+
+test('buildBodyHtml empty / no-data fallbacks', () => {
+    assert.equal(buildBodyHtml({ hasData: false }), '<p class="build-empty">No item data for this match</p>');
+    assert.equal(
+        buildBodyHtml({
+            hasData: true,
+            totalItems: 0,
+            items: { weapon: [], vitality: [], spirit: [], other: [] },
+            orderedItems: [],
+            activeItems: [],
+            abilities: [],
+            totalApSpent: 0,
+        }),
+        '<p class="build-empty">No items bought yet</p>',
+    );
 });

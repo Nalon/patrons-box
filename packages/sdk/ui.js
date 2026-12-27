@@ -89,10 +89,25 @@ export function fit(element = document.body.firstElementChild) {
     return () => { observer.disconnect(); removeEventListener('resize', resize); };
 }
 
-const SLOT_LABELS = Object.freeze({ weapon: 'Weapon', vitality: 'Vitality', spirit: 'Spirit', other: 'Other' });
-const SLOT_ORDER = Object.freeze(['weapon', 'vitality', 'spirit', 'other']);
 const POPOVER_PAD = 8;
 const POPOVER_GAP = 10;
+const HUD_MAIN_MIN = 12;
+const HUD_MAIN_COLS = 6;
+const HUD_ACTIVE_MIN = 4;
+const HUD_ACTIVE_COLS = 2;
+const SLOT_CLASS = Object.freeze({
+    weapon: 'is-weapon',
+    vitality: 'is-vitality',
+    spirit: 'is-spirit',
+    other: 'is-other',
+});
+
+/** Pad a HUD grid to at least `min` cells, or the next full row when overflowing. */
+export function hudPadCount(count, min, columns) {
+    const n = Math.max(0, Number(count) || 0);
+    if (n <= min) return min;
+    return Math.ceil(n / columns) * columns;
+}
 
 /** @param {HTMLImageElement} img */
 function wireIconFallback(img) {
@@ -112,26 +127,72 @@ function buildIconHtml(id, name) {
 }
 
 /**
- * Inner HTML for the build popover body (items + abilities). Exported for unit tests.
+ * One filled HUD inventory / active square (icon + 404 glyph fallback).
+ * @param {{ id: number, name: string, slot?: string }} item
+ * @param {string} [extraClass]
+ */
+function buildTileHtml(item, extraClass = '') {
+    const slot = SLOT_CLASS[item.slot] || SLOT_CLASS.other;
+    const label = escape(item.name || 'Item');
+    const initial = escape((String(item.name || '?').trim().charAt(0) || '?').toUpperCase());
+    const src = itemIcon(item.id);
+    const icon = src
+        ? `<span class="build-tile-icon"><img src="${src}" alt="" decoding="async"><span class="build-tile-fallback" hidden aria-hidden="true">${initial}</span></span>`
+        : `<span class="build-tile-icon build-tile-fallback" aria-hidden="true">${initial}</span>`;
+    const cls = ['build-tile', slot, extraClass].filter(Boolean).join(' ');
+    return `<li class="${cls}" title="${label}" aria-label="${label}">${icon}</li>`;
+}
+
+/** Empty recessed HUD square. @param {string} [extraClass] */
+function emptyTileHtml(extraClass = '') {
+    const cls = ['build-tile', 'is-empty', extraClass].filter(Boolean).join(' ');
+    return `<li class="${cls}" aria-hidden="true"></li>`;
+}
+
+/**
+ * Pad `items` into a HUD grid list (filled tiles + empty recesses).
+ * @param {Array<{ id: number, name: string, slot?: string }>} items
+ * @param {number} min
+ * @param {number} columns
+ * @param {string} [extraClass]
+ */
+function hudTilesHtml(items, min, columns, extraClass = '') {
+    const list = Array.isArray(items) ? items : [];
+    const slots = hudPadCount(list.length, min, columns);
+    const parts = [];
+    for (let i = 0; i < slots; i++) {
+        parts.push(i < list.length ? buildTileHtml(list[i], extraClass) : emptyTileHtml(extraClass));
+    }
+    return parts.join('');
+}
+
+/**
+ * Inner HTML for the build popover body (Deadlock HUD item grid + abilities).
+ * Exported for unit tests.
  * @param {import('./build.js').buildAt extends Function ? ReturnType<typeof import('./build.js').buildAt> : never} build
  */
 export function buildBodyHtml(build) {
     if (!build.hasData) return `<p class="build-empty">No item data for this match</p>`;
-    const parts = [];
-    if (build.totalItems === 0) {
-        parts.push('<p class="build-empty">No items bought yet</p>');
-    } else {
-        for (const slot of SLOT_ORDER) {
-            const items = build.items[slot];
-            if (!items?.length) continue;
-            parts.push(`<section class="build-slot"><h3>${SLOT_LABELS[slot]}</h3><ul>${items.map((item) => {
-                const tier = item.tier != null && item.tier >= 1 && item.tier <= 4 ? `<span class="build-tier">T${item.tier}</span>` : '';
-                return `<li>${buildIconHtml(item.id, item.name)}<span class="build-item-name">${escape(item.name)}</span>${tier}</li>`;
-            }).join('')}</ul></section>`);
-        }
+
+    const ordered = Array.isArray(build.orderedItems) ? build.orderedItems : [];
+    const actives = Array.isArray(build.activeItems) ? build.activeItems : [];
+    const abilities = Array.isArray(build.abilities) ? build.abilities : [];
+
+    if (ordered.length === 0 && actives.length === 0 && abilities.length === 0) {
+        return `<p class="build-empty">No items bought yet</p>`;
     }
-    if (build.abilities.length) {
-        parts.push(`<section class="build-abilities"><h3>Abilities <span class="build-ap">${escape(String(build.totalApSpent))} AP</span></h3><ul>${build.abilities.map((ab) => {
+
+    const parts = [];
+    parts.push(
+        `<section class="build-hud" aria-label="Item build">`
+        + `<ul class="build-hud-items">${hudTilesHtml(ordered, HUD_MAIN_MIN, HUD_MAIN_COLS)}</ul>`
+        + `<div class="build-hud-rule" aria-hidden="true"></div>`
+        + `<ul class="build-hud-actives">${hudTilesHtml(actives, HUD_ACTIVE_MIN, HUD_ACTIVE_COLS, 'is-active')}</ul>`
+        + `</section>`,
+    );
+
+    if (abilities.length) {
+        parts.push(`<section class="build-abilities"><h3>Abilities <span class="build-ap">${escape(String(build.totalApSpent))} AP</span></h3><ul>${abilities.map((ab) => {
             // `unlocked === false` → dimmed Locked row (no pips). Omitted/true → full contrast + 0–3 pips.
             const locked = ab.unlocked === false;
             const trailing = locked
@@ -139,10 +200,9 @@ export function buildBodyHtml(build) {
                 : `<span class="build-pips" data-tier="${ab.tier}" title="T${ab.tier}" aria-label="Upgrade tier ${ab.tier}"><i></i><i></i><i></i></span>`;
             return `<li${locked ? ' class="is-locked"' : ''}>${buildIconHtml(ab.id, ab.name)}<span class="build-item-name">${escape(ab.name)}</span>${trailing}</li>`;
         }).join('')}</ul></section>`);
-    } else if (build.hasData && build.totalItems === 0) {
-        // empty items already announced; no abilities either — leave the empty line alone
     }
-    return parts.join('') || `<p class="build-empty">No items bought yet</p>`;
+
+    return parts.join('');
 }
 
 /**
