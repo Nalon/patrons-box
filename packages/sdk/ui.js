@@ -149,6 +149,11 @@ function emptyTileHtml(extraClass = '') {
     return `<li class="${cls}" aria-hidden="true"></li>`;
 }
 
+/** Locked flex main slot — same hatched treatment as unused active slots. */
+function lockedFlexTileHtml() {
+    return '<li class="build-tile is-empty is-locked" title="Locked flex slot" aria-label="Locked flex slot"></li>';
+}
+
 /**
  * Exactly `slots` tiles from `items` (slice + empty recesses; never overflow).
  * @param {Array<{ id: number, name: string, slot?: string }>} items
@@ -160,6 +165,25 @@ function hudFixedTilesHtml(items, slots, extraClass = '') {
     const parts = [];
     for (let i = 0; i < slots; i++) {
         parts.push(i < list.length ? buildTileHtml(list[i], extraClass) : emptyTileHtml(extraClass));
+    }
+    return parts.join('');
+}
+
+/**
+ * Strict 12-slot main grid: filled → unlocked empty → locked flex (hatched).
+ * @param {Array<{ id: number, name: string, slot?: string }>} items
+ * @param {number} unlockedMainSlots
+ */
+export function hudMainTilesHtml(items, unlockedMainSlots = HUD_MAIN_SLOTS) {
+    const list = Array.isArray(items) ? items.slice(0, HUD_MAIN_SLOTS) : [];
+    const unlocked = Number.isFinite(Number(unlockedMainSlots))
+        ? Math.max(0, Math.min(HUD_MAIN_SLOTS, Math.trunc(Number(unlockedMainSlots))))
+        : HUD_MAIN_SLOTS;
+    const parts = [];
+    for (let i = 0; i < HUD_MAIN_SLOTS; i++) {
+        if (i < list.length) parts.push(buildTileHtml(list[i]));
+        else if (i < unlocked) parts.push(emptyTileHtml());
+        else parts.push(lockedFlexTileHtml());
     }
     return parts.join('');
 }
@@ -178,7 +202,16 @@ export function resolveHudBuild(build) {
     const maxActiveSlots = build.maxActiveSlots === 5 || build.maxActiveSlots === 4
         ? build.maxActiveSlots
         : (isHolidayEvent ? 5 : 4);
-    return { isHolidayEvent, mainItems, holidayItems, activeItems, maxActiveSlots };
+    const unlockedMainSlots = Number.isFinite(Number(build.unlockedMainSlots))
+        ? Math.max(0, Math.min(HUD_MAIN_SLOTS, Math.trunc(Number(build.unlockedMainSlots))))
+        : HUD_MAIN_SLOTS;
+    const unlockedFlexSlots = Number.isFinite(Number(build.unlockedFlexSlots))
+        ? Math.max(0, Math.min(3, Math.trunc(Number(build.unlockedFlexSlots))))
+        : Math.max(0, unlockedMainSlots - 9);
+    return {
+        isHolidayEvent, mainItems, holidayItems, activeItems, maxActiveSlots,
+        unlockedMainSlots, unlockedFlexSlots,
+    };
 }
 
 /**
@@ -189,7 +222,9 @@ export function resolveHudBuild(build) {
 export function buildBodyHtml(build) {
     if (!build.hasData) return `<p class="build-empty">No item data for this match</p>`;
 
-    const { isHolidayEvent, mainItems, holidayItems, activeItems, maxActiveSlots } = resolveHudBuild(build);
+    const {
+        isHolidayEvent, mainItems, holidayItems, activeItems, maxActiveSlots, unlockedMainSlots,
+    } = resolveHudBuild(build);
     const abilities = Array.isArray(build.abilities) ? build.abilities : [];
     const orderedFallback = Array.isArray(build.orderedItems) ? build.orderedItems : [];
 
@@ -208,7 +243,7 @@ export function buildBodyHtml(build) {
     const parts = [];
     parts.push(
         `<section class="${hudClass}" aria-label="Item build">`
-        + `<ul class="build-hud-items">${hudFixedTilesHtml(mainItems, HUD_MAIN_SLOTS)}</ul>`
+        + `<ul class="build-hud-items">${hudMainTilesHtml(mainItems, unlockedMainSlots)}</ul>`
         + `<div class="build-hud-rule" aria-hidden="true"></div>`
         + `<ul class="${activeClass}">${hudFixedTilesHtml(activeItems, maxActiveSlots, 'is-active')}</ul>`
         + `</section>`,
@@ -285,7 +320,8 @@ export function hitTestHero(hits, x, y) {
 
 /**
  * Shared player-build hover popover for inspection / report pages (not OBS sources).
- * Loads `client.historyAll('items')` once per match and caches it so hover is instant.
+ * Loads `client.historyAll('items')` and `client.historyAll('game_events')` once per match
+ * (caches both; `game_events` soft-fails to null so flex unlocks default open).
  *
  * @param {import('./module.js').ModuleClient} client
  * @returns {{
@@ -305,6 +341,13 @@ export function hitTestHero(hits, x, y) {
 export function buildHover(client) {
     /** @type {Array<object>|null} */
     let records = null;
+    /**
+     * Cached `game_events` for flex unlocks.
+     * `null` = unavailable / fetch failed (buildAt defaults to 3 unlocked flex).
+     * Array (possibly empty) = stream present.
+     * @type {Array<object>|null}
+     */
+    let gameEvents = null;
     /** @type {string|null} */
     let cacheKey = null;
     /** @type {Promise<void>|null} */
@@ -323,27 +366,41 @@ export function buildHover(client) {
         return `${id}|${saved}|${location.search}`;
     };
 
-    const invalidate = () => { records = null; cacheKey = null; loading = null; hide(); };
+    const invalidate = () => {
+        records = null;
+        gameEvents = null;
+        cacheKey = null;
+        loading = null;
+        hide();
+    };
 
     const onMatch = () => invalidate();
     client.on?.('$match', onMatch);
     client.on?.('$reset', onMatch);
+
+    /** @param {string} item */
+    async function historyAllOrNull(item) {
+        try {
+            const next = await client.historyAll(item);
+            return Array.isArray(next) ? next : [...next];
+        } catch {
+            return null;
+        }
+    }
 
     async function ready() {
         const key = matchKey();
         if (records && cacheKey === key) return;
         if (loading) return loading;
         loading = (async () => {
-            try {
-                const next = await client.historyAll('items');
-                records = Array.isArray(next) ? next : [...next];
-                cacheKey = key;
-            } catch {
-                records = null;
-                cacheKey = key;
-            } finally {
-                loading = null;
-            }
+            const [itemsNext, eventsNext] = await Promise.all([
+                historyAllOrNull('items'),
+                historyAllOrNull('game_events'),
+            ]);
+            records = itemsNext;
+            gameEvents = eventsNext;
+            cacheKey = key;
+            loading = null;
         })();
         return loading;
     }
@@ -377,8 +434,11 @@ export function buildHover(client) {
 
         const paint = () => {
             if (shownPlayer !== playerId || shownClock !== clockKey) return;
-            const build = buildAt(records, playerId, atFinal ? null : clockKey);
             const info = client.players?.get?.(playerId);
+            const build = buildAt(records, playerId, atFinal ? null : clockKey, {
+                gameEvents,
+                team: info?.team ?? null,
+            });
             const hero = info?.hero;
             const name = info?.name || `Player ${playerId}`;
             const heroLabel = heroName(hero);
@@ -456,6 +516,7 @@ export function buildHover(client) {
         // ModuleClient has no off(); leaving the invalidate listeners is harmless after destroy
         // because hide/ready no-ops once the node is gone — still clear cache.
         records = null;
+        gameEvents = null;
         cacheKey = null;
         loading = null;
     }

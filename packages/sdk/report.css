@@ -929,7 +929,9 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: inset 0 0 0 1px var(--key-edge);
 }
 
-.build-tile.is-empty.is-active {
+/* Shared hatch for unused active slots and locked flex main slots (10–12). */
+.build-tile.is-empty.is-active,
+.build-tile.is-empty.is-locked {
   background:
     repeating-linear-gradient(
       -45deg,

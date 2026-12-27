@@ -75,6 +75,8 @@ test('report.css includes tokens.css and uses only variables that exist', () => 
     assert.match(css, /\.build-holiday\b/);
     assert.match(css, /\.build-holiday-items\b/);
     assert.match(css, /\.build-tile\b/);
+    assert.match(css, /\.build-tile\.is-empty\.is-locked\b/);
+    assert.match(css, /\.build-tile\.is-empty\.is-active\b/);
     assert.match(css, /grid-template-columns:\s*repeat\(6,/);
     assert.match(css, /grid-template-columns:\s*repeat\(2,/);
     assert.match(css, /grid-template-columns:\s*repeat\(3,/);

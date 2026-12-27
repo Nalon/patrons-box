@@ -13,7 +13,10 @@ import {
     unlockedFlexSlotsFromEvents,
     resolveUnlockedFlexSlots,
 } from '../../packages/sdk/build.js';
-import { itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml, hudCapCount } from '../../packages/sdk/ui.js';
+import {
+    itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml, hudCapCount,
+    hudMainTilesHtml, buildHover,
+} from '../../packages/sdk/ui.js';
 
 const WEAPON = { id: 26002154, name: 'Melee Charge', slot: 'weapon', tier: 2, cost: 1600 };
 const VITALITY = { id: 112198670, name: 'Spirit Shielding', slot: 'vitality', tier: 2, cost: 1600 };
@@ -743,4 +746,195 @@ test('buildBodyHtml empty / no-data fallbacks', () => {
         }),
         '<p class="build-empty">No items bought yet</p>',
     );
+});
+
+/** Count locked flex tiles in the 6×2 main HUD grid. */
+function lockedFlexInMain(html) {
+    const main = html.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)?.[1] ?? '';
+    const locked = (main.match(/title="Locked flex slot"/g) || []).length;
+    const aria = (main.match(/aria-label="Locked flex slot"/g) || []).length;
+    assert.equal(locked, aria, 'title and aria-label counts must match');
+    return locked;
+}
+
+/** Plain empty recesses in the main grid (unlocked, not hatched-locked). */
+function plainEmptyInMain(html) {
+    const main = html.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)?.[1] ?? '';
+    const empties = [...main.matchAll(/<li class="([^"]*)"/g)]
+        .map((m) => m[1])
+        .filter((cls) => cls.includes('is-empty') && !cls.includes('is-locked'));
+    return empties.length;
+}
+
+function syntheticBuild(overrides = {}) {
+    return {
+        hasData: true,
+        totalItems: 2,
+        items: { weapon: [], vitality: [], spirit: [], other: [] },
+        orderedItems: [
+            { id: WEAPON.id, name: WEAPON.name, slot: 'weapon', tier: 2, cost: 1600, active: false, holiday: false },
+            { id: SPIRIT.id, name: SPIRIT.name, slot: 'spirit', tier: 2, cost: 1600, active: false, holiday: false },
+        ],
+        mainItems: [
+            { id: WEAPON.id, name: WEAPON.name, slot: 'weapon', tier: 2, cost: 1600, active: false, holiday: false },
+            { id: SPIRIT.id, name: SPIRIT.name, slot: 'spirit', tier: 2, cost: 1600, active: false, holiday: false },
+        ],
+        holidayItems: [],
+        activeItems: [],
+        maxActiveSlots: 4,
+        isHolidayEvent: false,
+        unlockedFlexSlots: 3,
+        unlockedMainSlots: 12,
+        abilities: [{ id: SIGNATURE.id, name: SIGNATURE.name, unlocked: true, tier: 0, apSpent: 0 }],
+        totalApSpent: 0,
+        ...overrides,
+    };
+}
+
+test('hudMainTilesHtml: 0 flex unlocked → 3 hatched locked flex slots in 10–12', () => {
+    const html = `<ul class="build-hud-items">${hudMainTilesHtml([
+        { id: WEAPON.id, name: WEAPON.name, slot: 'weapon' },
+        { id: SPIRIT.id, name: SPIRIT.name, slot: 'spirit' },
+    ], 9)}</ul>`;
+    assert.equal((html.match(/<li\b/g) || []).length, 12);
+    assert.equal(lockedFlexInMain(html), 3);
+    assert.equal(plainEmptyInMain(html), 7); // slots 3–9 unlocked empty
+    assert.match(html, /class="build-tile is-empty is-locked"/);
+});
+
+test('buildBodyHtml: 0 / 1 / 2 / 3 flex unlocked → remaining locked flex hatched', () => {
+    const zero = buildBodyHtml(syntheticBuild({ unlockedFlexSlots: 0, unlockedMainSlots: 9 }));
+    assert.equal(lockedFlexInMain(zero), 3);
+    assert.equal(plainEmptyInMain(zero), 7);
+    assert.match(zero, /title="Locked flex slot"/);
+    assert.match(zero, /aria-label="Locked flex slot"/);
+
+    const one = buildBodyHtml(syntheticBuild({ unlockedFlexSlots: 1, unlockedMainSlots: 10 }));
+    assert.equal(lockedFlexInMain(one), 2);
+    assert.equal(plainEmptyInMain(one), 8);
+
+    const two = buildBodyHtml(syntheticBuild({ unlockedFlexSlots: 2, unlockedMainSlots: 11 }));
+    assert.equal(lockedFlexInMain(two), 1);
+    assert.equal(plainEmptyInMain(two), 9);
+
+    const three = buildBodyHtml(syntheticBuild({ unlockedFlexSlots: 3, unlockedMainSlots: 12 }));
+    assert.equal(lockedFlexInMain(three), 0);
+    assert.equal(plainEmptyInMain(three), 10);
+});
+
+test('buildBodyHtml: omitted unlockedMainSlots defaults to 12 (legacy / synthetic)', () => {
+    const html = buildBodyHtml(syntheticBuild({
+        unlockedFlexSlots: undefined,
+        unlockedMainSlots: undefined,
+    }));
+    assert.equal(lockedFlexInMain(html), 0);
+    assert.equal(plainEmptyInMain(html), 10);
+});
+
+test('ui.buildHover fetches/caches game_events and soft-fails to null', async (t) => {
+    const items = [row({
+        type: 'item_changed', changeName: 'added', itemType: 'upgrade',
+        item: WEAPON.id, name: WEAPON.name, slot: 'weapon',
+    })];
+
+    /** Minimal DOM so buildHover can mount its popover node. */
+    function el() {
+        const node = {
+            className: '',
+            hidden: false,
+            style: {},
+            children: [],
+            parent: null,
+            attributes: new Map(),
+            setAttribute(k, v) { this.attributes.set(k, v); },
+            removeAttribute(k) {
+                if (k === 'style') this.style = {};
+                this.attributes.delete(k);
+            },
+            appendChild(child) {
+                child.parent = this;
+                this.children.push(child);
+                return child;
+            },
+            remove() {
+                if (!this.parent) return;
+                this.parent.children = this.parent.children.filter((c) => c !== this);
+                this.parent = null;
+            },
+            replaceChildren() { this.children = []; this.innerHTML = ''; },
+            querySelectorAll() { return []; },
+            getBoundingClientRect() {
+                return { width: 200, height: 100, left: 0, top: 0, right: 200, bottom: 100 };
+            },
+        };
+        Object.defineProperty(node, 'innerHTML', {
+            get() { return this._html || ''; },
+            set(v) { this._html = String(v); },
+        });
+        return node;
+    }
+
+    const prevDoc = globalThis.document;
+    const prevLoc = globalThis.location;
+    const body = el();
+    globalThis.document = {
+        createElement: () => el(),
+        body,
+        documentElement: { clientWidth: 1280, clientHeight: 800 },
+    };
+    globalThis.location = { search: '' };
+    t.after(() => {
+        if (prevDoc === undefined) delete globalThis.document;
+        else globalThis.document = prevDoc;
+        if (prevLoc === undefined) delete globalThis.location;
+        else globalThis.location = prevLoc;
+    });
+
+    const calls = [];
+    const hover = buildHover({
+        match: { id: 'flex-demo', folder: 'flex-demo', saved: '1' },
+        players: new Map([[1, { name: 'Test', hero: 1, team: 2 }]]),
+        on() {},
+        async historyAll(item) {
+            calls.push(item);
+            if (item === 'items') return items;
+            if (item === 'game_events') {
+                return [{ type: 'game_event', gameEvent: 'FlexSlotUnlocked', team: 2, clock: 120, tick: 100 }];
+            }
+            throw new Error(`unexpected ${item}`);
+        },
+    });
+    t.after(() => hover.destroy());
+
+    await hover.ready();
+    assert.deepEqual([...calls].sort(), ['game_events', 'items']);
+    calls.length = 0;
+    await hover.ready(); // cache hit
+    assert.deepEqual(calls, []);
+
+    hover.show(1, { clock: 60 }); // 0 flex unlocked at clock 60 → locked flex tiles
+    const earlyHtml = body.children[0].innerHTML;
+    assert.match(earlyHtml, /Locked flex slot/);
+    assert.equal(lockedFlexInMain(earlyHtml), 3);
+
+    hover.destroy();
+
+    // Soft-fail: game_events rejects → null (buildAt defaults to 3 flex / 12 main).
+    const failCalls = [];
+    const hoverFail = buildHover({
+        match: { id: 'no-events', folder: 'no-events', saved: '1' },
+        players: new Map([[1, { name: 'Solo', hero: 1, team: 2 }]]),
+        on() {},
+        async historyAll(item) {
+            failCalls.push(item);
+            if (item === 'items') return items;
+            if (item === 'game_events') throw new Error('stream missing');
+            throw new Error(`unexpected ${item}`);
+        },
+    });
+    t.after(() => hoverFail.destroy());
+    await hoverFail.ready();
+    assert.deepEqual([...failCalls].sort(), ['game_events', 'items']);
+    hoverFail.show(1, { clock: null });
+    assert.doesNotMatch(body.children[0].innerHTML, /Locked flex slot/);
 });

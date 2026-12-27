@@ -61,11 +61,12 @@ if (player != null) hover.show(player, { clock: view.clock, anchor: { clientX, c
 else hover.hide();
 ```
 
-- Loads `m.historyAll('items')` once per match and caches it (invalidates on `$match` / `$reset`).
+- Loads `m.historyAll('items')` and `m.historyAll('game_events')` once per match and caches them (invalidates on `$match` / `$reset`). If `game_events` is unavailable, flex unlocks default to fully open (`unlockedMainSlots: 12`).
 - Header: hero portrait + player/hero name + context (`Final build` or `Build at 2:01`).
 - Item HUD (Deadlock inventory layout, no category headers or tier badges):
-  - Normal matches (`!isHolidayEvent`): strictly a 6×2 grid from `mainItems.slice(0, 12)` beside a 2×2 active grid from `activeItems.slice(0, 4)`. No overflow row; unused slots are empty recessed / hatched squares.
-  - Holiday-event matches (`isHolidayEvent`): the same 6×2 main grid beside **5** active slots (`maxActiveSlots === 5`) in a 3×2 grid (3 on top, 2 on bottom — no 6th cell), plus a `Holiday` micro-header and 4-slot row from `holidayItems.slice(0, 4)` between the item HUD and abilities.
+  - Main grid is always 6×2 (12 squares). Heroes start with **9** base slots; up to **3** flex slots unlock via team `FlexSlotUnlocked` events. Unlocked empty slots are recessed dark squares; locked flex slots (`index >= unlockedMainSlots`) use the same hatched style as unused active slots (`title` / `aria-label` `Locked flex slot`).
+  - Normal matches (`!isHolidayEvent`): 2×2 active grid from `activeItems.slice(0, 4)`.
+  - Holiday-event matches (`isHolidayEvent`): **5** active slots in a 3×2 grid (3 on top, 2 on bottom — no 6th cell), plus a `Holiday` micro-header and 4-slot row from `holidayItems.slice(0, 4)` between the item HUD and abilities.
 - Abilities underneath with official icons and `{totalApSpent} AP`. Unlocked abilities show 0–3 upgrade pips; locked (`unlocked === false`) abilities stay in the 2×2 grid but render dimmed with a `Locked` label instead of pips.
 - Empty: `No item data for this match` when `!hasData`; `No items bought yet` when `hasData` and there are no items or abilities.
 - Viewport-clamped via CSSOM `left`/`top` (no static inline `style` attributes; `pointer-events: none` so leaving the trigger dismisses immediately).
