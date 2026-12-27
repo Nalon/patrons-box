@@ -13,7 +13,7 @@ const MOVERS = new Set(['positions', 'urn', 'troopers', 'trooper_map_0', 'troope
 
 export const LAYERS = ['showPatron', 'showWeakenedPatron', 'showShrines', 'showZiplines', 'showWalkers', 'showGuardians', 'showBaseGuardians',
     'showShops', 'showCamps', 'showSinners', 'showBuffs', 'showSecretShops', 'showMidBoss', 'showRejuvenator', 'showRift', 'showTroopers',
-    'showRiftTroopers', 'showUrn', 'showRemMinions', 'showAllies', 'showEnemies', 'showDestroyed'];
+    'showRiftTroopers', 'showUrn', 'showRemMinions', 'showAllies', 'showEnemies', 'showDestroyed', 'showHealthBars'];
 
 /** Match states in which more of the match is still to come. */
 const GROWING = new Set(['starting', 'waiting', 'streaming', 'replaying']);

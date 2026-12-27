@@ -249,7 +249,8 @@ test('waiting imports can be removed from the queue, started ones cannot', async
     const { batchId } = await batch.json();
     const ids = async () => (await server.get('/api/matches/import-queue')).queue.map((row) => row.matchId);
     assert.equal((await post('import-remove', { items: [{ batchId, matchId: '829' }] })).removed, 1);
-    assert.deepEqual(await ids(), all.filter((id) => id !== '829'));
+    // importQueueStatus is newest-first; the batch was enqueued oldest→newest as `all`.
+    assert.deepEqual(await ids(), all.filter((id) => id !== '829').toReversed());
     const again = await fetch(`${server.base}/api/import-remove`, { method: 'POST', body: JSON.stringify({ items: [{ batchId, matchId: '829' }, { batchId, matchId: '801' }] }) });
     assert.equal(again.status, 400, 'a removed or started import is refused');
     assert.ok((await post('import-remove', { all: true })).removed >= 1);

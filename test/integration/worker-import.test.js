@@ -31,7 +31,8 @@ async function prepare(t, ids, { modules = bundled } = {}) {
         assert.equal(response.status, status, result.error);
         return result;
     };
-    app.job = async (id) => (await app.server.get('/api/matches/import-queue')).queue.findLast(({ matchId }) => matchId === String(id));
+    // importQueueStatus is newest-first, so the first row for a matchId is the latest attempt.
+    app.job = async (id) => (await app.server.get('/api/matches/import-queue')).queue.find(({ matchId }) => matchId === String(id));
     app.until = async (check, message) => {
         for (let attempt = 0; attempt < 600; attempt++) {
             const result = await check();

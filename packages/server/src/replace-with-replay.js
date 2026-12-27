@@ -45,6 +45,26 @@ function jobsOf(app) {
     return app.replaceJobs ??= [];
 }
 
+/** Monotonic enqueue sequence for newest-first display ties (same `enqueuedAt`). */
+export function nextQueueSeq(app) {
+    return app._queueSeq = (app._queueSeq || 0) + 1;
+}
+
+/**
+ * Sort combined import + replace rows newest-first and strip the internal `_seq`.
+ * Execution order of `app.importQueue` stays FIFO; this only affects status payloads.
+ * @param {object[]} rows
+ */
+export function orderImportQueueStatus(rows) {
+    return [...rows]
+        .sort((a, b) => (b.enqueuedAt ?? 0) - (a.enqueuedAt ?? 0) || (b._seq ?? 0) - (a._seq ?? 0))
+        .map((row) => {
+            const out = { ...row };
+            delete out._seq;
+            return out;
+        });
+}
+
 /**
  * Map a replace-with-replay stage onto the import-queue status vocabulary.
  * @param {string} stage
@@ -57,7 +77,7 @@ export function replaceStageStatus(stage) {
 /** Public import-queue rows for active and recently finished replace jobs. */
 export function replaceJobsStatus(app) {
     pruneReplaceJobs(app);
-    return jobsOf(app).map(({ folder, matchId, mode, status, stage, received, total, error, enqueuedAt, updatedAt }) => ({
+    return jobsOf(app).map(({ folder, matchId, mode, status, stage, received, total, error, enqueuedAt, updatedAt, _seq }) => ({
         kind: 'replace',
         folder,
         matchId,
@@ -69,6 +89,7 @@ export function replaceJobsStatus(app) {
         error: error ?? null,
         enqueuedAt,
         updatedAt,
+        _seq,
     }));
 }
 
@@ -106,6 +127,7 @@ function trackReplaceJob(app, folder, matchId, progress, { forceBroadcast = fals
             error: progress.error ?? null,
             enqueuedAt: now,
             updatedAt: now,
+            _seq: nextQueueSeq(app),
             _lastQueueBroadcast: 0,
         };
         app.replaceJobs.push(job);
@@ -120,6 +142,7 @@ function trackReplaceJob(app, folder, matchId, progress, { forceBroadcast = fals
             error: progress.error ?? null,
             enqueuedAt: now,
             updatedAt: now,
+            _seq: nextQueueSeq(app),
             _lastQueueBroadcast: 0,
         });
     } else {

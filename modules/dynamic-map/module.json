@@ -484,6 +484,14 @@
       "type": "boolean",
       "default": true,
       "group": "Units"
+    },
+    {
+      "key": "showHealthBars",
+      "label": "Player health bars",
+      "type": "boolean",
+      "default": true,
+      "group": "Units",
+      "hint": "A compact bar under each alive hero portrait on the minimap."
     }
   ],
   "inspection": {
