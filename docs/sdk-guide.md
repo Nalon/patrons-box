@@ -19,15 +19,15 @@ The values are the app’s own (`packages/ui/src/styles/tokens.css`), and `test/
 
 ## Hero and item names
 
-`ui.heroName` and `ui.itemName` read `packages/sdk/name-table.js`. It is generated from the tables in `packages/core/src/extract/`, so don’t edit it. After a game patch run `npm run data:heroes` and `npm run data:items`; both download the community Deadlock API’s public lists and rewrite it.
+`ui.heroName` and `ui.itemName` read `packages/sdk/name-table.js`. It is generated from the tables in `packages/core/src/extract/`, so don’t edit it. After a game patch run `npm run data:heroes` and `npm run data:items`; both download the community Deadlock API’s public lists and rewrite them (and `packages/sdk/item-lookup.js` for shop meta / ability kinds).
 
 ## Player build at a match clock (`ui.buildAt`)
 
 `ui.buildAt(records, player, clock?)` (also `/sdk/build.js`) reconstructs one player's shop inventory and ability upgrades from `items` history (`m.history('items')` / `m.historyAll('items')`).
 
 - `clock == null` / `undefined` → end-of-match build; otherwise keep rows with `record.clock == null` or `record.clock <= clock`.
-- Shop ownership comes from `item_changed` (`changeName` `added` / `removed`) and CDN/live `ability_added` / `ability_removed` with `itemType === 'upgrade'` (plus `ability_removed` without `itemType` when the entity is a tracked shop item). Owned items are keyed by unsigned item id so the paired `item_changed` + `ability_added` edges never duplicate. Do **not** also apply `item_purchased` / `item_sold`.
-- Active items are grouped by `slot` (`weapon` / `vitality` / `spirit`, plus `other`). Missing names fall back to `ui.itemName(id)`.
+- Shop ownership comes from `item_changed` (`changeName` `added` / `removed`) and CDN/live `ability_added` / `ability_removed` with `itemType === 'upgrade'` (plus `ability_removed` without `itemType` when the entity is a tracked shop item). Owned items are keyed by unsigned item id so the paired `item_changed` + `ability_added` edges never duplicate; updates mutate in place so **purchase order** is preserved. Do **not** also apply `item_purchased` / `item_sold`.
+- Each `BuildItem` includes `active` from `SHOP_META.active` (or a boolean fixture `record.active`). `orderedItems` is every owned item in purchase order (never capped, including special/event `other` rows); `activeItems` is that list filtered to actives. Slot groups (`items.weapon` / `.vitality` / `.spirit` / `.other`) stay for callers that still group by category. Missing names fall back to `ui.itemName(id)`.
 - Abilities: track `ability_added` / `ability_state` / `ability_removed` for hero-build abilities (`signature` / `ultimate`). Innate, melee, zipline, and other non-AP kinds are filtered out. Prefer `upgradeInfo` bits 16–19 for `{ unlocked, tier }` so locked (`bits === 0`) stays distinct from unlocked T0 (`bits === 1`); `ability_state` often omits `itemType` / `upgradeInfo` and carries prior state forward. AP costs: `0→0`, `1→1`, `2→3`, `3→8`.
 - `hasData` is `false` when `records` is null/undefined/empty (e.g. a selective extract without `items`).
 
@@ -35,7 +35,8 @@ The values are the app’s own (`packages/ui/src/styles/tokens.css`), and `test/
 import { ui } from '/sdk/module.js';
 const records = await m.historyAll('items');
 const build = ui.buildAt(records, player, m.match?.displayClock);
-// build.items.weapon / .vitality / .spirit / .other
+// build.orderedItems / build.activeItems — purchase order (HUD layout)
+// build.items.weapon / .vitality / .spirit / .other — slot groups (compat)
 // build.abilities[{ id, name, unlocked, tier, apSpent }], build.totalApSpent, build.hasData
 ```
 

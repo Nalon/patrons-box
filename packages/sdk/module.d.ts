@@ -277,6 +277,11 @@ export interface BuildItem {
     tier: number | null;
     /** Listed soul cost, or null when unknown. */
     cost: number | null;
+    /**
+     * True for active/activatable shop items (`SHOP_META.active` / fixture `record.active`).
+     * Passive items are `false`. Used to split the in-game 6×2 main grid from the 2×2 actives.
+     */
+    active: boolean;
 }
 
 /** One hero ability in a reconstructed player build (`ui.buildAt`). */
@@ -304,6 +309,13 @@ export interface PlayerBuild {
         spirit: BuildItem[];
         other: BuildItem[];
     };
+    /**
+     * Every owned shop item in exact purchase order (Map insertion order), including
+     * special/event/`other` items. Never capped — inventories over 12 stay complete.
+     */
+    orderedItems: BuildItem[];
+    /** `orderedItems` filtered to `active === true`, still in purchase order. */
+    activeItems: BuildItem[];
     totalItems: number;
     abilities: BuildAbility[];
     totalApSpent: number;

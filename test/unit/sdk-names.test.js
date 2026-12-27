@@ -1,17 +1,38 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { nameTable } from '../../packages/cli/lib/sdk-names.mjs';
+import { itemLookup, nameTable } from '../../packages/cli/lib/sdk-names.mjs';
+import { shopMeta } from '../../packages/sdk/item-lookup.js';
 import { heroName, itemName } from '../../packages/sdk/ui.js';
 
 const read = (file) => readFileSync(new URL(`../../packages/${file}`, import.meta.url), 'utf8');
 const { heroes } = JSON.parse(read('core/src/extract/hero-names.json'));
-const { items } = JSON.parse(read('core/src/extract/item-names.json'));
+const itemTable = JSON.parse(read('core/src/extract/item-names.json'));
+const { items } = itemTable;
 
 const NOTHING = [undefined, null, '', '   ', 0, '0', NaN, Infinity, 1.5, true, false, {}, []];
 
 test('the SDK name table is up to date with the tables in packages/core', () => {
     assert.equal(read('sdk/name-table.js').replaceAll('\r\n', '\n'), nameTable(), 'run npm run data:heroes or npm run data:items');
+});
+
+test('the SDK item lookup is up to date and marks active shop items', () => {
+    assert.equal(
+        read('sdk/item-lookup.js').replaceAll('\r\n', '\n'),
+        itemLookup(itemTable),
+        'run npm run data:items',
+    );
+    // Active items keep active:true in SHOP_META; passives omit the field.
+    for (const name of ['Warp Stone', 'Majestic Leap', 'Cold Front', 'Echo Shard', 'Refresher', 'Cursed Relic']) {
+        const row = items.find((item) => item.name === name);
+        assert.ok(row, name);
+        assert.equal(row.active, true, name);
+        assert.equal(shopMeta(row.id)?.active, true, name);
+    }
+    const passive = items.find((item) => item.name === 'Leech');
+    assert.ok(passive);
+    assert.equal(passive.active, false);
+    assert.equal(shopMeta(passive.id)?.active, undefined);
 });
 
 test('every hero and item in the tables resolves by ID and by internal name', () => {

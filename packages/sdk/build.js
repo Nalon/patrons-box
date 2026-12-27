@@ -150,6 +150,8 @@ export function isBuildAbility(id, hints = {}) {
 function emptyBuild(hasData) {
     return {
         items: { weapon: [], vitality: [], spirit: [], other: [] },
+        orderedItems: [],
+        activeItems: [],
         totalItems: 0,
         abilities: [],
         totalApSpent: 0,
@@ -169,6 +171,8 @@ function resolveName(record, id) {
 /**
  * Upsert a shop item keyed by unsigned item id. Entity is tracked separately so
  * `item_changed` (no entity) and `ability_added` (with entity) never duplicate.
+ * Updating an already-owned id mutates in place so Map insertion (purchase) order
+ * is preserved — never delete+reinsert or move the entry to the end.
  * @param {object} record
  * @param {Map<number, object>} ownedItems
  * @param {Map<number, number>} entityToItemId
@@ -181,15 +185,29 @@ function upsertItem(record, ownedItems, entityToItemId) {
     const prev = ownedItems.get(id);
     const slotRaw = record.slot ?? prev?.slot ?? meta.slot;
     const slot = slotRaw === 'weapon' || slotRaw === 'vitality' || slotRaw === 'spirit' ? slotRaw : 'other';
-    const entry = {
-        id,
-        name: resolveName(record, id) || prev?.name || String(id),
-        slot,
-        tier: asInt(record.tier) ?? prev?.tier ?? asInt(meta.tier) ?? null,
-        cost: asInt(record.cost) ?? prev?.cost ?? asInt(meta.cost) ?? null,
-        entity: entity ?? prev?.entity ?? null,
-    };
-    ownedItems.set(id, entry);
+    const active = typeof record.active === 'boolean'
+        ? record.active
+        : Boolean(prev?.active ?? meta.active);
+    const name = resolveName(record, id) || prev?.name || String(id);
+    const tier = asInt(record.tier) ?? prev?.tier ?? asInt(meta.tier) ?? null;
+    const cost = asInt(record.cost) ?? prev?.cost ?? asInt(meta.cost) ?? null;
+
+    /** @type {object} */
+    let entry;
+    if (prev) {
+        // Mutate in place — Map.set on an existing key also keeps order, but
+        // avoiding reassignment makes the purchase-order contract explicit.
+        prev.name = name;
+        prev.slot = slot;
+        prev.tier = tier;
+        prev.cost = cost;
+        prev.active = active;
+        entry = prev;
+    } else {
+        entry = { id, name, slot, tier, cost, active, entity: null };
+        ownedItems.set(id, entry);
+    }
+
     if (entity != null) {
         // If this entity previously pointed at a different id, drop that mapping.
         const previousId = entityToItemId.get(entity);
@@ -259,6 +277,8 @@ function removeShopEntity(entity, ownedItems, entityToItemId) {
  * @param {number|null|undefined} [clock] Match seconds. `null`/`undefined` → end-of-match; otherwise keep rows with `record.clock == null` or `record.clock <= clock`.
  * @returns {{
  *   items: { weapon: object[], vitality: object[], spirit: object[], other: object[] },
+ *   orderedItems: object[],
+ *   activeItems: object[],
  *   totalItems: number,
  *   abilities: Array<{ id: number, name: string, unlocked: boolean, tier: 0|1|2|3, apSpent: number }>,
  *   totalApSpent: number,
@@ -399,16 +419,22 @@ export function buildAt(records, player, clock) {
 
     /** @type {{ weapon: object[], vitality: object[], spirit: object[], other: object[] }} */
     const grouped = { weapon: [], vitality: [], spirit: [], other: [] };
+    /** @type {object[]} */
+    const orderedItems = [];
     for (const entry of ownedItems.values()) {
         const slot = SLOT_KEYS.includes(entry.slot) ? entry.slot : 'other';
-        grouped[slot].push({
+        const item = {
             id: entry.id,
             name: entry.name,
             slot,
             tier: entry.tier,
             cost: entry.cost,
-        });
+            active: Boolean(entry.active),
+        };
+        orderedItems.push(item);
+        grouped[slot].push(item);
     }
+    const activeItems = orderedItems.filter((item) => item.active);
 
     const abilityList = [...abilities.values()].map((row) => {
         const tier = normalizeAbilityTier(row.tier) ?? 0;
@@ -422,11 +448,13 @@ export function buildAt(records, player, clock) {
         };
     });
 
-    const totalItems = SLOT_KEYS.reduce((sum, slot) => sum + grouped[slot].length, 0);
+    const totalItems = orderedItems.length;
     const totalApSpent = abilityList.reduce((sum, row) => sum + row.apSpent, 0);
 
     return {
         items: grouped,
+        orderedItems,
+        activeItems,
         totalItems,
         abilities: abilityList,
         totalApSpent,

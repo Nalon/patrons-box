@@ -16,6 +16,9 @@ const VITALITY = { id: 112198670, name: 'Spirit Shielding', slot: 'vitality', ti
 const SPIRIT = { id: 7409189, name: 'Improved Spirit', slot: 'spirit', tier: 2, cost: 1600 };
 const COMPONENT = { id: 668299740, name: 'Rapid Rounds', slot: 'weapon', tier: 1, cost: 800 };
 const LEECH = { id: 865846625, name: 'Leech', slot: 'vitality', tier: 4, cost: 6400 };
+const WARP_STONE = { id: 3270001687, name: 'Warp Stone', slot: 'vitality', tier: 3, cost: 3200 };
+const COLD_FRONT = { id: 1976391348, name: 'Cold Front', slot: 'spirit', tier: 2, cost: 1600 };
+const MAJESTIC_LEAP = { id: 600033864, name: 'Majestic Leap', slot: 'vitality', tier: 3, cost: 3200 };
 const SIGNATURE = { id: 11154161, name: 'Hex-Lined Snap Trap', className: 'ability_priest_beartrap' };
 const ULTIMATE = { id: 100068731, name: 'Magnetic Flux', className: 'ability_wrecker_ultimate' };
 const INNATE_ZIP = { id: 875395762, name: null, className: 'citadel_ability_zipline_boost' };
@@ -37,6 +40,8 @@ test('empty / missing records → hasData: false', () => {
         const build = buildAt(records, 1);
         assert.equal(build.hasData, false);
         assert.equal(build.totalItems, 0);
+        assert.deepEqual(build.orderedItems, []);
+        assert.deepEqual(build.activeItems, []);
         assert.equal(build.abilities.length, 0);
         assert.equal(build.totalApSpent, 0);
     }
@@ -149,6 +154,96 @@ test('(c) upgrade consumes base component → only higher-tier item remains', ()
     assert.equal(build.items.weapon.length, 1);
     assert.equal(build.items.weapon[0].id, WEAPON.id);
     assert.equal(build.items.weapon.filter((i) => i.id === COMPONENT.id).length, 0);
+});
+
+test('purchase order is preserved across paired upserts, sells, and component upgrades', () => {
+    const records = [
+        // Buy WEAPON then SPIRIT; paired ability_added must not reshuffle.
+        row({ type: 'item_changed', tick: 10, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost }),
+        row({ type: 'ability_added', tick: 10, clock: 10, itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, entity: 1 }),
+        row({ type: 'item_changed', tick: 20, clock: 20, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost }),
+        row({ type: 'ability_added', tick: 20, clock: 20, itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, entity: 2 }),
+        // Component then consume into VITALITY (new id appends at end after SPIRIT).
+        row({ type: 'item_changed', tick: 30, clock: 30, changeName: 'added', itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot, tier: 1, cost: 800 }),
+        row({ type: 'ability_added', tick: 30, clock: 30, itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot, entity: 3 }),
+        row({ type: 'item_changed', tick: 40, clock: 40, changeName: 'removed', itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name }),
+        row({ type: 'ability_removed', tick: 40, clock: 40, item: COMPONENT.id, name: COMPONENT.name, entity: 3 }),
+        row({ type: 'item_changed', tick: 40, clock: 40, changeName: 'added', itemType: 'upgrade', item: VITALITY.id, name: VITALITY.name, slot: VITALITY.slot, tier: VITALITY.tier, cost: VITALITY.cost }),
+        row({ type: 'ability_added', tick: 40, clock: 40, itemType: 'upgrade', item: VITALITY.id, name: VITALITY.name, slot: VITALITY.slot, entity: 4 }),
+        // Sell WEAPON (first purchase) — SPIRIT stays ahead of VITALITY.
+        row({ type: 'item_changed', tick: 50, clock: 50, changeName: 'removed', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name }),
+        row({ type: 'ability_removed', tick: 50, clock: 50, item: WEAPON.id, name: WEAPON.name, entity: 1 }),
+        // Late metadata update for SPIRIT must not move it to the end.
+        row({ type: 'ability_added', tick: 60, clock: 60, itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost, entity: 2 }),
+    ];
+
+    assert.deepEqual(buildAt(records, 1, 20).orderedItems.map((i) => i.id), [WEAPON.id, SPIRIT.id]);
+    assert.deepEqual(buildAt(records, 1, 40).orderedItems.map((i) => i.id), [WEAPON.id, SPIRIT.id, VITALITY.id]);
+    const end = buildAt(records, 1);
+    assert.deepEqual(end.orderedItems.map((i) => i.id), [SPIRIT.id, VITALITY.id]);
+    assert.equal(end.totalItems, 2);
+});
+
+test('active flag from SHOP_META fills item.active and activeItems in purchase order', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost }),
+        row({ type: 'item_changed', tick: 2, clock: 20, changeName: 'added', itemType: 'upgrade', item: WARP_STONE.id, name: WARP_STONE.name, slot: WARP_STONE.slot, tier: WARP_STONE.tier, cost: WARP_STONE.cost }),
+        row({ type: 'item_changed', tick: 3, clock: 30, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost }),
+        row({ type: 'item_changed', tick: 4, clock: 40, changeName: 'added', itemType: 'upgrade', item: COLD_FRONT.id, name: COLD_FRONT.name, slot: COLD_FRONT.slot, tier: COLD_FRONT.tier, cost: COLD_FRONT.cost }),
+        row({ type: 'ability_added', tick: 4, clock: 40, itemType: 'upgrade', item: COLD_FRONT.id, name: COLD_FRONT.name, slot: COLD_FRONT.slot, entity: 9 }),
+        row({ type: 'item_changed', tick: 5, clock: 50, changeName: 'added', itemType: 'upgrade', item: MAJESTIC_LEAP.id, name: MAJESTIC_LEAP.name, slot: MAJESTIC_LEAP.slot, tier: MAJESTIC_LEAP.tier, cost: MAJESTIC_LEAP.cost }),
+    ];
+
+    const build = buildAt(records, 1);
+    assert.deepEqual(build.orderedItems.map((i) => [i.id, i.active]), [
+        [WEAPON.id, false],
+        [WARP_STONE.id, true],
+        [SPIRIT.id, false],
+        [COLD_FRONT.id, true],
+        [MAJESTIC_LEAP.id, true],
+    ]);
+    assert.deepEqual(build.activeItems.map((i) => i.id), [WARP_STONE.id, COLD_FRONT.id, MAJESTIC_LEAP.id]);
+    assert.equal(build.items.weapon[0].active, false);
+    assert.equal(build.items.vitality.find((i) => i.id === WARP_STONE.id).active, true);
+
+    // Fixture override: record.active boolean wins over SHOP_META.
+    const override = buildAt([
+        row({ type: 'item_changed', tick: 1, clock: 1, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, active: true }),
+        row({ type: 'item_changed', tick: 2, clock: 2, changeName: 'added', itemType: 'upgrade', item: WARP_STONE.id, name: WARP_STONE.name, slot: WARP_STONE.slot, active: false }),
+    ], 1);
+    assert.equal(override.orderedItems[0].active, true);
+    assert.equal(override.orderedItems[1].active, false);
+    assert.deepEqual(override.activeItems.map((i) => i.id), [WEAPON.id]);
+});
+
+test('special/event other-slot items stay in orderedItems even past 12 total', () => {
+    const records = [];
+    for (let i = 0; i < 12; i++) {
+        const id = 9_000_000 + i;
+        records.push(row({
+            type: 'item_changed', tick: i + 1, clock: i + 1, changeName: 'added', itemType: 'upgrade',
+            item: id, name: `Shop ${i}`, slot: i % 3 === 0 ? 'weapon' : i % 3 === 1 ? 'vitality' : 'spirit', tier: 1, cost: 800,
+        }));
+    }
+    // Christmas broker / event items → other slot; must not be dropped.
+    records.push(row({
+        type: 'item_changed', tick: 100, clock: 100, changeName: 'added', itemType: 'upgrade',
+        item: 9_000_100, name: 'Holiday Charm', slot: 'event',
+    }));
+    records.push(row({
+        type: 'item_changed', tick: 101, clock: 101, changeName: 'added', itemType: 'upgrade',
+        item: 9_000_101, name: 'Broker Trinket', slot: 'other', active: true,
+    }));
+
+    const build = buildAt(records, 1);
+    assert.equal(build.totalItems, 14);
+    assert.equal(build.orderedItems.length, 14);
+    assert.deepEqual(build.orderedItems.slice(-2).map((i) => [i.id, i.slot, i.active]), [
+        [9_000_100, 'other', false],
+        [9_000_101, 'other', true],
+    ]);
+    assert.equal(build.items.other.length, 2);
+    assert.deepEqual(build.activeItems.map((i) => i.id), [9_000_101]);
 });
 
 test('(d) late-join CDN inventory via ability_added upgrade, then sold/upgraded', () => {
