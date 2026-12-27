@@ -10,6 +10,7 @@
 //   WS   /ws?role=overlay|control                                  live updates (overlays can be pinned to a past match)
 //   GET  /events?role=overlay|control                              same as Server-Sent Events (legacy; not used by the pages)
 //   GET  /hero/<heroId>.png                                        hero minimap icon (cached locally, see packages/core/src/storage/hero-icons.js)
+//   GET  /item/<itemId>                                            item / ability icon (cached locally, see packages/core/src/storage/item-icons.js)
 //   GET  /api/state, /api/events.jsonl                             live match
 //   GET  /api/matches                                              match history (newest first; ?tag/tags/series/opponent/player; coverage on partial broadcasts)
 //   GET  /api/matches/import-queue                                 finished-match / import-batch queue (+ projected replace-with-replay jobs)
@@ -205,6 +206,13 @@ export function startServer(app, port, options = {}) {
                 if (!png) { res.writeHead(404, { 'cache-control': 'no-cache' }); return res.end(); }
                 res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=86400' });
                 return res.end(png);
+            }
+            const im = /^\/item\/(\d+)$/.exec(p);
+            if (req.method === 'GET' && im) {
+                const icon = await app.itemIcons?.get(im[1]);
+                if (!icon?.bytes) { res.writeHead(404, { 'cache-control': 'no-cache' }); return res.end(); }
+                res.writeHead(200, { 'content-type': icon.contentType || 'application/octet-stream', 'cache-control': 'max-age=86400' });
+                return res.end(icon.bytes);
             }
             if (req.method === 'GET' && p === '/events') {
                 res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });

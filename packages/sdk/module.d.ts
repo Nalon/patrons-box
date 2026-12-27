@@ -2,7 +2,7 @@
 // Browser pages:   import { connect, ui } from '/sdk/module.js';
 // Logic scripts:   export default function setup(mod) { ... }   with   /** @param {import('/sdk/module.js').LogicApi} mod */
 // Data record types (KillsRecord, ItemsRecord, PositionsRecord, ...) are generated from the data reference in ./data.d.ts.
-import type { PlayerSnapshot, StandardItems } from './data.js';
+import type { GameEventsRecord, ItemsRecord, PlayerSnapshot, StandardItems } from './data.js';
 
 export type * from './data.js';
 
@@ -265,6 +265,137 @@ export interface HistoryPage<T = AnyRecord> {
 /** Connect this page to its module's data. The module and page come from the page's address. */
 export function connect<State = unknown>(): Promise<ModuleClient<State>>;
 
+/** One shop item in a reconstructed player build (`ui.buildAt`). */
+export interface BuildItem {
+    /** Item id (CUtlStringToken hash). */
+    id: number;
+    /** English name, internal className, or `ui.itemName(id)` fallback. */
+    name: string;
+    /** Shop category: weapon / vitality / spirit, or `other` when unknown. */
+    slot: 'weapon' | 'vitality' | 'spirit' | 'other';
+    /** Shop tier (1–4), or null when unknown. */
+    tier: number | null;
+    /** Listed soul cost, or null when unknown. */
+    cost: number | null;
+    /**
+     * True for active/activatable shop items (`SHOP_META.active` / fixture `record.active`).
+     * Passive items are `false`. Used to split the in-game 6×2 main grid from the 2×2 actives.
+     */
+    active: boolean;
+    /**
+     * True for Broker Christmas / holiday-event gifts (`SHOP_META.holiday`, festive className,
+     * fixture `record.holiday`, or synthetic non-weapon/vitality/spirit slots).
+     * Regular shop items with weapon/vitality/spirit catalog meta are never holiday.
+     */
+    holiday: boolean;
+}
+
+/** One hero ability in a reconstructed player build (`ui.buildAt`). */
+export interface BuildAbility {
+    /** Ability id (CUtlStringToken hash). */
+    id: number;
+    /** English name, internal className, or `ui.itemName(id)` fallback. */
+    name: string;
+    /**
+     * False when `m_nUpgradeInfo` bits 16–19 are `0` (locked / not yet learned).
+     * True for unlocked T0 (`bits === 1`) and every purchased tier.
+     */
+    unlocked: boolean;
+    /** Ability upgrade tiers bought with ability points: 0 = locked or unlocked T0, 1–3 = T1/T2/T3. */
+    tier: 0 | 1 | 2 | 3;
+    /** AP spent for this tier (`0→0`, `1→1`, `2→3`, `3→8`); `0` while locked. */
+    apSpent: number;
+}
+
+/** Optional 4th argument to `ui.buildAt` for team flex-slot unlocks. */
+export interface BuildAtOptions {
+    /**
+     * `m.history('game_events')` / `historyAll('game_events')` rows. Pass `[]` when the
+     * stream is present but empty; omit / `null` to skip flex tracking (defaults to 3 unlocked).
+     */
+    gameEvents?: Iterable<AnyRecord | GameEventsRecord> | null;
+    /** Player team number (`2` / `3`) used to filter `FlexSlotUnlocked` messages. */
+    team?: number | null;
+}
+
+/** Result of `ui.buildAt(records, player, clock?, options?)`. */
+export interface PlayerBuild {
+    items: {
+        weapon: BuildItem[];
+        vitality: BuildItem[];
+        spirit: BuildItem[];
+        other: BuildItem[];
+    };
+    /**
+     * Every owned shop item in exact purchase order (Map insertion order), including
+     * holiday/Broker gifts. Never capped — inventories over 12 stay complete.
+     */
+    orderedItems: BuildItem[];
+    /** Regular shop items only (`holiday === false`), in purchase order. */
+    mainItems: BuildItem[];
+    /** Broker Christmas / holiday gifts only (`holiday === true`), in purchase order. */
+    holidayItems: BuildItem[];
+    /** `orderedItems` filtered to `active === true`, still in purchase order. */
+    activeItems: BuildItem[];
+    /**
+     * Active-item HUD capacity for this match: `5` during a holiday/Broker event,
+     * otherwise `4`.
+     */
+    maxActiveSlots: 4 | 5;
+    /**
+     * True when any row in `records` (any player) references a holiday/Broker item.
+     * Drives `maxActiveSlots` even if the queried player owns none.
+     */
+    isHolidayEvent: boolean;
+    /**
+     * Team flex slots unlocked (`0..3`). From `FlexSlotUnlocked` in `options.gameEvents`
+     * (plus a late-join floor from `mainItems.length`), or `3` when gameEvents/team omitted.
+     */
+    unlockedFlexSlots: number;
+    /**
+     * Main inventory capacity: `9 + unlockedFlexSlots` (`9..12`). Slots above this are locked.
+     */
+    unlockedMainSlots: number;
+    totalItems: number;
+    abilities: BuildAbility[];
+    totalApSpent: number;
+    /** False when `records` is null/undefined/empty (e.g. selective extract without `items`). */
+    hasData: boolean;
+}
+
+/** Anchor for `ui.buildHover().show` — a DOM element, a rect, or a client point. */
+export type BuildHoverAnchor =
+    | Element
+    | { left: number; top: number; right?: number; bottom?: number; width?: number; height?: number }
+    | { clientX: number; clientY: number };
+
+/** Controller returned by `ui.buildHover(client)` for report / inspection pages. */
+export interface BuildHover {
+    /** Prefetch and cache `historyAll('items')` for the current match. */
+    ready(): Promise<void>;
+    /**
+     * Show the popover for `player`. `clock == null` → Final build; otherwise Build at MM:SS.
+     * `anchor` is used only for viewport-clamped placement (CSSOM left/top — no inline HTML styles).
+     */
+    show(player: number | string, options?: { clock?: number | null; anchor?: BuildHoverAnchor }): void;
+    /** Hide immediately (pointer left the trigger). */
+    hide(): void;
+    /**
+     * Event-delegate hover on `root` for elements matching `selector` (default `[data-player]`).
+     * Optional `data-clock` or `options.clock` selects a point-in-time build.
+     * Returns an unbind function.
+     */
+    bind(
+        root: ParentNode,
+        options?: {
+            selector?: string;
+            clock?: number | null | ((el: HTMLElement) => number | null | undefined);
+        },
+    ): () => void;
+    /** Remove the popover node and drop the items cache. */
+    destroy(): void;
+}
+
 /** Shared look and formatting helpers. */
 export namespace ui {
     /** Escape text for innerHTML. */
@@ -277,6 +408,8 @@ export namespace ui {
     function clock(seconds: number | null | undefined): string;
     /** URL of a hero's portrait (from `hero` in players), or '' if unknown. */
     function heroIcon(hero: number | null | undefined): string;
+    /** URL of an official item / ability icon (`GET /item/<id>`), or '' if unknown. */
+    function itemIcon(id: number | string | null | undefined): string;
     /**
      * A hero's English name, from the game's own hero list. Takes the hero ID (`hero` in players), the internal class name
      * or a short name: `heroName(1)`, `heroName('hero_inferno')` and `heroName('infernus')` are all "Infernus".
@@ -292,6 +425,35 @@ export namespace ui {
      * Escape it before putting it into innerHTML.
      */
     function itemName(item: number | string | null | undefined): string;
+    /**
+     * Reconstruct a player's shop items + ability upgrades from `items` history at an optional match clock.
+     * Pass `m.history('items')` / `m.historyAll('items')` rows. `clock == null` → end-of-match; otherwise keep
+     * rows with `record.clock == null` or `record.clock <= clock`. Shop ownership uses `item_changed` and
+     * late-join CDN `ability_*` rows with `itemType === 'upgrade'` (not `item_purchased` / `item_sold`).
+     * Optional `options.gameEvents` + `options.team` drive `unlockedFlexSlots` / `unlockedMainSlots`
+     * (9 base + up to 3 flex); omit them to default to all 3 flex slots unlocked.
+     */
+    function buildAt(
+        records: Iterable<ItemsRecord | AnyRecord> | null | undefined,
+        player: number | string,
+        clock?: number | null,
+        options?: BuildAtOptions,
+    ): PlayerBuild;
+    /**
+     * Hit-test drawn alive hero portraits in canvas image space (Map Replay).
+     * Returns the closest player whose circle contains `(x, y)`, or null.
+     */
+    function hitTestHero(
+        hits: Iterable<{ player: number; x: number; y: number; r: number }>,
+        x: number,
+        y: number,
+    ): number | null;
+    /**
+     * Shared player-build hover popover for inspection / report pages (not OBS sources).
+     * Caches `client.historyAll('items')` once per match. Use `bind` for DOM triggers with
+     * `data-player` (optional `data-clock`), or `show` / `hide` for canvas / coordinate hovers.
+     */
+    function buildHover(client: ModuleClient): BuildHover;
     /** URL of the soul icon. */
     function soulIcon(): string;
     /** The team's colour: 2 amber, 3 blue. */

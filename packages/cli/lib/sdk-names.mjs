@@ -1,10 +1,11 @@
-// Writes packages/sdk/name-table.js, the names behind `ui.heroName` and `ui.itemName`, from the tables in packages/core.
-// Runs at the end of `npm run data:heroes` and `npm run data:items`; test/unit/sdk-names.test.js keeps the file in step.
+// Writes packages/sdk/name-table.js and packages/sdk/item-lookup.js from the tables in packages/core.
+// Runs at the end of `npm run data:heroes` and `npm run data:items`; test/unit/sdk-names.test.js keeps the files in step.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '../../..');
-const target = path.join(root, 'packages', 'sdk', 'name-table.js');
+const nameTableTarget = path.join(root, 'packages', 'sdk', 'name-table.js');
+const itemLookupTarget = path.join(root, 'packages', 'sdk', 'item-lookup.js');
 const read = (name) => JSON.parse(readFileSync(path.join(root, 'packages', 'core', 'src', 'extract', name), 'utf8'));
 
 // Shop items come first: where a short name fits an item and an ability, the lookup keeps the first.
@@ -26,6 +27,80 @@ ${rows(sorted)}
 }
 
 export function writeNameTable() {
-    writeFileSync(target, nameTable());
-    return target;
+    writeFileSync(nameTableTarget, nameTable());
+    return nameTableTarget;
+}
+
+/**
+ * Ability kinds + shop meta (slot / tier / cost / active / holiday) for `ui.buildAt` / `shopMeta`.
+ * Omits `active` / `holiday` when falsy so SHOP_META stays compact.
+ * @param {{ items: object[], built?: string, source?: string, count?: number }} [table]
+ */
+export function itemLookup(table = read('item-names.json')) {
+    const { items, built = '', source = '', count = items.length } = table;
+    /** @type {Record<string, string>} */
+    const kinds = {};
+    /** @type {Record<string, { slot?: string, tier?: number, cost?: number, active?: true, holiday?: true }>} */
+    const shop = {};
+
+    for (const row of items) {
+        if (row.type === 'ability' && typeof row.kind === 'string' && row.kind) {
+            kinds[String(row.id)] = row.kind;
+        }
+        if (row.type !== 'upgrade') continue;
+        /** @type {{ slot?: string, tier?: number, cost?: number, active?: true, holiday?: true }} */
+        const meta = {};
+        if (row.slot != null) meta.slot = row.slot;
+        if (row.tier != null) meta.tier = row.tier;
+        if (row.cost != null) meta.cost = row.cost;
+        if (row.active) meta.active = true;
+        if (row.holiday) meta.holiday = true;
+        if (Object.keys(meta).length) shop[String(row.id)] = meta;
+    }
+
+    const byId = ([a], [b]) => Number(a) - Number(b);
+    const ABILITY_KINDS = Object.fromEntries(Object.entries(kinds).sort(byId));
+    const SHOP_META = Object.fromEntries(Object.entries(shop).sort(byId));
+
+    return `// Generated from packages/core/src/extract/item-names.json (built=${built}).
+// Ability kinds + shop meta for ui.buildAt. Names come from name-table.js / ui.itemName.
+// source=${source} count=${count}
+
+/** Ability kind by id: signature | ultimate | innate | melee | … */
+/** @type {Record<string, string>} */
+export const ABILITY_KINDS = ${JSON.stringify(ABILITY_KINDS)};
+
+/** Shop upgrade meta by id (slot / tier / cost; active/holiday only when true). */
+/** @type {Record<string, { slot?: string, tier?: number, cost?: number, active?: boolean, holiday?: boolean }>} */
+export const SHOP_META = ${JSON.stringify(SHOP_META)};
+
+/** @param {number|string|null|undefined} id */
+export function abilityKind(id) {
+    if (id == null || id === '') return null;
+    const n = Number(id);
+    const key = Number.isFinite(n) && n !== 0 ? String(n < 0 ? n >>> 0 : n) : String(id);
+    return ABILITY_KINDS[key] ?? null;
+}
+
+/** @param {number|string|null|undefined} id */
+export function shopMeta(id) {
+    if (id == null || id === '') return null;
+    const n = Number(id);
+    const key = Number.isFinite(n) && n !== 0 ? String(n < 0 ? n >>> 0 : n) : String(id);
+    return SHOP_META[key] ?? null;
+}
+
+/** Hero-build abilities spend AP: signature + ultimate only. */
+/** @param {number|string|null|undefined} id */
+export function isCatalogBuildAbility(id) {
+    const kind = abilityKind(id);
+    if (kind == null) return false;
+    return kind === 'signature' || kind === 'ultimate';
+}
+`;
+}
+
+export function writeItemLookup() {
+    writeFileSync(itemLookupTarget, itemLookup());
+    return itemLookupTarget;
 }

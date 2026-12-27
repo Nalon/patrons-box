@@ -85,6 +85,8 @@ player names get the room. Damage is unchanged: it always includes both parts.
 deaths, damage taken, parry bonus, Rebuttal, parries they landed, deaths they caused) and every parry in order (clock, victim, parrier, seconds parried,
 hits taken, damage, parry bonus, Rebuttal, and the death if there was one: how long after, and the killer).
 
+Hover a player icon/name in the **Players** summary or a **Parried by** chip for their **final** item build and ability upgrades (Weapon / Vitality / Spirit, AP). Hover a victim or parrier in **Every parry** for the build at that parry's exact clock. OBS browser sources never show this popover.
+
 With several matches selected (`"matches": "many"`), it shows one stat at a time instead: each player's total, their number per match played, and what they had in every match. It reads the tallies saved with each match (`control/compare.js`). Players are matched by Steam account ID (`accountId` in `players`). A match read before the app saved those is matched by name until it is re-extracted.
 
 ## Export

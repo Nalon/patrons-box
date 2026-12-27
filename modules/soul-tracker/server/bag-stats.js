@@ -161,7 +161,7 @@ export class BagStats {
      * picker.netWorth = just before the pickup; killers[i].netWorth = just before the kill (null if unknown).
      */
     _biggest(players) {
-        const who = (id) => { const p = id == null ? null : players.find((x) => x.player === id); return p ? { name: p.name, team: p.team, hero: p.hero } : { name: id == null ? null : `Player ${id}`, team: null, hero: 0 }; };
+        const who = (id) => { const p = id == null ? null : players.find((x) => x.player === id); return p ? { player: id, name: p.name, team: p.team, hero: p.hero } : { player: id ?? null, name: id == null ? null : `Player ${id}`, team: null, hero: 0 }; };
         const out = { all: null };
         for (const t of PLAYER_TEAMS) out[t] = null;
         for (const d of this.drops) {

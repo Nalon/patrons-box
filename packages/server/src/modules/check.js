@@ -63,7 +63,7 @@ export async function checkModule(directory, { requireDirectoryId = true } = {})
             const route = value.split(/[?#]/)[0];
             if (route.startsWith('/sdk/')) {
                 if (!existsSync(path.join(sdk, route.slice(5)))) add(errors, file, `${value} is not part of the SDK`);
-            } else if (!route.startsWith('/hero/')) add(errors, file, `${value} is an absolute path. Use a path relative to the page, e.g. ./files/sources/name.js`);
+            } else if (!route.startsWith('/hero/') && !route.startsWith('/item/')) add(errors, file, `${value} is an absolute path. Use a path relative to the page, e.g. ./files/sources/name.js`);
             return;
         }
         if (script && !value.startsWith('.')) {

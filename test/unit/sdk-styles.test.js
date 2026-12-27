@@ -67,4 +67,20 @@ test('report.css includes tokens.css and uses only variables that exist', () => 
     for (const [, name] of css.matchAll(/var\((--[\w-]+)/g)) assert.ok(own.has(name) || name in sdk[':root'], name);
     // A fixed colour would look wrong in one of the two themes.
     assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i);
+    // Deadlock HUD popover: 6×2 items + actives (2×2 / holiday 3-col) + Holiday row + locked abilities.
+    assert.match(css, /\.build-hud\b/);
+    assert.match(css, /\.build-hud-items\b/);
+    assert.match(css, /\.build-hud-actives\b/);
+    assert.match(css, /\.build-hud\.is-holiday\b/);
+    assert.match(css, /\.build-holiday\b/);
+    assert.match(css, /\.build-holiday-items\b/);
+    assert.match(css, /\.build-tile\b/);
+    assert.match(css, /\.build-tile\.is-empty\.is-locked\b/);
+    assert.match(css, /\.build-tile\.is-empty\.is-active\b/);
+    assert.match(css, /grid-template-columns:\s*repeat\(6,/);
+    assert.match(css, /grid-template-columns:\s*repeat\(2,/);
+    assert.match(css, /grid-template-columns:\s*repeat\(3,/);
+    assert.match(css, /grid-template-columns:\s*repeat\(4,/);
+    assert.match(css, /\.build-abilities li\.is-locked\b/);
+    assert.match(css, /\.build-popover-locked\b/);
 });

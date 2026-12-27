@@ -133,6 +133,9 @@ export function createRenderer(canvas, requestDraw) {
     // What rarely changes is drawn once and reused, so a frame only has to draw what moves.
     const below = context(layer()), above = context(layer());
     let g = screen;
+    /** Alive hero portrait centres in canvas space for Map Replay hit-testing (report only). */
+    /** @type {Array<{ player: number, x: number, y: number, r: number }>} */
+    let heroHits = [];
 
     function sprite(src, x, y, size, { color = null, alpha = 1, rotate = 0 } = {}) {
         const px = size * HUD;
@@ -388,6 +391,7 @@ export function createRenderer(canvas, requestDraw) {
 
         function drawHeroes() {
             // Heroes: portraits with a ring in the team's colour (allies: the chosen team, or Hidden King for spectators).
+            heroHits = [];
             for (const player of view.players) {
                 const pos = state.hero[player.player];
                 if (!pos || state.alive[player.player] === false) continue;
@@ -395,6 +399,7 @@ export function createRenderer(canvas, requestDraw) {
                 if (ally ? !layers.showAllies : !layers.showEnemies) continue;
                 const [x, y] = toImage(pos.x, pos.y);
                 const r = 13 * HUD;
+                heroHits.push({ player: player.player, x, y, r });
                 g.save();
                 g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
                 g.fillStyle = '#11131a'; g.fill();
@@ -420,7 +425,11 @@ export function createRenderer(canvas, requestDraw) {
         sprite(icon('minimap_icon_koth_png.png'), x, y, 32 * 0.7, { alpha });
     }
 
-    return { draw };
+    return {
+        draw,
+        /** Centres + radii of alive hero portraits from the last draw (canvas / IMAGE space). */
+        heroHits: () => heroHits,
+    };
 }
 
 function layerFor(row, layers) {
