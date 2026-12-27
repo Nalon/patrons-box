@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { stringToken } from '@patrons-box/core/string-token';
-import { writeNameTable } from './lib/sdk-names.mjs';
+import { writeItemLookup, writeNameTable } from './lib/sdk-names.mjs';
 
 const SOURCE = 'https://api.deadlock-api.com/v1/assets/items';
 const target = path.resolve(import.meta.dirname, '../core/src/extract/item-names.json');
@@ -31,9 +31,17 @@ for (const entry of list) {
     if (stringToken(entry.class_name) !== entry.id) { mismatched++; continue; }
     const name = typeof entry.name === 'string' && entry.name !== entry.class_name ? entry.name : null;
     const heroes = Array.isArray(entry.heroes) ? entry.heroes : [];
+    // Broker Christmas / seasonal holiday items ship under assets …/seasonal/christmas/….
+    // They keep weapon|vitality|spirit slots and normal tiers — do not infer holiday from slot alone.
+    const holiday = entry.type === 'upgrade' && /\/seasonal\/christmas\//i.test(
+        `${entry.image || ''} ${entry.image_webp || ''} ${entry.shop_image || ''} ${entry.shop_image_webp || ''}`,
+    );
     rows.push({
         id: entry.id, type: entry.type, className: entry.class_name, name,
-        ...(entry.type === 'upgrade' ? { slot: entry.item_slot_type ?? null, tier: entry.item_tier ?? null, cost: entry.cost ?? null, active: entry.is_active_item === true, shop: entry.shopable === true } : {}),
+        ...(entry.type === 'upgrade' ? {
+            slot: entry.item_slot_type ?? null, tier: entry.item_tier ?? null, cost: entry.cost ?? null,
+            active: entry.is_active_item === true, shop: entry.shopable === true, holiday,
+        } : {}),
         ...(entry.type === 'ability' ? { kind: entry.ability_type ?? null, ...(heroes.length === 1 ? { hero: heroes[0] } : {}) } : {}),
     });
 }
@@ -42,3 +50,4 @@ const table = { source: SOURCE, built: new Date().toISOString().slice(0, 10), co
 writeFileSync(target, `${JSON.stringify(table, null, 0).replace(/\},\{/g, '},\n{')}\n`);
 console.log(`Wrote ${rows.length} names to ${path.relative(process.cwd(), target)}${mismatched ? ` (${mismatched} rows skipped: ID did not match the name hash)` : ''}`);
 console.log(`Wrote ${path.relative(process.cwd(), writeNameTable())}`);
+console.log(`Wrote ${path.relative(process.cwd(), writeItemLookup())}`);

@@ -23,6 +23,7 @@ export { demoFormat, demoId, fetchReplay, openDemo, replayFile } from './input/r
 export { defaultDataDir } from './storage/data-directory.js';
 export { EventLog } from './storage/event-log.js';
 export { HeroIcons } from './storage/hero-icons.js';
+export { ItemIcons } from './storage/item-icons.js';
 export {
     annotationsFromMeta, normalizeOptionalString, normalizeTags, readMatchAnnotations, readMatchMeta,
     updateMatchAnnotations,

@@ -5,7 +5,8 @@ Browser modules and Node packages share the `@patrons-box/sdk` workspace. Pages 
 | Import | Role |
 |---|---|
 | `/sdk/module.js` | `connect()`, `ui` re-export — live / history / report client |
-| `/sdk/ui.js` | Escape, clocks, team helpers, hero and item names (`heroName`, `itemName`), `fit` / `theme` |
+| `/sdk/ui.js` | Escape, clocks, team helpers, hero/item names (`heroName`, `itemName`), icons (`heroIcon`, `itemIcon`), `buildAt`, `buildHover` / `hitTestHero`, `fit` / `theme` |
+| `/sdk/build.js` | Pure `buildAt(records, player, clock?)` — reconstruct a player's shop items + ability upgrades from the `items` stream |
 | `/sdk/tokens.css` | The app’s colours, fonts and spacing as CSS variables, for both themes. For any page, including OBS sources |
 | `/sdk/report.css` | Base styles for reports and control pages, in the look of the app. Includes `tokens.css`. Not for OBS sources: it paints a background |
 | `/sdk/module.d.ts`, `/sdk/data.d.ts` | TypeScript definitions for editors |
@@ -18,7 +19,59 @@ The values are the app’s own (`packages/ui/src/styles/tokens.css`), and `test/
 
 ## Hero and item names
 
-`ui.heroName` and `ui.itemName` read `packages/sdk/name-table.js`. It is generated from the tables in `packages/core/src/extract/`, so don’t edit it. After a game patch run `npm run data:heroes` and `npm run data:items`; both download the community Deadlock API’s public lists and rewrite it.
+`ui.heroName` and `ui.itemName` read `packages/sdk/name-table.js`. It is generated from the tables in `packages/core/src/extract/`, so don’t edit it. After a game patch run `npm run data:heroes` and `npm run data:items`; both download the community Deadlock API’s public lists and rewrite them (and `packages/sdk/item-lookup.js` for shop meta / ability kinds).
+
+## Player build at a match clock (`ui.buildAt`)
+
+`ui.buildAt(records, player, clock?, options?)` (also `/sdk/build.js`) reconstructs one player's shop inventory and ability upgrades from `items` history (`m.history('items')` / `m.historyAll('items')`).
+
+- `clock == null` / `undefined` → end-of-match build; otherwise keep rows with `record.clock == null` or `record.clock <= clock`.
+- Shop ownership comes from `item_changed` (`changeName` `added` / `removed`) and CDN/live `ability_added` / `ability_removed` with `itemType === 'upgrade'` (plus `ability_removed` without `itemType` when the entity is a tracked shop item). Owned items are keyed by unsigned item id so the paired `item_changed` + `ability_added` edges never duplicate; updates mutate in place so **purchase order** is preserved. Do **not** also apply `item_purchased` / `item_sold`.
+- Each `BuildItem` includes `active` and `holiday` from `SHOP_META` (or boolean fixture overrides). `orderedItems` is every owned item in purchase order (never capped). `mainItems` are regular shop items only; `holidayItems` are Broker Christmas / holiday gifts (excluded from `mainItems`). `activeItems` is `orderedItems` filtered to actives. Match-level `isHolidayEvent` is true when any record (any player) references a holiday item; `maxActiveSlots` is then `5`, otherwise `4`. Normal weapon/vitality/spirit catalog items are never marked holiday. Slot groups (`items.weapon` / `.vitality` / `.spirit` / `.other`) stay for callers that still group by category. Missing names fall back to `ui.itemName(id)`.
+- Flex slots (3-lane Deadlock): heroes start with **9** base main slots; up to **3** flex slots unlock as the team destroys enemy Walkers. Pass `options: { gameEvents, team }` from `historyAll('game_events')` + the player's team. `FlexSlotUnlocked` rows use decoded `data.teamNumber` / `data.flexslotUnlocked` (1-based slot/count `1..3`; max across matching events, clock-filtered). `unlockedFlexSlots` is `0..3`; `unlockedMainSlots` is `9 + unlockedFlexSlots` (`9..12`). Late-join floor: `max(events, min(3, mainItems.length - 9))`. When `gameEvents` or `team` is omitted/`null`, defaults to `unlockedFlexSlots: 3` / `unlockedMainSlots: 12`.
+- Abilities: track `ability_added` / `ability_state` / `ability_removed` for hero-build abilities (`signature` / `ultimate`). Innate, melee, zipline, and other non-AP kinds are filtered out. Prefer `upgradeInfo` bits 16–19 for `{ unlocked, tier }` so locked (`bits === 0`) stays distinct from unlocked T0 (`bits === 1`); `ability_state` often omits `itemType` / `upgradeInfo` and carries prior state forward. AP costs: `0→0`, `1→1`, `2→3`, `3→8`.
+- `hasData` is `false` when `records` is null/undefined/empty (e.g. a selective extract without `items`).
+
+```js
+import { ui } from '/sdk/module.js';
+const records = await m.historyAll('items');
+const gameEvents = await m.historyAll('game_events');
+const build = ui.buildAt(records, player, m.match?.displayClock, { gameEvents, team });
+// build.mainItems / build.holidayItems / build.activeItems — HUD grids
+// build.unlockedFlexSlots / build.unlockedMainSlots — 9 base + up to 3 flex
+// build.orderedItems — full purchase order; build.isHolidayEvent / build.maxActiveSlots
+// build.items.weapon / .vitality / .spirit / .other — slot groups (compat)
+// build.abilities[{ id, name, unlocked, tier, apSpent }], build.totalApSpent, build.hasData
+```
+
+## Item and ability icons
+
+`ui.itemIcon(id)` returns `/item/<id>` (or `''` when the id is missing / not a positive integer), matching `ui.heroIcon`. The server serves `GET /item/<id>` from a local cache under `data/_item-icons/` (see `ItemIcons` in core), downloading official WebP/PNG art from the community Deadlock assets API on first use. Module CSP allows `img-src … /item/`. Missing or 404 icons fall back to a letter glyph in the build popover (no broken-image icon).
+
+## Player build hover popover (`ui.buildHover`)
+
+Inspection / report pages can show a compact **Final build** or **Build at MM:SS** popover on hover. Styles live in `/sdk/report.css` (Broadcast Control Desk tokens — both Archmother and Hidden King). **Do not** use this on OBS browser sources.
+
+```js
+const hover = ui.buildHover(m);
+hover.bind(root); // elements with data-player; optional data-clock for a point-in-time build
+// Canvas / Map Replay:
+const player = ui.hitTestHero(view.heroHits, canvasX, canvasY);
+if (player != null) hover.show(player, { clock: view.clock, anchor: { clientX, clientY } });
+else hover.hide();
+```
+
+- Loads `m.historyAll('items')` and `m.historyAll('game_events')` once per match and caches them (invalidates on `$match` / `$reset`). If `game_events` is unavailable, flex unlocks default to fully open (`unlockedMainSlots: 12`).
+- Header: hero portrait + player/hero name + context (`Final build` or `Build at 2:01`).
+- Item HUD (Deadlock inventory layout, no category headers or tier badges):
+  - Main grid is always 6×2 (12 squares). Heroes start with **9** base cells `[0,1,2,3,4,6,7,8,9]`; flex unlock order is `[10,5,11]` (driven by `unlockedFlexSlots`). Purchase order fills `MAIN_SLOT_ORDER = [0,1,2,3,4,6,7,8,9,10,5,11]` so the first 9 items stay put as flex unlocks. Unlocked empty slots are recessed dark squares; locked flex cells use the hatched style (`title` / `aria-label` `Locked flex slot`).
+  - Normal matches (`!isHolidayEvent`): 2×2 active grid from `activeItems.slice(0, 4)`.
+  - Holiday-event matches (`isHolidayEvent`): **5** active slots in a 3×2 grid (3 on top, 2 on bottom — no 6th cell), plus a `Holiday` micro-header and 4-slot row from `holidayItems.slice(0, 4)` between the item HUD and abilities.
+- Abilities underneath with official icons and `{totalApSpent} AP`. Unlocked abilities show 0–3 upgrade pips; locked (`unlocked === false`) abilities stay in the 2×2 grid but render dimmed with a `Locked` label instead of pips.
+- Empty: `No item data for this match` when `!hasData`; `No items bought yet` when `hasData` and there are no items or abilities.
+- Viewport-clamped via CSSOM `left`/`top` (no static inline `style` attributes; `pointer-events: none` so leaving the trigger dismisses immediately).
+
+`ui.hitTestHero(hits, x, y)` picks the closest drawn portrait circle in canvas / IMAGE space (used by Map Replay).
 
 See the [module guide](module-guide.md) for `connect()` / report APIs and the [data reference](data-reference.md) for extract field meanings.
 

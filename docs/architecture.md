@@ -256,7 +256,7 @@ Every source and control page loads one script:
 | `m.settings` | Producer settings, updated live |
 | `m.options` | This source's URL options, parsed and defaulted from the manifest. With `?options=saved` the server redirects to the options saved in Studio, and the SDK reloads the page when they change |
 | `m.command(name, data)` | Calls a server command (Logic), e.g. a correction from the control panel |
-| `ui.*` | Shared look and helpers: hero icon URL, soul icon, hero, item and team names, team colours, number and clock formatting (`27.5k`, `16:55`), theme, fit-to-size, safe HTML escaping |
+| `ui.*` | Shared look and helpers: hero / item icon URLs (`heroIcon`, `itemIcon`), soul icon, hero, item and team names, `buildAt` (player shop + ability upgrades from the `items` stream), team colours, number and clock formatting (`27.5k`, `16:55`), theme, fit-to-size, safe HTML escaping |
 | `m.demo` | `true` with `&demo=1`: the SDK serves the module's sample data or a built-in sample match, so graphics can be designed without a game |
 
 The current SDK polls a per-page endpoint for live snapshots and events. Each page gets a scoped token and runs with an opaque origin. The policy admits its SDK and module assets, hero icons, and its own feed. `m.history(item, { from, to, limit })` returns records in match order within the requested clock range. The default limit is 250 and the maximum is 2,000. `m.historyAll` walks the same endpoint page by page (`paged=1`, oldest first). Its cursors carry the item and the timeline (`context`) they were counted in, so one from before a rewind or match switch gets a 409 and the SDK starts over. Use `m.on('$reset', …)` when a pin, match switch or rewind changes the timeline, and `m.on('$state', …)`, `m.on('$settings', …)` and `m.on('$match', …)` to redraw when those values change. On reports and control pages the SDK shows a loading indicator while reads are pending; broadcast sources never show one.
@@ -526,7 +526,7 @@ Patron’s Box separates parsing, extraction and shared storage from the HTTP se
     fixtures/                small .dem files plus `match-library/`, two small match extracts; full reference matches stay fetched, not committed
     integration/             end-to-end runs on a replay and a CDN recording (check-math becomes a test here)
 
-  data/                      runtime data (gitignored): matches, recordings, replays cache, hero icons, settings
+  data/                      runtime data (gitignored): matches, recordings, replays cache, hero icons (`_hero-icons/`), item/ability icons (`_item-icons/`), settings
 ```
 
 Conventions:
