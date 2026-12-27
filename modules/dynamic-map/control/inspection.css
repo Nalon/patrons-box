@@ -51,6 +51,75 @@ aside select {
     margin-bottom: 18px;
 }
 
+/* Show section: master heading + Hide all / Show all, then Objectives / Map / Units. */
+.show-head,
+.group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.show-head {
+    margin-bottom: 10px;
+}
+
+.show-head h2 {
+    margin: 0;
+    min-width: 0;
+}
+
+.group-head {
+    margin: 0 0 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--seam);
+}
+
+.layer-group:first-child .group-head {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.group-head h3 {
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--label);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+button.quiet {
+    flex: 0 0 auto;
+    min-height: 22px;
+    padding: 0 8px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+button.quiet:hover {
+    background: var(--key);
+    border-color: var(--key-edge);
+    color: var(--text);
+}
+
+button.quiet:active {
+    box-shadow: inset 0 1px 0 var(--key-edge);
+}
+
+#layers {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
 aside .controls {
     gap: 5px;
 }
