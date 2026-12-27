@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+    nextQueueSeq,
+    orderImportQueueStatus,
     pruneReplaceJobs,
     replaceJobsStatus,
     replaceStageStatus,
@@ -22,17 +24,16 @@ function stubApp() {
     const app = {
         args: { data: '/tmp/unused' },
         importQueue: [],
+        _queueSeq: 0,
         replaceJobs: [],
         replacing: new Map(),
         messages: [],
         importQueueStatus() {
             pruneReplaceJobs(this);
-            return [
-                ...this.importQueue.map(({ batchId, matchId, mode, status, error, enqueuedAt, updatedAt }) => ({
-                    batchId, matchId, mode, status, error: error ?? null, enqueuedAt, updatedAt,
-                })),
-                ...replaceJobsStatus(this),
-            ];
+            const imports = this.importQueue.map(({ batchId, matchId, mode, status, error, enqueuedAt, updatedAt, _seq }) => ({
+                batchId, matchId, mode, status, error: error ?? null, enqueuedAt, updatedAt, _seq,
+            }));
+            return orderImportQueueStatus([...imports, ...replaceJobsStatus(this)]);
         },
         removeQueuedImports({ all = false, items = [] } = {}) {
             const listed = (job) => items.some((item) => item?.batchId === job.batchId && String(item.matchId) === job.matchId);
@@ -51,22 +52,24 @@ test('importQueueStatus projects active, done, and error replace jobs beside reg
     const now = Date.now();
     app.importQueue.push({
         batchId: 'b1', matchId: '801', mode: 'final', status: 'waiting',
-        error: null, enqueuedAt: now, updatedAt: now,
+        error: null, enqueuedAt: now - 1, updatedAt: now - 1, _seq: nextQueueSeq(app),
     });
     app.replaceJobs.push({
         kind: 'replace', folder: '123_456', matchId: '123', mode: 'replace',
         status: 'downloading', stage: 'download', received: 10, total: 100, error: null,
-        enqueuedAt: now, updatedAt: now,
+        enqueuedAt: now, updatedAt: now, _seq: nextQueueSeq(app),
     });
     let queue = app.importQueueStatus();
     assert.equal(queue.length, 2);
-    assert.equal(queue[0].matchId, '801');
-    assert.equal(queue[0].kind, undefined);
-    assert.deepEqual(queue[1], {
+    // Newest-first: the replace job is newer than the import.
+    assert.deepEqual(queue[0], {
         kind: 'replace', folder: '123_456', matchId: '123', mode: 'replace',
         status: 'downloading', stage: 'download', received: 10, total: 100, error: null,
         enqueuedAt: now, updatedAt: now,
     });
+    assert.equal(queue[1].matchId, '801');
+    assert.equal(queue[1].kind, undefined);
+    assert.ok(!('_seq' in queue[0]) && !('_seq' in queue[1]), 'internal _seq is not part of the public payload');
 
     app.replaceJobs[0].status = 'done';
     app.replaceJobs[0].stage = 'done';
@@ -76,9 +79,82 @@ test('importQueueStatus projects active, done, and error replace jobs beside reg
     app.replaceJobs.push({
         kind: 'replace', folder: '999_1', matchId: '999', mode: 'replace',
         status: 'error', stage: 'error', received: null, total: null, error: 'no replay',
-        enqueuedAt: now, updatedAt: now,
+        enqueuedAt: now, updatedAt: now, _seq: nextQueueSeq(app),
     });
     assert.ok(app.importQueueStatus().some((job) => job.kind === 'replace' && job.status === 'error' && job.error === 'no replay'));
+});
+
+test('importQueueStatus returns mixed imports and replace jobs newest-first; importQueue stays FIFO', () => {
+    const app = stubApp();
+    const t = 1_700_000_000_000;
+
+    // Same-millisecond enqueues: sequence alone decides newest-first display order.
+    app.importQueue.push({
+        batchId: 'b1', matchId: '101', mode: 'final', status: 'queued',
+        error: null, enqueuedAt: t, updatedAt: t, _seq: nextQueueSeq(app), // seq 1
+    });
+    app.replaceJobs.push({
+        kind: 'replace', folder: 'old_1', matchId: '201', mode: 'replace',
+        status: 'waiting', stage: 'waiting', received: null, total: null, error: null,
+        enqueuedAt: t, updatedAt: t, _seq: nextQueueSeq(app), // seq 2
+    });
+    app.importQueue.push({
+        batchId: 'b1', matchId: '102', mode: 'final', status: 'queued',
+        error: null, enqueuedAt: t, updatedAt: t, _seq: nextQueueSeq(app), // seq 3
+    });
+
+    // Older import (earlier clock) must sit below every same-ms job above.
+    app.importQueue.push({
+        batchId: 'b0', matchId: '100', mode: 'final', status: 'waiting',
+        error: null, enqueuedAt: t - 5_000, updatedAt: t - 5_000, _seq: nextQueueSeq(app), // seq 4
+    });
+
+    // Newer replace (later clock) lands on top regardless of kind.
+    app.replaceJobs.push({
+        kind: 'replace', folder: 'new_1', matchId: '301', mode: 'replace',
+        status: 'downloading', stage: 'download', received: 1, total: 10, error: null,
+        enqueuedAt: t + 1, updatedAt: t + 1, _seq: nextQueueSeq(app), // seq 5
+    });
+
+    assert.deepEqual(
+        app.importQueue.map((job) => job.matchId),
+        ['101', '102', '100'],
+        'internal importQueue execution order remains FIFO (enqueue order)',
+    );
+
+    assert.deepEqual(
+        app.importQueueStatus().map((job) => ({ matchId: job.matchId, kind: job.kind ?? 'import' })),
+        [
+            { matchId: '301', kind: 'replace' },
+            { matchId: '102', kind: 'import' },
+            { matchId: '201', kind: 'replace' },
+            { matchId: '101', kind: 'import' },
+            { matchId: '100', kind: 'import' },
+        ],
+    );
+
+    // Retrying a failed replace bumps enqueuedAt + sequence so it moves to the top.
+    const retried = app.replaceJobs.find((job) => job.folder === 'old_1');
+    Object.assign(retried, {
+        status: 'error', stage: 'error', error: 'Valve is down', updatedAt: t,
+    });
+    const beforeRetry = retried.enqueuedAt;
+    const beforeSeq = retried._seq;
+    Object.assign(retried, {
+        status: 'downloading', stage: 'lookup', error: null,
+        enqueuedAt: t + 2, updatedAt: t + 2, _seq: nextQueueSeq(app), // seq 6 — mirrors trackReplaceJob restart
+    });
+    assert.ok(retried.enqueuedAt > beforeRetry);
+    assert.ok(retried._seq > beforeSeq);
+    assert.deepEqual(
+        app.importQueueStatus().map((job) => job.matchId),
+        ['201', '301', '102', '101', '100'],
+    );
+    assert.deepEqual(
+        app.importQueue.map((job) => job.matchId),
+        ['101', '102', '100'],
+        'retrying a replace job does not reorder the FIFO import queue',
+    );
 });
 
 test('finished replace jobs are retained ~10 minutes then pruned', () => {
@@ -215,6 +291,8 @@ test('retry after a failed replace reuses the same folder row (no stacked errors
     assert.equal(app.replaceJobs[0].status, 'error');
     assert.match(app.replaceJobs[0].error, /lookup failed/);
     const firstEnqueued = app.replaceJobs[0].enqueuedAt;
+    const firstSeq = app.replaceJobs[0]._seq;
+    assert.ok(firstSeq > 0);
 
     // Retry while the prior error row is still retained: must not stack a second row.
     await assert.rejects(() => replaceWithReplay(app, folder, { fetchReplay: failFetch }), (error) => error.status === 502);
@@ -223,6 +301,7 @@ test('retry after a failed replace reuses the same folder row (no stacked errors
     assert.equal(app.replaceJobs[0].status, 'error');
     assert.match(app.replaceJobs[0].error, /lookup failed/);
     assert.ok(app.replaceJobs[0].enqueuedAt >= firstEnqueued);
+    assert.ok(app.replaceJobs[0]._seq > firstSeq, 'retry bumps the display sequence so the job can rise to the top');
     assert.equal(app.importQueueStatus().filter((job) => job.kind === 'replace' && job.folder === folder).length, 1);
 
     // Another retry: during lookup the prior error is cleared on the same row.
