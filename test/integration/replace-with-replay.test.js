@@ -254,7 +254,10 @@ test('a match in use is not replaced', async (t) => {
 
     await app.post('finished-match', { match: 123 });
     await assertRefused(app, saved, await app.replace(), 409, /being imported/);
-    await app.until(async () => (await app.server.get('/api/matches/import-queue')).queue.at(-1).status === 'done', 'the import did not finish');
+    await app.until(async () => {
+        const job = (await app.server.get('/api/matches/import-queue')).queue.find((row) => row.matchId === '123' && !row.kind);
+        return job?.status === 'done';
+    }, 'the import did not finish');
 
     const reextracted = app.post(`matches/${FOLDER}/reextract`);
     await app.until(() => readdirSync(app.dir).some((name) => name.startsWith('.staging-')), 're-extraction did not start');

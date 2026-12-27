@@ -54,7 +54,8 @@ async function boot(t, { replays = [], input = { args: [] }, modules, offline = 
         return { status: response.status, body: await response.json() };
     };
     app.folders = async () => (await app.server.get('/api/matches')).matches.map(({ folder }) => folder).sort();
-    app.job = async (id) => (await app.server.get('/api/matches/import-queue')).queue.findLast(({ matchId }) => matchId === String(id));
+    // importQueueStatus is newest-first, so the first row for a matchId is the latest attempt.
+    app.job = async (id) => (await app.server.get('/api/matches/import-queue')).queue.find(({ matchId }) => matchId === String(id));
     app.until = async (check, message) => {
         for (let attempt = 0; attempt < 600; attempt++) {
             const result = await check();
@@ -238,7 +239,7 @@ test('a match that is downloading is refused; one waiting for its download leave
     assert.equal((await app.delete('602-demo')).status, 200);
     assert.equal(await app.job(602), undefined);
     assert.equal((await app.job(603)).status, 'queued');
-    assert.deepEqual(app.messages.findLast(({ type }) => type === 'import-queue').data.map(({ matchId }) => matchId), ['601', '603']);
+    assert.deepEqual(app.messages.findLast(({ type }) => type === 'import-queue').data.map(({ matchId }) => matchId), ['603', '601']);
     assert.ok(!existsSync(replayFile(app.data, 602)));
 });
 

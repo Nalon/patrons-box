@@ -34,7 +34,9 @@ import { MatchImport } from './match-import.js';
 import { inspectionPages, modulesRoot, refreshModules, registry, settingValue } from './modules/loader.js';
 import { publicMatchId } from './modules/world.js';
 import { invalidateMatchCoverage, matchCoverage } from './match-coverage.js';
-import { pruneReplaceJobs, recoverReplacements, replaceJobsStatus, stopReplacements } from './replace-with-replay.js';
+import {
+    nextQueueSeq, orderImportQueueStatus, pruneReplaceJobs, recoverReplacements, replaceJobsStatus, stopReplacements,
+} from './replace-with-replay.js';
 
 const DEFAULT_PORT = 8787;
 
@@ -100,7 +102,8 @@ class App {
         this.sessionIntent = 0;
         this.broadcast = () => {};
         this.helloAll = () => {};
-        this.importQueue = []; // FIFO of { batchId, matchId, mode, status, error, enqueuedAt, updatedAt }
+        this.importQueue = []; // FIFO of { batchId, matchId, mode, status, error, enqueuedAt, updatedAt, _seq }
+        this._queueSeq = 0; // monotonic enqueue counter for newest-first importQueueStatus ties
         this.importDownloading = false;
         this.importReading = new Set(); // the kinds of import being read: 'final' and/or 'follow'
         this.importing = null; // MatchImport: the finished match a worker is reading
@@ -230,10 +233,11 @@ class App {
 
     importQueueStatus() {
         pruneReplaceJobs(this);
-        const imports = this.importQueue.map(({ batchId, matchId, mode, status, error, enqueuedAt, updatedAt }) => ({
-            batchId, matchId, mode, status, error: error ?? null, enqueuedAt, updatedAt,
+        const imports = this.importQueue.map(({ batchId, matchId, mode, status, error, enqueuedAt, updatedAt, _seq }) => ({
+            batchId, matchId, mode, status, error: error ?? null, enqueuedAt, updatedAt, _seq,
         }));
-        return [...imports, ...replaceJobsStatus(this)];
+        // Display newest-first across imports and replace jobs; `this.importQueue` stays FIFO for execution.
+        return orderImportQueueStatus([...imports, ...replaceJobsStatus(this)]);
     }
 
     /**
@@ -258,6 +262,7 @@ class App {
         for (const matchId of ids) {
             this.importQueue.push({
                 batchId, matchId, mode, status: 'queued', error: null, enqueuedAt: now, updatedAt: now,
+                _seq: nextQueueSeq(this),
             });
         }
         this.broadcast('import-queue', this.importQueueStatus(), 'control');

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Import queue lists newest jobs first.** `importQueueStatus()` / WS `import-queue` / `GET /api/matches/import-queue` sort finished-match imports and `kind: 'replace'` jobs together by enqueue time (newest first), with a monotonic sequence breaking same-millisecond ties. Retrying a failed replace bumps its enqueue time so it rises to the top. Internal finished-match download/read order stays FIFO.
 - Fixed late-start coverage on real Valve broadcast archives: ignore signup `*_start.bin` when scanning fragment numbers, and treat a late `recordedFromClock` (> 60 s) as late-start even when `recording/fragments/` is present (reason is still listed once).
 - **Partial recording indicators in Matches.** Partial broadcast/archive rows show an amber **Partial** lamp with readable reasons (Joined late / *N* gap(s) / Ended early), the recorded clock range in **Clock** when known, and a **Get full replay** button on that row. The match page shows a calm banner above the reports with the same cue. Clean broadcasts, `.dem` replays, and already-replaced matches stay unmarked.
 - **Replace jobs in the Import queue UI.** `kind: 'replace'` entries render as **Get full replay** with match ID, stage, download MB, status, and verbatim errors. Active replace jobs count in the top-bar badge. **Retry** posts to `/api/matches/<folder>/replace-with-replay`; there is no **Remove** on replace jobs.
