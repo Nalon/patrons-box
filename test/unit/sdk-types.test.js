@@ -51,12 +51,17 @@ same<typeof build.hasData, boolean>(true);
 same<typeof build.totalApSpent, number>(true);
 same<typeof build.items.weapon, import('/sdk/module.js').BuildItem[]>(true);
 same<typeof build.orderedItems, import('/sdk/module.js').BuildItem[]>(true);
+same<typeof build.mainItems, import('/sdk/module.js').BuildItem[]>(true);
+same<typeof build.holidayItems, import('/sdk/module.js').BuildItem[]>(true);
 same<typeof build.activeItems, import('/sdk/module.js').BuildItem[]>(true);
+same<typeof build.isHolidayEvent, boolean>(true);
+same<typeof build.maxActiveSlots, 4 | 5>(true);
 same<typeof build.abilities, import('/sdk/module.js').BuildAbility[]>(true);
 const sampleItem: import('/sdk/module.js').BuildItem = {
-    id: 1, name: 'Test', slot: 'weapon', tier: 1, cost: 800, active: false,
+    id: 1, name: 'Test', slot: 'weapon', tier: 1, cost: 800, active: false, holiday: false,
 };
 same<typeof sampleItem.active, boolean>(true);
+same<typeof sampleItem.holiday, boolean>(true);
 const sampleAbility: import('/sdk/module.js').BuildAbility = { id: 1, name: 'Test', unlocked: false, tier: 0, apSpent: 0 };
 same<typeof sampleAbility.unlocked, boolean>(true);
 const icon: string = ui.itemIcon(1548066885);

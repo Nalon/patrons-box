@@ -31,9 +31,17 @@ for (const entry of list) {
     if (stringToken(entry.class_name) !== entry.id) { mismatched++; continue; }
     const name = typeof entry.name === 'string' && entry.name !== entry.class_name ? entry.name : null;
     const heroes = Array.isArray(entry.heroes) ? entry.heroes : [];
+    // Broker Christmas / seasonal holiday items ship under assets …/seasonal/christmas/….
+    // They keep weapon|vitality|spirit slots and normal tiers — do not infer holiday from slot alone.
+    const holiday = entry.type === 'upgrade' && /\/seasonal\/christmas\//i.test(
+        `${entry.image || ''} ${entry.image_webp || ''} ${entry.shop_image || ''} ${entry.shop_image_webp || ''}`,
+    );
     rows.push({
         id: entry.id, type: entry.type, className: entry.class_name, name,
-        ...(entry.type === 'upgrade' ? { slot: entry.item_slot_type ?? null, tier: entry.item_tier ?? null, cost: entry.cost ?? null, active: entry.is_active_item === true, shop: entry.shopable === true } : {}),
+        ...(entry.type === 'upgrade' ? {
+            slot: entry.item_slot_type ?? null, tier: entry.item_tier ?? null, cost: entry.cost ?? null,
+            active: entry.is_active_item === true, shop: entry.shopable === true, holiday,
+        } : {}),
         ...(entry.type === 'ability' ? { kind: entry.ability_type ?? null, ...(heroes.length === 1 ? { hero: heroes[0] } : {}) } : {}),
     });
 }

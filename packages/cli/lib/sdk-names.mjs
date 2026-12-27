@@ -32,15 +32,15 @@ export function writeNameTable() {
 }
 
 /**
- * Ability kinds + shop meta (slot / tier / cost / active) for `ui.buildAt` / `shopMeta`.
- * Omits `active` when falsy so SHOP_META stays compact.
+ * Ability kinds + shop meta (slot / tier / cost / active / holiday) for `ui.buildAt` / `shopMeta`.
+ * Omits `active` / `holiday` when falsy so SHOP_META stays compact.
  * @param {{ items: object[], built?: string, source?: string, count?: number }} [table]
  */
 export function itemLookup(table = read('item-names.json')) {
     const { items, built = '', source = '', count = items.length } = table;
     /** @type {Record<string, string>} */
     const kinds = {};
-    /** @type {Record<string, { slot?: string, tier?: number, cost?: number, active?: true }>} */
+    /** @type {Record<string, { slot?: string, tier?: number, cost?: number, active?: true, holiday?: true }>} */
     const shop = {};
 
     for (const row of items) {
@@ -48,12 +48,13 @@ export function itemLookup(table = read('item-names.json')) {
             kinds[String(row.id)] = row.kind;
         }
         if (row.type !== 'upgrade') continue;
-        /** @type {{ slot?: string, tier?: number, cost?: number, active?: true }} */
+        /** @type {{ slot?: string, tier?: number, cost?: number, active?: true, holiday?: true }} */
         const meta = {};
         if (row.slot != null) meta.slot = row.slot;
         if (row.tier != null) meta.tier = row.tier;
         if (row.cost != null) meta.cost = row.cost;
         if (row.active) meta.active = true;
+        if (row.holiday) meta.holiday = true;
         if (Object.keys(meta).length) shop[String(row.id)] = meta;
     }
 
@@ -69,8 +70,8 @@ export function itemLookup(table = read('item-names.json')) {
 /** @type {Record<string, string>} */
 export const ABILITY_KINDS = ${JSON.stringify(ABILITY_KINDS)};
 
-/** Shop upgrade meta by id (slot / tier / cost; active:true only when the item is active). */
-/** @type {Record<string, { slot?: string, tier?: number, cost?: number, active?: boolean }>} */
+/** Shop upgrade meta by id (slot / tier / cost; active/holiday only when true). */
+/** @type {Record<string, { slot?: string, tier?: number, cost?: number, active?: boolean, holiday?: boolean }>} */
 export const SHOP_META = ${JSON.stringify(SHOP_META)};
 
 /** @param {number|string|null|undefined} id */

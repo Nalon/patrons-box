@@ -146,12 +146,63 @@ export function isBuildAbility(id, hints = {}) {
     return false;
 }
 
-/** @param {boolean} hasData */
-function emptyBuild(hasData) {
+/** Festive className / name hints when an extract row is not yet in SHOP_META. */
+const HOLIDAY_TEXT_RE = /christmas|xmas|yule|santa|krampus|holiday|broker|winter|snow(?:man|ball|blind|boot|day|shovel|angel)?|icicle|gingerbread|peppermint|stocking|cracker|lump_of_coal|sugar_cookie|charity_kettle|advent_calendar|boxing_day|scrooge|nutcracker|north_wind|white_elephant|naughty_list|secret_santa|turtle_dove|stroke_of_midnight|hand_warmer|warm_mitten|no_peeking|wind_up_toy|jack_in_the_box|mistletoe|eggnog|sleigh|jolly|ugly_sweater|candy_cane|popgun|deep_freeze|new_years|ghost_of_christmas|long_winter|dash_away|return_to_sender|static_sweater|good_night|home_for_christmas|maids_a_milking|geese_a_laying|gift_of_the_magi|gift_exchange|star_of_wonder|wish_you_were_here|shake_the_globe|second_helpings|letter_to_santa/i;
+
+/** @param {unknown} value */
+function looksHolidayText(value) {
+    return typeof value === 'string' && value.length > 0 && HOLIDAY_TEXT_RE.test(value);
+}
+
+/**
+ * Whether this shop item is a Broker Christmas / holiday gift.
+ * Known weapon/vitality/spirit catalog items are never holiday unless `SHOP_META.holiday`
+ * (or an explicit fixture `record.holiday`) says so.
+ * @param {object} record
+ * @param {{ holiday?: boolean, slot?: string }|null|undefined} meta
+ * @param {'weapon'|'vitality'|'spirit'|'other'} resolvedSlot
+ */
+export function resolveItemHoliday(record, meta, resolvedSlot) {
+    if (typeof record.holiday === 'boolean') return record.holiday;
+    if (meta?.holiday) return true;
+    if (looksHolidayText(record.className) || looksHolidayText(record.name)) return true;
+    const catalogSlot = meta?.slot;
+    if (catalogSlot === 'weapon' || catalogSlot === 'vitality' || catalogSlot === 'spirit') {
+        return false;
+    }
+    // Synthetic / unlisted non-WVS slots (e.g. extract `event` / `other` Broker slots).
+    if (resolvedSlot === 'other') return true;
+    const raw = record.slot;
+    if (typeof raw === 'string' && raw && raw !== 'weapon' && raw !== 'vitality' && raw !== 'spirit') return true;
+    return false;
+}
+
+/** @param {object|null|undefined} record */
+function recordReferencesHoliday(record) {
+    if (!record || typeof record !== 'object') return false;
+    if (record.holiday === true) return true;
+    const id = unsignedId(record.item) ?? unsignedId(record.id);
+    const meta = id != null ? shopMeta(id) : null;
+    if (meta?.holiday) return true;
+    if (looksHolidayText(record.className) || looksHolidayText(record.name)) return true;
+    const catalogSlot = meta?.slot;
+    if (catalogSlot === 'weapon' || catalogSlot === 'vitality' || catalogSlot === 'spirit') return false;
+    const raw = record.slot;
+    if (typeof raw === 'string' && raw && raw !== 'weapon' && raw !== 'vitality' && raw !== 'spirit') return true;
+    return false;
+}
+
+/** @param {boolean} hasData @param {boolean} [isHolidayEvent] */
+function emptyBuild(hasData, isHolidayEvent = false) {
+    const holiday = !!isHolidayEvent;
     return {
         items: { weapon: [], vitality: [], spirit: [], other: [] },
         orderedItems: [],
+        mainItems: [],
+        holidayItems: [],
         activeItems: [],
+        maxActiveSlots: /** @type {4|5} */ (holiday ? 5 : 4),
+        isHolidayEvent: holiday,
         totalItems: 0,
         abilities: [],
         totalApSpent: 0,
@@ -188,6 +239,7 @@ function upsertItem(record, ownedItems, entityToItemId) {
     const active = typeof record.active === 'boolean'
         ? record.active
         : Boolean(prev?.active ?? meta.active);
+    const holiday = resolveItemHoliday(record, meta, slot);
     const name = resolveName(record, id) || prev?.name || String(id);
     const tier = asInt(record.tier) ?? prev?.tier ?? asInt(meta.tier) ?? null;
     const cost = asInt(record.cost) ?? prev?.cost ?? asInt(meta.cost) ?? null;
@@ -202,9 +254,10 @@ function upsertItem(record, ownedItems, entityToItemId) {
         prev.tier = tier;
         prev.cost = cost;
         prev.active = active;
+        prev.holiday = holiday;
         entry = prev;
     } else {
-        entry = { id, name, slot, tier, cost, active, entity: null };
+        entry = { id, name, slot, tier, cost, active, holiday, entity: null };
         ownedItems.set(id, entry);
     }
 
@@ -278,7 +331,11 @@ function removeShopEntity(entity, ownedItems, entityToItemId) {
  * @returns {{
  *   items: { weapon: object[], vitality: object[], spirit: object[], other: object[] },
  *   orderedItems: object[],
+ *   mainItems: object[],
+ *   holidayItems: object[],
  *   activeItems: object[],
+ *   maxActiveSlots: 4|5,
+ *   isHolidayEvent: boolean,
  *   totalItems: number,
  *   abilities: Array<{ id: number, name: string, unlocked: boolean, tier: 0|1|2|3, apSpent: number }>,
  *   totalApSpent: number,
@@ -290,8 +347,11 @@ export function buildAt(records, player, clock) {
     const list = Array.isArray(records) ? records : [...records];
     if (list.length === 0) return emptyBuild(false);
 
+    // Match-level: any player / any clock row that references a Broker Christmas item.
+    const isHolidayEvent = list.some((record) => recordReferencesHoliday(record));
+
     const playerId = asNumber(player);
-    if (playerId == null) return emptyBuild(true);
+    if (playerId == null) return emptyBuild(true, isHolidayEvent);
 
     const at = clock == null ? null : asNumber(clock);
     /** @type {Map<number, object>} */
@@ -430,10 +490,13 @@ export function buildAt(records, player, clock) {
             tier: entry.tier,
             cost: entry.cost,
             active: Boolean(entry.active),
+            holiday: Boolean(entry.holiday),
         };
         orderedItems.push(item);
         grouped[slot].push(item);
     }
+    const mainItems = orderedItems.filter((item) => !item.holiday);
+    const holidayItems = orderedItems.filter((item) => item.holiday);
     const activeItems = orderedItems.filter((item) => item.active);
 
     const abilityList = [...abilities.values()].map((row) => {
@@ -454,7 +517,11 @@ export function buildAt(records, player, clock) {
     return {
         items: grouped,
         orderedItems,
+        mainItems,
+        holidayItems,
         activeItems,
+        maxActiveSlots: isHolidayEvent ? 5 : 4,
+        isHolidayEvent,
         totalItems,
         abilities: abilityList,
         totalApSpent,

@@ -19,6 +19,9 @@ const LEECH = { id: 865846625, name: 'Leech', slot: 'vitality', tier: 4, cost: 6
 const WARP_STONE = { id: 3270001687, name: 'Warp Stone', slot: 'vitality', tier: 3, cost: 3200 };
 const COLD_FRONT = { id: 1976391348, name: 'Cold Front', slot: 'spirit', tier: 2, cost: 1600 };
 const MAJESTIC_LEAP = { id: 600033864, name: 'Majestic Leap', slot: 'vitality', tier: 3, cost: 3200 };
+const HAND_WARMERS = { id: 3600916897, name: 'Hand Warmers', className: 'upgrade_hand_warmers', slot: 'weapon', tier: 1, cost: 800 };
+const SUGAR_COOKIE = { id: 1883017096, name: 'Sugar Cookie', className: 'upgrade_sugar_cookie', slot: 'spirit', tier: 1, cost: 800 };
+const YULE_LOG = { id: 3083953864, name: 'Yule Log', className: 'upgrade_yule_log', slot: 'weapon', tier: 2, cost: 1600 };
 const SIGNATURE = { id: 11154161, name: 'Hex-Lined Snap Trap', className: 'ability_priest_beartrap' };
 const ULTIMATE = { id: 100068731, name: 'Magnetic Flux', className: 'ability_wrecker_ultimate' };
 const INNATE_ZIP = { id: 875395762, name: null, className: 'citadel_ability_zipline_boost' };
@@ -41,7 +44,11 @@ test('empty / missing records → hasData: false', () => {
         assert.equal(build.hasData, false);
         assert.equal(build.totalItems, 0);
         assert.deepEqual(build.orderedItems, []);
+        assert.deepEqual(build.mainItems, []);
+        assert.deepEqual(build.holidayItems, []);
         assert.deepEqual(build.activeItems, []);
+        assert.equal(build.isHolidayEvent, false);
+        assert.equal(build.maxActiveSlots, 4);
         assert.equal(build.abilities.length, 0);
         assert.equal(build.totalApSpent, 0);
     }
@@ -238,12 +245,73 @@ test('special/event other-slot items stay in orderedItems even past 12 total', (
     const build = buildAt(records, 1);
     assert.equal(build.totalItems, 14);
     assert.equal(build.orderedItems.length, 14);
-    assert.deepEqual(build.orderedItems.slice(-2).map((i) => [i.id, i.slot, i.active]), [
-        [9_000_100, 'other', false],
-        [9_000_101, 'other', true],
+    assert.deepEqual(build.orderedItems.slice(-2).map((i) => [i.id, i.slot, i.active, i.holiday]), [
+        [9_000_100, 'other', false, true],
+        [9_000_101, 'other', true, true],
     ]);
     assert.equal(build.items.other.length, 2);
     assert.deepEqual(build.activeItems.map((i) => i.id), [9_000_101]);
+    assert.deepEqual(build.holidayItems.map((i) => i.id), [9_000_100, 9_000_101]);
+    assert.equal(build.mainItems.length, 12);
+    assert.equal(build.isHolidayEvent, true);
+    assert.equal(build.maxActiveSlots, 5);
+});
+
+test('(a) normal match: no holiday event, maxActiveSlots 4, holidayItems empty', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost }),
+        row({ type: 'item_changed', tick: 2, clock: 20, changeName: 'added', itemType: 'upgrade', item: WARP_STONE.id, name: WARP_STONE.name, slot: WARP_STONE.slot, tier: WARP_STONE.tier, cost: WARP_STONE.cost }),
+        row({ type: 'item_changed', tick: 3, clock: 30, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost }),
+        row({ type: 'ability_added', tick: 2, clock: 20, itemType: 'upgrade', item: WARP_STONE.id, name: WARP_STONE.name, slot: WARP_STONE.slot, entity: 8 }),
+    ];
+
+    const build = buildAt(records, 1);
+    assert.equal(build.isHolidayEvent, false);
+    assert.equal(build.maxActiveSlots, 4);
+    assert.deepEqual(build.holidayItems, []);
+    assert.deepEqual(build.mainItems.map((i) => i.id), [WEAPON.id, WARP_STONE.id, SPIRIT.id]);
+    assert.deepEqual(build.orderedItems.map((i) => i.id), build.mainItems.map((i) => i.id));
+    assert.ok(build.mainItems.every((i) => i.holiday === false));
+    assert.ok(build.mainItems.every((i) => i.slot === 'weapon' || i.slot === 'vitality' || i.slot === 'spirit'));
+    assert.deepEqual(build.activeItems.map((i) => i.id), [WARP_STONE.id]);
+});
+
+test('(b) holiday-event match: separates holidayItems, maxActiveSlots 5, match-level detection', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost }),
+        row({ type: 'item_changed', tick: 2, clock: 20, changeName: 'added', itemType: 'upgrade', item: HAND_WARMERS.id, name: HAND_WARMERS.name, className: HAND_WARMERS.className, slot: HAND_WARMERS.slot, tier: HAND_WARMERS.tier, cost: HAND_WARMERS.cost }),
+        row({ type: 'ability_added', tick: 2, clock: 20, itemType: 'upgrade', item: HAND_WARMERS.id, name: HAND_WARMERS.name, className: HAND_WARMERS.className, slot: HAND_WARMERS.slot, entity: 11 }),
+        row({ type: 'item_changed', tick: 3, clock: 30, changeName: 'added', itemType: 'upgrade', item: SUGAR_COOKIE.id, name: SUGAR_COOKIE.name, className: SUGAR_COOKIE.className, slot: SUGAR_COOKIE.slot, tier: SUGAR_COOKIE.tier, cost: SUGAR_COOKIE.cost }),
+        row({ type: 'item_changed', tick: 4, clock: 40, changeName: 'added', itemType: 'upgrade', item: YULE_LOG.id, name: YULE_LOG.name, className: YULE_LOG.className, slot: YULE_LOG.slot, tier: YULE_LOG.tier, cost: YULE_LOG.cost }),
+        row({ type: 'item_changed', tick: 5, clock: 50, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost }),
+    ];
+
+    const build = buildAt(records, 1);
+    assert.equal(build.isHolidayEvent, true);
+    assert.equal(build.maxActiveSlots, 5);
+    assert.deepEqual(build.mainItems.map((i) => i.id), [WEAPON.id, SPIRIT.id]);
+    assert.deepEqual(build.holidayItems.map((i) => i.id), [HAND_WARMERS.id, SUGAR_COOKIE.id, YULE_LOG.id]);
+    assert.ok(build.holidayItems.every((i) => i.holiday === true));
+    assert.ok(build.mainItems.every((i) => i.holiday === false));
+    assert.deepEqual(build.orderedItems.map((i) => i.id), [
+        WEAPON.id, HAND_WARMERS.id, SUGAR_COOKIE.id, YULE_LOG.id, SPIRIT.id,
+    ]);
+    assert.deepEqual(build.activeItems.map((i) => i.id), [SUGAR_COOKIE.id, YULE_LOG.id]);
+
+    // Match-level: another player bought a holiday item; queried player owns none.
+    const otherPlayerOnly = [
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, player: 1 }),
+        row({
+            type: 'item_changed', tick: 2, clock: 20, changeName: 'added', itemType: 'upgrade',
+            item: HAND_WARMERS.id, name: HAND_WARMERS.name, className: HAND_WARMERS.className,
+            slot: HAND_WARMERS.slot, player: 2,
+        }),
+    ];
+    const peer = buildAt(otherPlayerOnly, 1);
+    assert.equal(peer.isHolidayEvent, true);
+    assert.equal(peer.maxActiveSlots, 5);
+    assert.deepEqual(peer.holidayItems, []);
+    assert.deepEqual(peer.mainItems.map((i) => i.id), [WEAPON.id]);
 });
 
 test('(d) late-join CDN inventory via ability_added upgrade, then sold/upgraded', () => {

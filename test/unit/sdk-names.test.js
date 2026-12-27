@@ -16,7 +16,7 @@ test('the SDK name table is up to date with the tables in packages/core', () => 
     assert.equal(read('sdk/name-table.js').replaceAll('\r\n', '\n'), nameTable(), 'run npm run data:heroes or npm run data:items');
 });
 
-test('the SDK item lookup is up to date and marks active shop items', () => {
+test('the SDK item lookup is up to date and marks active + holiday shop items', () => {
     assert.equal(
         read('sdk/item-lookup.js').replaceAll('\r\n', '\n'),
         itemLookup(itemTable),
@@ -28,11 +28,23 @@ test('the SDK item lookup is up to date and marks active shop items', () => {
         assert.ok(row, name);
         assert.equal(row.active, true, name);
         assert.equal(shopMeta(row.id)?.active, true, name);
+        assert.equal(row.holiday, false, name);
+        assert.equal(shopMeta(row.id)?.holiday, undefined, name);
     }
     const passive = items.find((item) => item.name === 'Leech');
     assert.ok(passive);
     assert.equal(passive.active, false);
     assert.equal(shopMeta(passive.id)?.active, undefined);
+
+    const holiday = items.filter((item) => item.holiday);
+    assert.ok(holiday.length >= 60, `expected Broker Christmas catalog, got ${holiday.length}`);
+    const handWarmers = items.find((item) => item.className === 'upgrade_hand_warmers');
+    assert.ok(handWarmers);
+    assert.equal(handWarmers.holiday, true);
+    assert.equal(handWarmers.slot, 'weapon');
+    assert.equal(shopMeta(handWarmers.id)?.holiday, true);
+    // Normal W/V/S shop items must never pick up holiday from slot alone.
+    assert.equal(items.some((item) => item.holiday && ['Warp Stone', 'Melee Charge', 'Leech'].includes(item.name)), false);
 });
 
 test('every hero and item in the tables resolves by ID and by internal name', () => {

@@ -282,6 +282,12 @@ export interface BuildItem {
      * Passive items are `false`. Used to split the in-game 6×2 main grid from the 2×2 actives.
      */
     active: boolean;
+    /**
+     * True for Broker Christmas / holiday-event gifts (`SHOP_META.holiday`, festive className,
+     * fixture `record.holiday`, or synthetic non-weapon/vitality/spirit slots).
+     * Regular shop items with weapon/vitality/spirit catalog meta are never holiday.
+     */
+    holiday: boolean;
 }
 
 /** One hero ability in a reconstructed player build (`ui.buildAt`). */
@@ -311,11 +317,25 @@ export interface PlayerBuild {
     };
     /**
      * Every owned shop item in exact purchase order (Map insertion order), including
-     * special/event/`other` items. Never capped — inventories over 12 stay complete.
+     * holiday/Broker gifts. Never capped — inventories over 12 stay complete.
      */
     orderedItems: BuildItem[];
+    /** Regular shop items only (`holiday === false`), in purchase order. */
+    mainItems: BuildItem[];
+    /** Broker Christmas / holiday gifts only (`holiday === true`), in purchase order. */
+    holidayItems: BuildItem[];
     /** `orderedItems` filtered to `active === true`, still in purchase order. */
     activeItems: BuildItem[];
+    /**
+     * Active-item HUD capacity for this match: `5` during a holiday/Broker event,
+     * otherwise `4`.
+     */
+    maxActiveSlots: 4 | 5;
+    /**
+     * True when any row in `records` (any player) references a holiday/Broker item.
+     * Drives `maxActiveSlots` even if the queried player owns none.
+     */
+    isHolidayEvent: boolean;
     totalItems: number;
     abilities: BuildAbility[];
     totalApSpent: number;
