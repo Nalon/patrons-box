@@ -101,12 +101,33 @@ const SLOT_CLASS = Object.freeze({
 });
 
 /**
+ * Deadlock 6×2 main inventory cell indices (row-major: 0–5 top, 6–11 bottom).
+ *
+ * Base unlocked at 0:00: `[0,1,2,3,4, 6,7,8,9]` (5 top + 4 bottom).
+ * Flex unlock order: bottom-right-inner → top-right → bottom-right-outer.
+ */
+export const FLEX_SLOT_ORDER = Object.freeze([10, 5, 11]);
+export const MAIN_SLOT_ORDER = Object.freeze([0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 5, 11]);
+
+/**
  * Fixed HUD slot count helpers (no overflow rows). Exported for unit tests.
  * @param {unknown} count
  * @param {number} slots
  */
 export function hudCapCount(count, slots) {
     return Math.max(0, Math.min(Number(count) || 0, slots));
+}
+
+/**
+ * Grid cells still locked for a given flex unlock count (`0..3`).
+ * @param {unknown} unlockedFlexSlots
+ * @returns {Set<number>}
+ */
+export function lockedFlexCells(unlockedFlexSlots) {
+    const flex = Number.isFinite(Number(unlockedFlexSlots))
+        ? Math.max(0, Math.min(FLEX_SLOT_ORDER.length, Math.trunc(Number(unlockedFlexSlots))))
+        : FLEX_SLOT_ORDER.length;
+    return new Set(FLEX_SLOT_ORDER.slice(flex));
 }
 
 /** @param {HTMLImageElement} img */
@@ -170,20 +191,43 @@ function hudFixedTilesHtml(items, slots, extraClass = '') {
 }
 
 /**
- * Strict 12-slot main grid: filled → unlocked empty → locked flex (hatched).
+ * Strict 6×2 main grid using in-game flex positions + purchase fill order.
+ *
+ * Items are placed into `MAIN_SLOT_ORDER` so the first 9 stay in base cells and later
+ * purchases land in flex cells as they unlock (`FLEX_SLOT_ORDER`: 10 → 5 → 11).
+ * DOM order remains row-major `0..11` for the CSS grid.
+ *
  * @param {Array<{ id: number, name: string, slot?: string }>} items
- * @param {number} unlockedMainSlots
+ * @param {number} [unlockedFlexSlots=3] Flex slots unlocked (`0..3`). Legacy callers that
+ *   passed `unlockedMainSlots` (`9..12`) are still accepted and converted.
  */
-export function hudMainTilesHtml(items, unlockedMainSlots = HUD_MAIN_SLOTS) {
-    const list = Array.isArray(items) ? items.slice(0, HUD_MAIN_SLOTS) : [];
-    const unlocked = Number.isFinite(Number(unlockedMainSlots))
-        ? Math.max(0, Math.min(HUD_MAIN_SLOTS, Math.trunc(Number(unlockedMainSlots))))
-        : HUD_MAIN_SLOTS;
+export function hudMainTilesHtml(items, unlockedFlexSlots = FLEX_SLOT_ORDER.length) {
+    const raw = Number(unlockedFlexSlots);
+    let flex = FLEX_SLOT_ORDER.length;
+    if (Number.isFinite(raw)) {
+        const n = Math.trunc(raw);
+        // Legacy: unlockedMainSlots 9..12 → flex 0..3
+        flex = n >= 9 && n <= HUD_MAIN_SLOTS
+            ? Math.max(0, Math.min(FLEX_SLOT_ORDER.length, n - 9))
+            : Math.max(0, Math.min(FLEX_SLOT_ORDER.length, n));
+    }
+    const locked = lockedFlexCells(flex);
+    const capacity = 9 + flex;
+    const list = Array.isArray(items) ? items.slice(0, capacity) : [];
+
+    /** @type {Array<object|null>} */
+    const cells = Array.from({ length: HUD_MAIN_SLOTS }, () => null);
+    for (let k = 0; k < list.length; k++) {
+        const cell = MAIN_SLOT_ORDER[k];
+        if (locked.has(cell)) break;
+        cells[cell] = list[k];
+    }
+
     const parts = [];
     for (let i = 0; i < HUD_MAIN_SLOTS; i++) {
-        if (i < list.length) parts.push(buildTileHtml(list[i]));
-        else if (i < unlocked) parts.push(emptyTileHtml());
-        else parts.push(lockedFlexTileHtml());
+        if (locked.has(i)) parts.push(lockedFlexTileHtml());
+        else if (cells[i]) parts.push(buildTileHtml(cells[i]));
+        else parts.push(emptyTileHtml());
     }
     return parts.join('');
 }
@@ -223,7 +267,7 @@ export function buildBodyHtml(build) {
     if (!build.hasData) return `<p class="build-empty">No item data for this match</p>`;
 
     const {
-        isHolidayEvent, mainItems, holidayItems, activeItems, maxActiveSlots, unlockedMainSlots,
+        isHolidayEvent, mainItems, holidayItems, activeItems, maxActiveSlots, unlockedFlexSlots,
     } = resolveHudBuild(build);
     const abilities = Array.isArray(build.abilities) ? build.abilities : [];
     const orderedFallback = Array.isArray(build.orderedItems) ? build.orderedItems : [];
@@ -243,7 +287,7 @@ export function buildBodyHtml(build) {
     const parts = [];
     parts.push(
         `<section class="${hudClass}" aria-label="Item build">`
-        + `<ul class="build-hud-items">${hudMainTilesHtml(mainItems, unlockedMainSlots)}</ul>`
+        + `<ul class="build-hud-items">${hudMainTilesHtml(mainItems, unlockedFlexSlots)}</ul>`
         + `<div class="build-hud-rule" aria-hidden="true"></div>`
         + `<ul class="${activeClass}">${hudFixedTilesHtml(activeItems, maxActiveSlots, 'is-active')}</ul>`
         + `</section>`,

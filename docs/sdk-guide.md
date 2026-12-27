@@ -64,7 +64,7 @@ else hover.hide();
 - Loads `m.historyAll('items')` and `m.historyAll('game_events')` once per match and caches them (invalidates on `$match` / `$reset`). If `game_events` is unavailable, flex unlocks default to fully open (`unlockedMainSlots: 12`).
 - Header: hero portrait + player/hero name + context (`Final build` or `Build at 2:01`).
 - Item HUD (Deadlock inventory layout, no category headers or tier badges):
-  - Main grid is always 6×2 (12 squares). Heroes start with **9** base slots; up to **3** flex slots unlock via team `FlexSlotUnlocked` events. Unlocked empty slots are recessed dark squares; locked flex slots (`index >= unlockedMainSlots`) use the same hatched style as unused active slots (`title` / `aria-label` `Locked flex slot`).
+  - Main grid is always 6×2 (12 squares). Heroes start with **9** base cells `[0,1,2,3,4,6,7,8,9]`; flex unlock order is `[10,5,11]` (driven by `unlockedFlexSlots`). Purchase order fills `MAIN_SLOT_ORDER = [0,1,2,3,4,6,7,8,9,10,5,11]` so the first 9 items stay put as flex unlocks. Unlocked empty slots are recessed dark squares; locked flex cells use the hatched style (`title` / `aria-label` `Locked flex slot`).
   - Normal matches (`!isHolidayEvent`): 2×2 active grid from `activeItems.slice(0, 4)`.
   - Holiday-event matches (`isHolidayEvent`): **5** active slots in a 3×2 grid (3 on top, 2 on bottom — no 6th cell), plus a `Holiday` micro-header and 4-slot row from `holidayItems.slice(0, 4)` between the item HUD and abilities.
 - Abilities underneath with official icons and `{totalApSpent} AP`. Unlocked abilities show 0–3 upgrade pips; locked (`unlocked === false`) abilities stay in the 2×2 grid but render dimmed with a `Locked` label instead of pips.

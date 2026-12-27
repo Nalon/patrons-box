@@ -15,7 +15,7 @@ import {
 } from '../../packages/sdk/build.js';
 import {
     itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml, hudCapCount,
-    hudMainTilesHtml, buildHover,
+    hudMainTilesHtml, buildHover, FLEX_SLOT_ORDER, MAIN_SLOT_ORDER, lockedFlexCells,
 } from '../../packages/sdk/ui.js';
 
 const WEAPON = { id: 26002154, name: 'Melee Charge', slot: 'weapon', tier: 2, cost: 1600 };
@@ -748,22 +748,45 @@ test('buildBodyHtml empty / no-data fallbacks', () => {
     );
 });
 
+/** Parse the 12 main-grid `<li>` tiles in DOM (row-major) order. */
+function mainTiles(html) {
+    const main = html.includes('build-hud-items')
+        ? (html.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)?.[1] ?? '')
+        : html;
+    return [...main.matchAll(/<li\b([^>]*)>/g)].map((m) => {
+        const attrs = m[1];
+        const cls = attrs.match(/class="([^"]*)"/)?.[1] ?? '';
+        const title = attrs.match(/title="([^"]*)"/)?.[1] ?? null;
+        const locked = cls.includes('is-locked');
+        const empty = cls.includes('is-empty');
+        return {
+            locked,
+            empty: empty && !locked,
+            filled: !empty && !locked,
+            title,
+        };
+    });
+}
+
 /** Count locked flex tiles in the 6×2 main HUD grid. */
 function lockedFlexInMain(html) {
-    const main = html.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)?.[1] ?? '';
-    const locked = (main.match(/title="Locked flex slot"/g) || []).length;
-    const aria = (main.match(/aria-label="Locked flex slot"/g) || []).length;
+    const tiles = mainTiles(html);
+    const locked = tiles.filter((t) => t.locked).length;
+    const aria = (html.match(/aria-label="Locked flex slot"/g) || []).length;
     assert.equal(locked, aria, 'title and aria-label counts must match');
     return locked;
 }
 
 /** Plain empty recesses in the main grid (unlocked, not hatched-locked). */
 function plainEmptyInMain(html) {
-    const main = html.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)?.[1] ?? '';
-    const empties = [...main.matchAll(/<li class="([^"]*)"/g)]
-        .map((m) => m[1])
-        .filter((cls) => cls.includes('is-empty') && !cls.includes('is-locked'));
-    return empties.length;
+    return mainTiles(html).filter((t) => t.empty).length;
+}
+
+/** Indices of locked cells in the 6×2 main grid. */
+function lockedCellIndices(html) {
+    return mainTiles(html)
+        .map((t, i) => (t.locked ? i : -1))
+        .filter((i) => i >= 0);
 }
 
 function syntheticBuild(overrides = {}) {
@@ -791,35 +814,104 @@ function syntheticBuild(overrides = {}) {
     };
 }
 
-test('hudMainTilesHtml: 0 flex unlocked → 3 hatched locked flex slots in 10–12', () => {
+test('flex layout constants: FLEX_SLOT_ORDER / MAIN_SLOT_ORDER match in-game 6×2', () => {
+    assert.deepEqual([...FLEX_SLOT_ORDER], [10, 5, 11]);
+    assert.deepEqual([...MAIN_SLOT_ORDER], [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 5, 11]);
+    assert.deepEqual([...lockedFlexCells(0)].sort((a, b) => a - b), [5, 10, 11]);
+    assert.deepEqual([...lockedFlexCells(1)].sort((a, b) => a - b), [5, 11]);
+    assert.deepEqual([...lockedFlexCells(2)].sort((a, b) => a - b), [11]);
+    assert.deepEqual([...lockedFlexCells(3)], []);
+});
+
+test('hudMainTilesHtml: 0 flex unlocked → locked cells {5,10,11}', () => {
     const html = `<ul class="build-hud-items">${hudMainTilesHtml([
         { id: WEAPON.id, name: WEAPON.name, slot: 'weapon' },
         { id: SPIRIT.id, name: SPIRIT.name, slot: 'spirit' },
-    ], 9)}</ul>`;
+    ], 0)}</ul>`;
     assert.equal((html.match(/<li\b/g) || []).length, 12);
+    assert.deepEqual(lockedCellIndices(html), [5, 10, 11]);
     assert.equal(lockedFlexInMain(html), 3);
-    assert.equal(plainEmptyInMain(html), 7); // slots 3–9 unlocked empty
+    assert.equal(plainEmptyInMain(html), 7);
+    // Purchase order fills MAIN_SLOT_ORDER: items land in cells 0 and 1
+    const tiles = mainTiles(html);
+    assert.equal(tiles[0].title, WEAPON.name);
+    assert.equal(tiles[1].title, SPIRIT.name);
+    assert.equal(tiles[2].empty, true);
     assert.match(html, /class="build-tile is-empty is-locked"/);
 });
 
-test('buildBodyHtml: 0 / 1 / 2 / 3 flex unlocked → remaining locked flex hatched', () => {
+test('hudMainTilesHtml: legacy unlockedMainSlots 9 → same locked set as flex 0', () => {
+    const viaFlex = lockedCellIndices(`<ul class="build-hud-items">${hudMainTilesHtml([], 0)}</ul>`);
+    const viaMain = lockedCellIndices(`<ul class="build-hud-items">${hudMainTilesHtml([], 9)}</ul>`);
+    assert.deepEqual(viaFlex, [5, 10, 11]);
+    assert.deepEqual(viaMain, [5, 10, 11]);
+});
+
+test('buildBodyHtml: 0 / 1 / 2 / 3 flex unlocked → exact locked cells {5,10,11} / {5,11} / {11} / {}', () => {
     const zero = buildBodyHtml(syntheticBuild({ unlockedFlexSlots: 0, unlockedMainSlots: 9 }));
+    assert.deepEqual(lockedCellIndices(zero), [5, 10, 11]);
     assert.equal(lockedFlexInMain(zero), 3);
     assert.equal(plainEmptyInMain(zero), 7);
     assert.match(zero, /title="Locked flex slot"/);
     assert.match(zero, /aria-label="Locked flex slot"/);
 
     const one = buildBodyHtml(syntheticBuild({ unlockedFlexSlots: 1, unlockedMainSlots: 10 }));
+    assert.deepEqual(lockedCellIndices(one), [5, 11]);
     assert.equal(lockedFlexInMain(one), 2);
     assert.equal(plainEmptyInMain(one), 8);
 
     const two = buildBodyHtml(syntheticBuild({ unlockedFlexSlots: 2, unlockedMainSlots: 11 }));
+    assert.deepEqual(lockedCellIndices(two), [11]);
     assert.equal(lockedFlexInMain(two), 1);
     assert.equal(plainEmptyInMain(two), 9);
 
     const three = buildBodyHtml(syntheticBuild({ unlockedFlexSlots: 3, unlockedMainSlots: 12 }));
+    assert.deepEqual(lockedCellIndices(three), []);
     assert.equal(lockedFlexInMain(three), 0);
     assert.equal(plainEmptyInMain(three), 10);
+});
+
+test('hudMainTilesHtml: MAIN_SLOT_ORDER fill — first 9 fixed; flex fills 10→5→11 without moving base', () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({
+        id: 1000 + i,
+        name: `Item ${i}`,
+        slot: 'weapon',
+    }));
+
+    // 0 flex: only first 9 items; cells 5/10/11 locked; no item in locked cells
+    const zero = mainTiles(`<ul class="build-hud-items">${hudMainTilesHtml(items, 0)}</ul>`);
+    assert.deepEqual(lockedCellIndices(`<ul class="build-hud-items">${hudMainTilesHtml(items, 0)}</ul>`), [5, 10, 11]);
+    for (let k = 0; k < 9; k++) {
+        assert.equal(zero[MAIN_SLOT_ORDER[k]].title, `Item ${k}`);
+    }
+    assert.equal(zero[5].locked, true);
+    assert.equal(zero[10].locked, true);
+    assert.equal(zero[11].locked, true);
+
+    // 1 flex: 10th item → cell 10; base 0–9 unchanged
+    const one = mainTiles(`<ul class="build-hud-items">${hudMainTilesHtml(items, 1)}</ul>`);
+    for (let k = 0; k < 9; k++) {
+        assert.equal(one[MAIN_SLOT_ORDER[k]].title, `Item ${k}`, `base cell ${MAIN_SLOT_ORDER[k]} moved`);
+    }
+    assert.equal(one[10].title, 'Item 9');
+    assert.equal(one[5].locked, true);
+    assert.equal(one[11].locked, true);
+
+    // 2 flex: 11th item → cell 5
+    const two = mainTiles(`<ul class="build-hud-items">${hudMainTilesHtml(items, 2)}</ul>`);
+    for (let k = 0; k < 9; k++) {
+        assert.equal(two[MAIN_SLOT_ORDER[k]].title, `Item ${k}`);
+    }
+    assert.equal(two[10].title, 'Item 9');
+    assert.equal(two[5].title, 'Item 10');
+    assert.equal(two[11].locked, true);
+
+    // 3 flex: 12th item → cell 11; nothing locked
+    const three = mainTiles(`<ul class="build-hud-items">${hudMainTilesHtml(items, 3)}</ul>`);
+    for (let k = 0; k < 12; k++) {
+        assert.equal(three[MAIN_SLOT_ORDER[k]].title, `Item ${k}`);
+    }
+    assert.equal(three.filter((t) => t.locked).length, 0);
 });
 
 test('buildBodyHtml: omitted unlockedMainSlots defaults to 12 (legacy / synthetic)', () => {
@@ -827,6 +919,7 @@ test('buildBodyHtml: omitted unlockedMainSlots defaults to 12 (legacy / syntheti
         unlockedFlexSlots: undefined,
         unlockedMainSlots: undefined,
     }));
+    assert.deepEqual(lockedCellIndices(html), []);
     assert.equal(lockedFlexInMain(html), 0);
     assert.equal(plainEmptyInMain(html), 10);
 });
