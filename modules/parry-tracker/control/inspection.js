@@ -13,11 +13,15 @@ const m = await connect();
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const n = (/** @type {number} */ value) => (Math.round(value) === 0 ? '<span class="zero">0</span>' : ui.number(Math.round(value)));
 const nameOf = (/** @type {number | null} */ player) => player ? m.players.get(player)?.name ?? `Player ${player}` : 'Unknown';
-const who = (/** @type {number | null} */ player, detail = '') => {
+const who = (/** @type {number | null} */ player, detail = '', clock = /** @type {number | null | undefined} */ (undefined)) => {
     const p = player ? m.players.get(player) : undefined;
     const icon = p ? ui.heroIcon(p.hero) : '';
     const hero = ui.escape(ui.heroName(p?.hero));
-    return `<span class="player${p ? ` team-${p.team}` : ''}">${icon ? `<img class="hero" src="${icon}" alt="${hero}" title="${hero}">` : ''}<span>${ui.escape(nameOf(player))}</span>${detail ? `<span class="detail">${detail}</span>` : ''}</span>`;
+    const id = player && Number.isInteger(Number(player)) ? Number(player) : 0;
+    const attrs = id > 0
+        ? ` data-player="${id}"${clock != null && Number.isFinite(Number(clock)) ? ` data-clock="${Number(clock)}"` : ''}`
+        : '';
+    return `<span class="player${p ? ` team-${p.team}` : ''}"${attrs}>${icon ? `<img class="hero" src="${icon}" alt="${hero}" title="${hero}">` : ''}<span>${ui.escape(nameOf(player))}</span>${detail ? `<span class="detail">${detail}</span>` : ''}</span>`;
 };
 
 function draw() {
@@ -46,7 +50,8 @@ function draw() {
 
     $('parries').querySelector('tbody').innerHTML = parries.map((parry) => {
         const open = m.state?.active?.[parry.victim] && !parry.seconds;
-        return `<tr><td class="muted">${ui.clock(parry.clock)}</td><td>${who(parry.victim)}</td><td>${who(parry.parrier)}</td>`
+        const at = parry.clock;
+        return `<tr><td class="muted">${ui.clock(parry.clock)}</td><td>${who(parry.victim, '', at)}</td><td>${who(parry.parrier, '', at)}</td>`
             + `<td class="num">${open ? 'now' : parry.seconds.toFixed(2)}</td><td class="num">${parry.hits}</td><td class="num">${n(parry.damage)}</td>`
             + `<td class="num amp">${n(split(parry, pc).parry)}</td><td class="num reb">${reb(split(parry, pc).rebuttal)}</td>`
             + `<td class="death">${parry.death ? `† ${ui.escape(deathNote(parry))}${parry.death.killer ? ` (killed by ${ui.escape(nameOf(parry.death.killer))})` : ''}` : ''}</td></tr>`;
@@ -81,6 +86,16 @@ const redraw = () => {
 if (m.matches.length > 1) {
     await compareMatches(m, /** @type {HTMLElement} */ (document.querySelector('main'))).catch((error) => { $('status').textContent = error.message; });
 } else {
+    const hover = ui.buildHover(m);
+    // Players summary + "Parried by" chips: Final build. Every-parry timeline: build at that parry's clock.
+    hover.bind(/** @type {HTMLElement} */ (document.querySelector('main')), {
+        clock: (el) => {
+            const raw = el.getAttribute('data-clock');
+            if (raw == null || raw === '') return null;
+            const value = Number(raw);
+            return Number.isFinite(value) ? value : null;
+        },
+    });
     for (const event of ['$state', '$settings', '$match', '$reset', '$error', 'players']) m.on(event, redraw);
     draw();
 }

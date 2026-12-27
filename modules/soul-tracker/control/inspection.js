@@ -52,6 +52,13 @@ const heroIcon = (hero, player = '') => {
     const name = ui.escape(player ? `${player} (${ui.heroName(hero)})` : ui.heroName(hero));
     return src ? `<img class="hero" src="${src}" alt="${name}" title="${name}">` : '';
 };
+/** Portrait + name trigger for the shared build popover (`data-player`). */
+const whoTrigger = (p, label = '') => {
+    const id = Number(p?.player);
+    const name = ui.escape(label || p?.name || (Number.isInteger(id) ? `Player ${id}` : 'Unknown player'));
+    const attrs = Number.isInteger(id) && id > 0 ? ` data-player="${id}"` : '';
+    return `<span class="player${p?.team ? ` team-${p.team}` : ''}"${attrs}>${heroIcon(p?.hero, p?.name ?? '')}<span>${name}</span></span>`;
+};
 const teamName = (t) => `<span class="team-${t} team-name">${ui.escape(tracker?.match?.teamNames?.[t] ?? `Team ${t}`)}</span>`;
 const bagCount = (count) => (n(count) ? `<span class="bags">${n(count)} ${n(count) === 1 ? 'bag' : 'bags'}</span>` : '');
 
@@ -88,15 +95,14 @@ function teamCard(t, team = {}) {
 function biggestCard(t, b) {
     const title = `<h2>${teamName(t)} <span class="muted">biggest drop</span></h2>`;
     if (!b) return `<section class="panel">${title}<p class="muted">No bags dropped</p></section>`;
-    const who = (p) => `<span class="player${p?.team ? ` team-${p.team}` : ''}">${heroIcon(p?.hero)}<span>${ui.escape(p?.name ?? 'Unknown player')}</span></span>`;
     const claimed = ['stolen', 'recovered', 'picked'].includes(b.outcome);
     const [cls, text] = OUTCOMES[b.outcome] ?? OUTCOMES.onGround;
     const killers = b.killers?.length
-        ? `<div class="line mugged team-${b.dropper?.team === 2 ? 3 : 2}"><span>Mugged by</span>${b.killers.map((k) => heroIcon(k.hero, k.name ?? '')).join('')}${b.killSouls > 0 ? `<span class="kill-souls"><i class="soul-icon"></i>${ui.number(b.killSouls)}<small>for the kill</small></span>` : ''}</div>` : '';
+        ? `<div class="line mugged team-${b.dropper?.team === 2 ? 3 : 2}"><span>Mugged by</span>${b.killers.map((k) => whoTrigger(k)).join('')}${b.killSouls > 0 ? `<span class="kill-souls"><i class="soul-icon"></i>${ui.number(b.killSouls)}<small>for the kill</small></span>` : ''}</div>` : '';
     return `<section class="panel">${title}
       <div class="amount"><i class="soul-icon"></i>${ui.number(b.amount)}</div>
-      <div class="line"><span>dropped by</span>${who(b.dropper)}${b.clock != null && b.clock >= 0 ? `<span>at ${ui.clock(b.clock)}</span>` : ''}</div>
-      <div class="line"><span class="${cls}">${text}</span>${claimed && b.picker ? who(b.picker) : ''}</div>
+      <div class="line"><span>dropped by</span>${whoTrigger(b.dropper)}${b.clock != null && b.clock >= 0 ? `<span>at ${ui.clock(b.clock)}</span>` : ''}</div>
+      <div class="line"><span class="${cls}">${text}</span>${claimed && b.picker ? whoTrigger(b.picker) : ''}</div>
       ${killers}
     </section>`;
 }
@@ -112,7 +118,7 @@ function playerTable(t, players, totals = {}) {
       <h2>${teamName(t)}</h2>
       <div class="scroll"><table>
         <thead><tr><th scope="col">Player</th>${heads}</tr></thead>
-        <tbody>${ps.map((p) => `<tr><th scope="row"><span class="player">${heroIcon(p.hero)}<span>${ui.escape(p.name ?? '')}</span></span></th>${cells(p)}</tr>`).join('')}</tbody>
+        <tbody>${ps.map((p) => `<tr><th scope="row">${whoTrigger(p)}</th>${cells(p)}</tr>`).join('')}</tbody>
         <tfoot><tr class="total"><th scope="row">Team total</th>${cells(totals)}</tr></tfoot>
       </table></div>
     </section>`;
@@ -146,6 +152,8 @@ try {
     tracker = await connect();
     if (tracker.matches.length > 1) await compareMatches(tracker, root);
     else {
+        const hover = ui.buildHover(tracker);
+        hover.bind(root); // Final build on player icon/name in tables and biggest-drop cards
         for (const event of ['$state', '$match', '$error', '$reset']) tracker.on(event, render);
         render();
     }

@@ -714,6 +714,214 @@ input[type="range"]::-moz-range-thumb {
   padding-inline: 0;
 }
 
+/* Player build hover popover (inspection / report pages only — never OBS sources). */
+.build-popover {
+  position: fixed;
+  z-index: 1000;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: min(420px, calc(100vh - 16px));
+  overflow: auto;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--seam-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: 0 10px 28px var(--scrim), inset 0 1px 0 var(--key-shine);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.build-popover[hidden] {
+  display: none !important;
+}
+
+.build-popover-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--seam);
+}
+
+.build-popover-name {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.build-popover-when {
+  margin-top: 2px;
+  color: var(--muted);
+  font-family: var(--label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.build-hero {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.build-hero > .hero {
+  width: 32px;
+  height: 32px;
+}
+
+.build-hero.build-icon-fallback,
+.build-icon.build-icon-fallback,
+.build-icon-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--key);
+  box-shadow: inset 0 0 0 1px var(--seam);
+  color: var(--muted);
+  font-family: var(--label);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.build-hero.build-icon-fallback,
+.build-hero > .build-icon-fallback {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 13px;
+}
+
+.build-icon {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+}
+
+.build-icon > img {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--well);
+}
+
+.build-icon > .build-icon-fallback {
+  position: absolute;
+  inset: 0;
+}
+
+.build-icon > img[hidden] + .build-icon-fallback,
+.build-hero > img[hidden] + .build-icon-fallback {
+  display: inline-flex;
+}
+
+.build-slot,
+.build-abilities {
+  margin-top: 8px;
+}
+
+.build-slot:first-child,
+.build-abilities:first-child,
+.build-empty:first-child {
+  margin-top: 0;
+}
+
+.build-slot > h3,
+.build-abilities > h3 {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-family: var(--label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.build-ap {
+  margin-left: 6px;
+  color: var(--accent-text);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-family: var(--font);
+  font-size: 11px;
+}
+
+.build-slot > ul,
+.build-abilities > ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.build-slot li,
+.build-abilities li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.build-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.build-tier {
+  flex: none;
+  color: var(--muted);
+  font-family: var(--label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.build-pips {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.build-pips > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--seam-strong);
+  opacity: 0.35;
+}
+
+.build-pips[data-tier="1"] > i:nth-child(-n + 1),
+.build-pips[data-tier="2"] > i:nth-child(-n + 2),
+.build-pips[data-tier="3"] > i:nth-child(-n + 3) {
+  background: var(--accent);
+  opacity: 1;
+}
+
+.build-empty {
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.player[data-player] {
+  cursor: default;
+}
+
 @media (max-width: 720px) {
   th,
   td {

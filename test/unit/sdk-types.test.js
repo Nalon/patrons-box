@@ -55,6 +55,11 @@ const icon: string = ui.itemIcon(1548066885);
 same<typeof icon, string>(true);
 const named: string = ui.itemName(1548066885);
 same<typeof named, string>(true);
+const hover = ui.buildHover(m);
+hover.show(1, { clock: null });
+hover.hide();
+const hit: number | null = ui.hitTestHero([{ player: 1, x: 10, y: 10, r: 5 }], 10, 10);
+same<typeof hit, number | null>(true);
 // @ts-expect-error a field the state does not have
 m.state?.missing;
 // @ts-expect-error null until the match has a state

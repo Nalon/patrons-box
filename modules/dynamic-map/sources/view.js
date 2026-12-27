@@ -119,11 +119,15 @@ export function createMapView(m, canvas, options) {
         return load();
     }
 
+    /** Last match clock the map was drawn at (for report hover builds). @type {number | null} */
+    let drawnClock = null;
+
     function draw() {
         if (playing) step(performance.now());
         const tick = playhead.at(performance.now());
         const following = target == null;
         const clock = following ? m.match?.displayClock ?? state.clock : state.clock;
+        drawnClock = clock == null ? null : Number(clock);
         const shown = following ? (Number.isFinite(tick) ? motion.place(state, tick) : state) : heldTick != null ? motion.place(state, heldTick) : state;
         renderer.draw(shown, { layers: options.layers(), perspective: options.perspective(), players: players(), clock, changed });
         const moment = `${clock == null ? null : Math.floor(clock)}/${following}`;
@@ -206,6 +210,10 @@ export function createMapView(m, canvas, options) {
         },
         /** Whether more of the match is still to come. */
         get growing() { return GROWING.has(m.match?.state ?? ''); },
+        /** Alive hero portrait hit targets from the last draw (IMAGE / canvas space). */
+        get heroHits() { return renderer.heroHits(); },
+        /** Match clock the map was last drawn at. */
+        get clock() { return drawnClock; },
         /** Play on from the moment shown, or from the start of the segment when that moment is outside it or at the end. */
         async play() {
             if (playing || !m.match) return;

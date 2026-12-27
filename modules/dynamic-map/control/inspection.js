@@ -179,4 +179,33 @@ async function findStart() {
 m.on('$match', () => { showLength(); showPlay(); });
 m.on('$reset', () => findStart().catch(showError));
 showSegment();
+
+// Map Replay only: hover an alive hero portrait → build + abilities/AP at the drawn scrub clock.
+// OBS source (`sources/main.html`) never loads this page and never gets a popover.
+const hover = ui.buildHover(m);
+hover.ready();
+/** Convert a pointer event into IMAGE (1037×1147) canvas space. */
+const canvasPoint = (/** @type {MouseEvent} */ event) => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return {
+        x: (event.clientX - rect.left) * (canvas.width / rect.width),
+        y: (event.clientY - rect.top) * (canvas.height / rect.height),
+        clientX: event.clientX,
+        clientY: event.clientY,
+    };
+};
+canvas.addEventListener('mousemove', (event) => {
+    const pt = canvasPoint(event);
+    if (!pt) { hover.hide(); return; }
+    const player = ui.hitTestHero(view.heroHits, pt.x, pt.y);
+    if (player == null) { hover.hide(); return; }
+    const at = view.clock;
+    hover.show(player, {
+        clock: at == null ? null : at,
+        anchor: { clientX: pt.clientX, clientY: pt.clientY },
+    });
+});
+canvas.addEventListener('mouseleave', () => hover.hide());
+
 await Promise.all([view.live(), findStart()]).catch(showError);

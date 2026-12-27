@@ -5,7 +5,7 @@ Browser modules and Node packages share the `@patrons-box/sdk` workspace. Pages 
 | Import | Role |
 |---|---|
 | `/sdk/module.js` | `connect()`, `ui` re-export — live / history / report client |
-| `/sdk/ui.js` | Escape, clocks, team helpers, hero/item names (`heroName`, `itemName`), icons (`heroIcon`, `itemIcon`), `buildAt`, `fit` / `theme` |
+| `/sdk/ui.js` | Escape, clocks, team helpers, hero/item names (`heroName`, `itemName`), icons (`heroIcon`, `itemIcon`), `buildAt`, `buildHover` / `hitTestHero`, `fit` / `theme` |
 | `/sdk/build.js` | Pure `buildAt(records, player, clock?)` — reconstruct a player's shop items + ability upgrades from the `items` stream |
 | `/sdk/tokens.css` | The app’s colours, fonts and spacing as CSS variables, for both themes. For any page, including OBS sources |
 | `/sdk/report.css` | Base styles for reports and control pages, in the look of the app. Includes `tokens.css`. Not for OBS sources: it paints a background |
@@ -41,7 +41,29 @@ const build = ui.buildAt(records, player, m.match?.displayClock);
 
 ## Item and ability icons
 
-`ui.itemIcon(id)` returns `/item/<id>` (or `''` when the id is missing / not a positive integer), matching `ui.heroIcon`. The server serves `GET /item/<id>` from a local cache under `data/_item-icons/` (see `ItemIcons` in core), downloading official WebP/PNG art from the community Deadlock assets API on first use. Module CSP allows `img-src … /item/`.
+`ui.itemIcon(id)` returns `/item/<id>` (or `''` when the id is missing / not a positive integer), matching `ui.heroIcon`. The server serves `GET /item/<id>` from a local cache under `data/_item-icons/` (see `ItemIcons` in core), downloading official WebP/PNG art from the community Deadlock assets API on first use. Module CSP allows `img-src … /item/`. Missing or 404 icons fall back to a letter glyph in the build popover (no broken-image icon).
+
+## Player build hover popover (`ui.buildHover`)
+
+Inspection / report pages can show a compact **Final build** or **Build at MM:SS** popover on hover. Styles live in `/sdk/report.css` (Broadcast Control Desk tokens — both Archmother and Hidden King). **Do not** use this on OBS browser sources.
+
+```js
+const hover = ui.buildHover(m);
+hover.bind(root); // elements with data-player; optional data-clock for a point-in-time build
+// Canvas / Map Replay:
+const player = ui.hitTestHero(view.heroHits, canvasX, canvasY);
+if (player != null) hover.show(player, { clock: view.clock, anchor: { clientX, clientY } });
+else hover.hide();
+```
+
+- Loads `m.historyAll('items')` once per match and caches it (invalidates on `$match` / `$reset`).
+- Header: hero portrait + player/hero name + context (`Final build` or `Build at 2:01`).
+- Items grouped Weapon / Vitality / Spirit (`Other` only when non-empty), each with official icon, name, and `T1`–`T4`.
+- Abilities underneath with official icons, 0–3 upgrade pips, and `{totalApSpent} AP`.
+- Empty: `No item data for this match` when `!hasData`; `No items bought yet` when `hasData && totalItems === 0` (abilities still listed when present).
+- Viewport-clamped via CSSOM `left`/`top` (no static inline `style` attributes; `pointer-events: none` so leaving the trigger dismisses immediately).
+
+`ui.hitTestHero(hits, x, y)` picks the closest drawn portrait circle in canvas / IMAGE space (used by Map Replay).
 
 See the [module guide](module-guide.md) for `connect()` / report APIs and the [data reference](data-reference.md) for extract field meanings.
 

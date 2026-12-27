@@ -306,6 +306,39 @@ export interface PlayerBuild {
     hasData: boolean;
 }
 
+/** Anchor for `ui.buildHover().show` — a DOM element, a rect, or a client point. */
+export type BuildHoverAnchor =
+    | Element
+    | { left: number; top: number; right?: number; bottom?: number; width?: number; height?: number }
+    | { clientX: number; clientY: number };
+
+/** Controller returned by `ui.buildHover(client)` for report / inspection pages. */
+export interface BuildHover {
+    /** Prefetch and cache `historyAll('items')` for the current match. */
+    ready(): Promise<void>;
+    /**
+     * Show the popover for `player`. `clock == null` → Final build; otherwise Build at MM:SS.
+     * `anchor` is used only for viewport-clamped placement (CSSOM left/top — no inline HTML styles).
+     */
+    show(player: number | string, options?: { clock?: number | null; anchor?: BuildHoverAnchor }): void;
+    /** Hide immediately (pointer left the trigger). */
+    hide(): void;
+    /**
+     * Event-delegate hover on `root` for elements matching `selector` (default `[data-player]`).
+     * Optional `data-clock` or `options.clock` selects a point-in-time build.
+     * Returns an unbind function.
+     */
+    bind(
+        root: ParentNode,
+        options?: {
+            selector?: string;
+            clock?: number | null | ((el: HTMLElement) => number | null | undefined);
+        },
+    ): () => void;
+    /** Remove the popover node and drop the items cache. */
+    destroy(): void;
+}
+
 /** Shared look and formatting helpers. */
 export namespace ui {
     /** Escape text for innerHTML. */
@@ -346,6 +379,21 @@ export namespace ui {
         player: number | string,
         clock?: number | null,
     ): PlayerBuild;
+    /**
+     * Hit-test drawn alive hero portraits in canvas image space (Map Replay).
+     * Returns the closest player whose circle contains `(x, y)`, or null.
+     */
+    function hitTestHero(
+        hits: Iterable<{ player: number; x: number; y: number; r: number }>,
+        x: number,
+        y: number,
+    ): number | null;
+    /**
+     * Shared player-build hover popover for inspection / report pages (not OBS sources).
+     * Caches `client.historyAll('items')` once per match. Use `bind` for DOM triggers with
+     * `data-player` (optional `data-clock`), or `show` / `hide` for canvas / coordinate hovers.
+     */
+    function buildHover(client: ModuleClient): BuildHover;
     /** URL of the soul icon. */
     function soulIcon(): string;
     /** The team's colour: 2 amber, 3 blue. */

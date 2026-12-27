@@ -1,6 +1,7 @@
 import { HEROES, ITEMS } from './name-table.js';
+import { buildAt, isBuildAbility, normalizeAbilityTier, apSpentForTier, AP_COST } from './build.js';
 
-export { buildAt, isBuildAbility, normalizeAbilityTier, apSpentForTier, AP_COST } from './build.js';
+export { buildAt, isBuildAbility, normalizeAbilityTier, apSpentForTier, AP_COST };
 
 export const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 export const number = (value) => Number(value).toLocaleString('en-US');
@@ -86,4 +87,299 @@ export function fit(element = document.body.firstElementChild) {
     addEventListener('resize', resize);
     resize();
     return () => { observer.disconnect(); removeEventListener('resize', resize); };
+}
+
+const SLOT_LABELS = Object.freeze({ weapon: 'Weapon', vitality: 'Vitality', spirit: 'Spirit', other: 'Other' });
+const SLOT_ORDER = Object.freeze(['weapon', 'vitality', 'spirit', 'other']);
+const POPOVER_PAD = 8;
+const POPOVER_GAP = 10;
+
+/** @param {HTMLImageElement} img */
+function wireIconFallback(img) {
+    const fallback = img.nextElementSibling;
+    if (!(fallback instanceof HTMLElement)) return;
+    const fail = () => { img.hidden = true; fallback.hidden = false; };
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) fail();
+    else img.addEventListener('error', fail, { once: true });
+}
+
+/** @param {number|string|null|undefined} id @param {string} name */
+function buildIconHtml(id, name) {
+    const initial = escape((String(name || '?').trim().charAt(0) || '?').toUpperCase());
+    const src = itemIcon(id);
+    if (!src) return `<span class="build-icon build-icon-fallback" aria-hidden="true">${initial}</span>`;
+    return `<span class="build-icon"><img src="${src}" alt="" decoding="async"><span class="build-icon-fallback" hidden aria-hidden="true">${initial}</span></span>`;
+}
+
+/** @param {import('./build.js').buildAt extends Function ? ReturnType<typeof import('./build.js').buildAt> : never} build */
+function buildBodyHtml(build) {
+    if (!build.hasData) return `<p class="build-empty">No item data for this match</p>`;
+    const parts = [];
+    if (build.totalItems === 0) {
+        parts.push('<p class="build-empty">No items bought yet</p>');
+    } else {
+        for (const slot of SLOT_ORDER) {
+            const items = build.items[slot];
+            if (!items?.length) continue;
+            parts.push(`<section class="build-slot"><h3>${SLOT_LABELS[slot]}</h3><ul>${items.map((item) => {
+                const tier = item.tier != null && item.tier >= 1 && item.tier <= 4 ? `<span class="build-tier">T${item.tier}</span>` : '';
+                return `<li>${buildIconHtml(item.id, item.name)}<span class="build-item-name">${escape(item.name)}</span>${tier}</li>`;
+            }).join('')}</ul></section>`);
+        }
+    }
+    if (build.abilities.length) {
+        parts.push(`<section class="build-abilities"><h3>Abilities <span class="build-ap">${escape(String(build.totalApSpent))} AP</span></h3><ul>${build.abilities.map((ab) => {
+            const pips = `<span class="build-pips" data-tier="${ab.tier}" title="T${ab.tier}" aria-label="Upgrade tier ${ab.tier}"><i></i><i></i><i></i></span>`;
+            return `<li>${buildIconHtml(ab.id, ab.name)}<span class="build-item-name">${escape(ab.name)}</span>${pips}</li>`;
+        }).join('')}</ul></section>`);
+    } else if (build.hasData && build.totalItems === 0) {
+        // empty items already announced; no abilities either — leave the empty line alone
+    }
+    return parts.join('') || `<p class="build-empty">No items bought yet</p>`;
+}
+
+/**
+ * Place a fixed popover near an anchor without clipping off-screen. Uses CSSOM only (CSP-safe).
+ * @param {HTMLElement} el
+ * @param {{ left: number, top: number, right: number, bottom: number, width: number, height: number }} box
+ */
+function placePopover(el, box) {
+    el.hidden = false;
+    el.style.left = '0px';
+    el.style.top = '0px';
+    const { width: pw, height: ph } = el.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
+    let left = box.right + POPOVER_GAP;
+    let top = box.top;
+    if (left + pw + POPOVER_PAD > vw) left = box.left - pw - POPOVER_GAP;
+    if (left < POPOVER_PAD) left = Math.max(POPOVER_PAD, Math.min(vw - pw - POPOVER_PAD, box.left));
+    if (top + ph + POPOVER_PAD > vh) top = Math.max(POPOVER_PAD, vh - ph - POPOVER_PAD);
+    if (top < POPOVER_PAD) top = POPOVER_PAD;
+    el.style.left = `${Math.round(left)}px`;
+    el.style.top = `${Math.round(top)}px`;
+}
+
+/**
+ * Hit-test drawn alive hero portraits in canvas space (for Map Replay).
+ * Prefers the closest centre when portraits overlap.
+ * @param {Iterable<{ player: number, x: number, y: number, r: number }>} hits
+ * @param {number} x canvas X
+ * @param {number} y canvas Y
+ * @returns {number | null}
+ */
+export function hitTestHero(hits, x, y) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const hit of hits) {
+        if (!hit || !Number.isFinite(hit.x) || !Number.isFinite(hit.y) || !Number.isFinite(hit.r)) continue;
+        const dx = x - hit.x;
+        const dy = y - hit.y;
+        const dist = dx * dx + dy * dy;
+        const r = Math.max(0, hit.r);
+        if (dist <= r * r && dist < bestDist) {
+            bestDist = dist;
+            best = Number(hit.player);
+        }
+    }
+    return Number.isInteger(best) && best > 0 ? best : null;
+}
+
+/**
+ * Shared player-build hover popover for inspection / report pages (not OBS sources).
+ * Loads `client.historyAll('items')` once per match and caches it so hover is instant.
+ *
+ * @param {import('./module.js').ModuleClient} client
+ * @returns {{
+ *   ready: () => Promise<void>,
+ *   show: (player: number|string, options?: {
+ *     clock?: number|null,
+ *     anchor?: Element|{ left:number, top:number, right:number, bottom:number, width?:number, height?:number }|{ clientX:number, clientY:number },
+ *   }) => void,
+ *   hide: () => void,
+ *   bind: (root: ParentNode, options?: {
+ *     selector?: string,
+ *     clock?: number|null|((el: HTMLElement) => number|null|undefined),
+ *   }) => () => void,
+ *   destroy: () => void,
+ * }}
+ */
+export function buildHover(client) {
+    /** @type {Array<object>|null} */
+    let records = null;
+    /** @type {string|null} */
+    let cacheKey = null;
+    /** @type {Promise<void>|null} */
+    let loading = null;
+    let shownPlayer = null;
+    let shownClock = undefined;
+    const pop = document.createElement('div');
+    pop.className = 'build-popover';
+    pop.hidden = true;
+    pop.setAttribute('role', 'tooltip');
+    document.body.appendChild(pop);
+
+    const matchKey = () => {
+        const id = client.match?.id ?? client.match?.folder ?? '';
+        const saved = client.match?.saved ?? '';
+        return `${id}|${saved}|${location.search}`;
+    };
+
+    const invalidate = () => { records = null; cacheKey = null; loading = null; hide(); };
+
+    const onMatch = () => invalidate();
+    client.on?.('$match', onMatch);
+    client.on?.('$reset', onMatch);
+
+    async function ready() {
+        const key = matchKey();
+        if (records && cacheKey === key) return;
+        if (loading) return loading;
+        loading = (async () => {
+            try {
+                const next = await client.historyAll('items');
+                records = Array.isArray(next) ? next : [...next];
+                cacheKey = key;
+            } catch {
+                records = null;
+                cacheKey = key;
+            } finally {
+                loading = null;
+            }
+        })();
+        return loading;
+    }
+
+    function hide() {
+        shownPlayer = null;
+        shownClock = undefined;
+        pop.hidden = true;
+        pop.replaceChildren();
+        pop.removeAttribute('style');
+    }
+
+    /**
+     * @param {number|string} player
+     * @param {{ clock?: number|null, anchor?: any }} [options]
+     */
+    function show(player, options = {}) {
+        const playerId = Number(player);
+        if (!Number.isInteger(playerId) || playerId < 1) { hide(); return; }
+        const at = options.clock;
+        const atFinal = at == null;
+        const clockKey = atFinal ? null : Number(at);
+        if (shownPlayer === playerId && shownClock === clockKey && !pop.hidden) {
+            // Re-place if the anchor moved (e.g. canvas scrub) while the same player stays under the pointer.
+            const box = resolveAnchor(options.anchor);
+            if (box) placePopover(pop, box);
+            return;
+        }
+        shownPlayer = playerId;
+        shownClock = clockKey;
+
+        const paint = () => {
+            if (shownPlayer !== playerId || shownClock !== clockKey) return;
+            const build = buildAt(records, playerId, atFinal ? null : clockKey);
+            const info = client.players?.get?.(playerId);
+            const hero = info?.hero;
+            const name = info?.name || `Player ${playerId}`;
+            const heroLabel = heroName(hero);
+            const title = heroLabel ? `${name} · ${heroLabel}` : name;
+            const when = atFinal ? 'Final build' : `Build at ${clock(clockKey)}`;
+            const portrait = heroIcon(hero);
+            const headIcon = portrait
+                ? `<span class="build-hero"><img class="hero" src="${portrait}" alt=""><span class="build-icon-fallback" hidden aria-hidden="true">${escape((heroLabel || name).charAt(0).toUpperCase())}</span></span>`
+                : `<span class="build-hero build-icon-fallback" aria-hidden="true">${escape((heroLabel || name).charAt(0).toUpperCase())}</span>`;
+            pop.innerHTML = `<header class="build-popover-head">${headIcon}<div><div class="build-popover-name">${escape(title)}</div><div class="build-popover-when">${escape(when)}</div></div></header><div class="build-popover-body">${buildBodyHtml(build)}</div>`;
+            for (const img of pop.querySelectorAll('img')) wireIconFallback(/** @type {HTMLImageElement} */ (img));
+            const box = resolveAnchor(options.anchor);
+            if (box) placePopover(pop, box);
+            else { pop.hidden = false; }
+        };
+
+        if (records && cacheKey === matchKey()) paint();
+        else {
+            pop.innerHTML = `<header class="build-popover-head"><div><div class="build-popover-name">${escape(`Player ${playerId}`)}</div><div class="build-popover-when">Loading build…</div></div></header>`;
+            const box = resolveAnchor(options.anchor);
+            if (box) placePopover(pop, box);
+            else pop.hidden = false;
+            ready().then(paint);
+        }
+    }
+
+    /**
+     * @param {ParentNode} root
+     * @param {{ selector?: string, clock?: number|null|((el: HTMLElement) => number|null|undefined) }} [options]
+     */
+    function bind(root, options = {}) {
+        const selector = options.selector || '[data-player]';
+        /** @param {HTMLElement} el */
+        const clockFor = (el) => {
+            if (typeof options.clock === 'function') return options.clock(el);
+            if (options.clock != null) return options.clock;
+            const raw = el.getAttribute('data-clock');
+            if (raw == null || raw === '') return null;
+            const n = Number(raw);
+            return Number.isFinite(n) ? n : null;
+        };
+        /** @param {Event} event */
+        const onOver = (event) => {
+            const target = /** @type {Element|null} */ (event.target)?.closest?.(selector);
+            if (!(target instanceof HTMLElement) || !root.contains(target)) return;
+            const player = Number(target.getAttribute('data-player'));
+            if (!Number.isInteger(player) || player < 1) return;
+            show(player, { clock: clockFor(target), anchor: target });
+        };
+        /** @param {Event} event */
+        const onOut = (event) => {
+            const target = /** @type {Element|null} */ (event.target)?.closest?.(selector);
+            if (!(target instanceof HTMLElement) || !root.contains(target)) return;
+            const next = /** @type {Node|null} */ (/** @type {MouseEvent} */ (event).relatedTarget);
+            if (next && target.contains(next)) return;
+            // Moving to another trigger: pointerover on the new one will show it.
+            if (next instanceof Element) {
+                const other = next.closest?.(selector);
+                if (other instanceof HTMLElement && root.contains(other)) return;
+            }
+            hide();
+        };
+        root.addEventListener('pointerover', onOver);
+        root.addEventListener('pointerout', onOut);
+        ready();
+        return () => {
+            root.removeEventListener('pointerover', onOver);
+            root.removeEventListener('pointerout', onOut);
+        };
+    }
+
+    function destroy() {
+        hide();
+        pop.remove();
+        // ModuleClient has no off(); leaving the invalidate listeners is harmless after destroy
+        // because hide/ready no-ops once the node is gone — still clear cache.
+        records = null;
+        cacheKey = null;
+        loading = null;
+    }
+
+    return { ready, show, hide, bind, destroy };
+}
+
+/** @param {any} anchor */
+function resolveAnchor(anchor) {
+    if (!anchor) return null;
+    if (anchor instanceof Element) return anchor.getBoundingClientRect();
+    if (typeof anchor.clientX === 'number' && typeof anchor.clientY === 'number') {
+        const x = anchor.clientX;
+        const y = anchor.clientY;
+        return { left: x, top: y, right: x, bottom: y, width: 0, height: 0 };
+    }
+    if (typeof anchor.left === 'number' && typeof anchor.top === 'number') {
+        const width = anchor.width ?? 0;
+        const height = anchor.height ?? 0;
+        const right = anchor.right ?? (anchor.left + width);
+        const bottom = anchor.bottom ?? (anchor.top + height);
+        return { left: anchor.left, top: anchor.top, right, bottom, width, height };
+    }
+    return null;
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildAt, isBuildAbility, normalizeAbilityTier, apSpentForTier, AP_COST } from '../../packages/sdk/build.js';
-import { itemName, itemIcon, buildAt as uiBuildAt } from '../../packages/sdk/ui.js';
+import { itemName, itemIcon, buildAt as uiBuildAt, hitTestHero } from '../../packages/sdk/ui.js';
 
 const WEAPON = { id: 26002154, name: 'Melee Charge', slot: 'weapon', tier: 2, cost: 1600 };
 const VITALITY = { id: 112198670, name: 'Spirit Shielding', slot: 'vitality', tier: 2, cost: 1600 };
@@ -194,4 +194,14 @@ test('records without clock are kept when filtering by T; other players ignored'
     const build = buildAt(records, 1, 10);
     assert.equal(build.totalItems, 1);
     assert.equal(build.items.weapon[0].id, WEAPON.id);
+});
+
+test('ui.hitTestHero picks the closest portrait circle', () => {
+    const hits = [
+        { player: 1, x: 100, y: 100, r: 20 },
+        { player: 2, x: 110, y: 100, r: 20 },
+    ];
+    assert.equal(hitTestHero(hits, 100, 100), 1);
+    assert.equal(hitTestHero(hits, 110, 100), 2);
+    assert.equal(hitTestHero(hits, 0, 0), null);
 });

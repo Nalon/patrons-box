@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Player build hover popover on reports.** Shared SDK helper `ui.buildHover(m)` (styles in `/sdk/report.css`) shows a viewport-clamped Final build / Build at MM:SS card on inspection pages: item icons by slot, ability pips + AP, graceful empty and 404-icon fallbacks. Wired on Soul report (player tables + biggest-drop cards), Parry report (Players summary + Every parry timeline at that parry's clock), and Map replay (canvas hero hit-test at the drawn scrub clock). OBS sources unchanged. Also `ui.hitTestHero` for canvas targets.
 - SDK: `ui.buildAt(records, player, clock?)` reconstructs a player's shop items + ability upgrades from the `items` stream at any match clock (also `/sdk/build.js`). Shop ownership uses `item_changed` and late-join CDN `ability_*` upgrade rows (not `item_purchased` / `item_sold`); innate/melee/zipline abilities are filtered; AP costs are `0/1/3/8`.
 - Official item / ability icons: `ItemIcons` caches Deadlock assets API art under `data/_item-icons/`; `GET /item/<id>` serves WebP/PNG with the real `Content-Type`; `ui.itemIcon(id)` returns `/item/<id>` (mirrors `ui.heroIcon`).
 - Manifest-only: `soul-tracker`, `parry-tracker`, and `dynamic-map` now declare `items` in `data.use` so reports can call `historyAll('items')` for build popovers.

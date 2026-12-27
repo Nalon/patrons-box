@@ -321,6 +321,7 @@ Plain HTML is styled as it is: headings, tables, buttons, fields, checkboxes and
 | `.notice` (`.warning`, `.danger`) | Something the reader should know, such as tracking that started late |
 | `.empty` | Nothing to show, still loading, or failed. Hidden while it has no text |
 | `.foot` | Notes at the end |
+| `.build-popover` | Player build hover card from `ui.buildHover` (report pages only) |
 
 The analytics template (`npm run module -- new <id> --kind analytics`) and the bundled modules' reports are working examples.
 
