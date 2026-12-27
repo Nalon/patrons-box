@@ -8,12 +8,10 @@ import { Motion, Playhead } from './motion.js';
 import { Player } from './playback.js';
 import { createRenderer } from './render.js';
 
+export { LAYERS, LAYER_KEYS, LAYER_GROUPS, groupedLayerKeys } from './layers.js';
+
 /** Items that only move things: the rest of the map does not need redrawing for them. */
 const MOVERS = new Set(['positions', 'urn', 'troopers', 'trooper_map_0', 'trooper_map_1', 'trooper_map_2', 'trooper_map_3', 'trooper_map_4']);
-
-export const LAYERS = ['showPatron', 'showWeakenedPatron', 'showShrines', 'showZiplines', 'showWalkers', 'showGuardians', 'showBaseGuardians',
-    'showShops', 'showCamps', 'showSinners', 'showBuffs', 'showSecretShops', 'showMidBoss', 'showRejuvenator', 'showRift', 'showTroopers',
-    'showRiftTroopers', 'showUrn', 'showRemMinions', 'showAllies', 'showEnemies', 'showDestroyed', 'showHealthBars'];
 
 /** Match states in which more of the match is still to come. */
 const GROWING = new Set(['starting', 'waiting', 'streaming', 'replaying']);
