@@ -279,15 +279,20 @@ export interface BuildItem {
     cost: number | null;
 }
 
-/** One unlocked hero ability in a reconstructed player build (`ui.buildAt`). */
+/** One hero ability in a reconstructed player build (`ui.buildAt`). */
 export interface BuildAbility {
     /** Ability id (CUtlStringToken hash). */
     id: number;
     /** English name, internal className, or `ui.itemName(id)` fallback. */
     name: string;
-    /** Ability upgrade tiers bought with ability points: 0 = unlocked, 1–3 = T1/T2/T3. */
+    /**
+     * False when `m_nUpgradeInfo` bits 16–19 are `0` (locked / not yet learned).
+     * True for unlocked T0 (`bits === 1`) and every purchased tier.
+     */
+    unlocked: boolean;
+    /** Ability upgrade tiers bought with ability points: 0 = locked or unlocked T0, 1–3 = T1/T2/T3. */
     tier: 0 | 1 | 2 | 3;
-    /** AP spent for this tier (`0→0`, `1→1`, `2→3`, `3→8`). */
+    /** AP spent for this tier (`0→0`, `1→1`, `2→3`, `3→8`); `0` while locked. */
     apSpent: number;
 }
 

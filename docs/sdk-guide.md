@@ -26,9 +26,9 @@ The values are the app’s own (`packages/ui/src/styles/tokens.css`), and `test/
 `ui.buildAt(records, player, clock?)` (also `/sdk/build.js`) reconstructs one player's shop inventory and ability upgrades from `items` history (`m.history('items')` / `m.historyAll('items')`).
 
 - `clock == null` / `undefined` → end-of-match build; otherwise keep rows with `record.clock == null` or `record.clock <= clock`.
-- Shop ownership comes from `item_changed` (`changeName` `added` / `removed`) and late-join CDN `ability_added` / `ability_removed` with `itemType === 'upgrade'`. Do **not** also apply `item_purchased` / `item_sold` — they double-count the same AbilitiesChanged edges.
+- Shop ownership comes from `item_changed` (`changeName` `added` / `removed`) and CDN/live `ability_added` / `ability_removed` with `itemType === 'upgrade'` (plus `ability_removed` without `itemType` when the entity is a tracked shop item). Owned items are keyed by unsigned item id so the paired `item_changed` + `ability_added` edges never duplicate. Do **not** also apply `item_purchased` / `item_sold`.
 - Active items are grouped by `slot` (`weapon` / `vitality` / `spirit`, plus `other`). Missing names fall back to `ui.itemName(id)`.
-- Abilities: track `ability_added` / `ability_state` / `ability_removed` for hero-build abilities (`signature` / `ultimate`). Innate, melee, zipline, and other non-AP kinds are filtered out. `ability_state` often omits `itemType`; upgrades (`0|1|2|3`) are carried forward. AP costs: `0→0`, `1→1`, `2→3`, `3→8`.
+- Abilities: track `ability_added` / `ability_state` / `ability_removed` for hero-build abilities (`signature` / `ultimate`). Innate, melee, zipline, and other non-AP kinds are filtered out. Prefer `upgradeInfo` bits 16–19 for `{ unlocked, tier }` so locked (`bits === 0`) stays distinct from unlocked T0 (`bits === 1`); `ability_state` often omits `itemType` / `upgradeInfo` and carries prior state forward. AP costs: `0→0`, `1→1`, `2→3`, `3→8`.
 - `hasData` is `false` when `records` is null/undefined/empty (e.g. a selective extract without `items`).
 
 ```js
@@ -36,7 +36,7 @@ import { ui } from '/sdk/module.js';
 const records = await m.historyAll('items');
 const build = ui.buildAt(records, player, m.match?.displayClock);
 // build.items.weapon / .vitality / .spirit / .other
-// build.abilities[{ id, name, tier, apSpent }], build.totalApSpent, build.hasData
+// build.abilities[{ id, name, unlocked, tier, apSpent }], build.totalApSpent, build.hasData
 ```
 
 ## Item and ability icons

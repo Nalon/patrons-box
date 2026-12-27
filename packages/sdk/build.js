@@ -4,13 +4,17 @@
  * Pure browser-safe ESM — import from `/sdk/build.js` or via `ui.buildAt` from `/sdk/ui.js`.
  *
  * Shop ownership comes from `item_changed` (`changeName` added/removed) and late-join CDN
- * `ability_added` / `ability_removed` rows with `itemType === 'upgrade'`. Do **not** apply
+ * `ability_added` / `ability_removed` rows with `itemType === 'upgrade'` (and `ability_removed`
+ * without `itemType` when the entity is a tracked shop item). Do **not** apply
  * `item_purchased` / `item_sold` (they double-count the same AbilitiesChanged edges).
+ *
+ * Owned shop items are keyed by unsigned item id (never duplicated by entity). Ability unlock
+ * state prefers `upgradeInfo` bits 16–19 so locked vs unlocked T0 stay distinct.
  */
 import { abilityKind, shopMeta } from './item-lookup.js';
 import { ITEMS } from './name-table.js';
 
-/** Ability point cost by upgrade tier (0 = unlocked, 1–3 = T1/T2/T3). */
+/** Ability point cost by upgrade tier (0 = unlocked/locked base, 1–3 = T1/T2/T3). */
 export const AP_COST = Object.freeze({ 0: 0, 1: 1, 2: 3, 3: 8 });
 
 const SLOT_KEYS = Object.freeze(['weapon', 'vitality', 'spirit', 'other']);
@@ -76,6 +80,52 @@ export function apSpentForTier(tier) {
     return AP_COST[tier] ?? 0;
 }
 
+/** @param {number} bits 4-bit nibble */
+function popcount4(bits) {
+    let count = 0;
+    for (let i = 0; i < 4; i++) if (bits & (1 << i)) count++;
+    return count;
+}
+
+/**
+ * Derive `{ unlocked, tier }` from raw `m_nUpgradeInfo`.
+ * Bits 16–19: `0` locked, `1` unlocked T0, `3` T1, `7` T2, `15` T3.
+ * @param {unknown} upgradeInfo
+ * @returns {{ unlocked: boolean, tier: 0|1|2|3 }|null}
+ */
+export function abilityProgressFromUpgradeInfo(upgradeInfo) {
+    if (typeof upgradeInfo !== 'number' || !Number.isFinite(upgradeInfo) || !Number.isInteger(upgradeInfo)) {
+        return null;
+    }
+    const bits = (upgradeInfo >>> 16) & 0xf;
+    const unlocked = bits > 0;
+    const tier = /** @type {0|1|2|3} */ (unlocked ? Math.min(3, Math.max(0, popcount4(bits) - 1)) : 0);
+    return { unlocked, tier };
+}
+
+/**
+ * Resolve unlock + tier for one ability record, carrying prior state when fields are omitted.
+ * Prefers `upgradeInfo` over `upgrades` so locked vs unlocked T0 never collapse.
+ * @param {object} record
+ * @param {{ unlocked: boolean, tier: 0|1|2|3 }|null|undefined} previous
+ * @returns {{ unlocked: boolean, tier: 0|1|2|3 }}
+ */
+export function resolveAbilityProgress(record, previous) {
+    const fromInfo = abilityProgressFromUpgradeInfo(record.upgradeInfo);
+    if (fromInfo) return fromInfo;
+
+    const tierFromRecord = normalizeAbilityTier(record.upgrades);
+    const tier = /** @type {0|1|2|3} */ (tierFromRecord ?? previous?.tier ?? 0);
+
+    let unlocked;
+    if (typeof record.unlocked === 'boolean') unlocked = record.unlocked;
+    else if (tier > 0) unlocked = true;
+    else if (previous && typeof previous.unlocked === 'boolean') unlocked = previous.unlocked;
+    else unlocked = true;
+
+    return { unlocked, tier };
+}
+
 /**
  * Innate / melee / zipline / non-AP abilities are not part of a hero build.
  * Signature + ultimate spend ability points. Unknown ids keep `itemType === 'ability'` rows
@@ -117,65 +167,88 @@ function resolveName(record, id) {
 }
 
 /**
+ * Upsert a shop item keyed by unsigned item id. Entity is tracked separately so
+ * `item_changed` (no entity) and `ability_added` (with entity) never duplicate.
  * @param {object} record
- * @param {Map<string, object>} byKey
- * @param {Map<number, string>} byEntity
+ * @param {Map<number, object>} ownedItems
+ * @param {Map<number, number>} entityToItemId
  */
-function upsertItem(record, byKey, byEntity) {
+function upsertItem(record, ownedItems, entityToItemId) {
     const id = unsignedId(record.item) ?? unsignedId(record.id);
     if (id == null) return;
     const entity = asInt(record.entity);
     const meta = shopMeta(id) ?? {};
-    const slotRaw = record.slot ?? meta.slot;
+    const prev = ownedItems.get(id);
+    const slotRaw = record.slot ?? prev?.slot ?? meta.slot;
     const slot = slotRaw === 'weapon' || slotRaw === 'vitality' || slotRaw === 'spirit' ? slotRaw : 'other';
     const entry = {
         id,
-        name: resolveName(record, id),
+        name: resolveName(record, id) || prev?.name || String(id),
         slot,
-        tier: asInt(record.tier) ?? asInt(meta.tier) ?? null,
-        cost: asInt(record.cost) ?? asInt(meta.cost) ?? null,
+        tier: asInt(record.tier) ?? prev?.tier ?? asInt(meta.tier) ?? null,
+        cost: asInt(record.cost) ?? prev?.cost ?? asInt(meta.cost) ?? null,
+        entity: entity ?? prev?.entity ?? null,
     };
-    const key = entity != null ? `e:${entity}` : `i:${id}`;
-    // Drop a prior row for the same entity or same item id so late-join CDN never duplicates.
+    ownedItems.set(id, entry);
     if (entity != null) {
-        const prev = byEntity.get(entity);
-        if (prev) byKey.delete(prev);
-        byEntity.set(entity, key);
-    } else {
-        for (const [existingKey, existing] of byKey) {
-            if (existing.id === id) {
-                byKey.delete(existingKey);
-                break;
-            }
+        // If this entity previously pointed at a different id, drop that mapping.
+        const previousId = entityToItemId.get(entity);
+        if (previousId != null && previousId !== id) {
+            const other = ownedItems.get(previousId);
+            if (other && other.entity === entity) other.entity = null;
         }
+        entityToItemId.set(entity, id);
+        entry.entity = entity;
     }
-    byKey.set(key, entry);
+}
+
+/**
+ * Remove a shop item by id and clear every entity mapping that pointed at it.
+ * @param {number} id
+ * @param {Map<number, object>} ownedItems
+ * @param {Map<number, number>} entityToItemId
+ */
+function removeOwnedItemId(id, ownedItems, entityToItemId) {
+    ownedItems.delete(id);
+    for (const [entity, mappedId] of [...entityToItemId]) {
+        if (mappedId === id) entityToItemId.delete(entity);
+    }
 }
 
 /**
  * @param {object} record
- * @param {Map<string, object>} byKey
- * @param {Map<number, string>} byEntity
+ * @param {Map<number, object>} ownedItems
+ * @param {Map<number, number>} entityToItemId
  */
-function removeItem(record, byKey, byEntity) {
-    const id = unsignedId(record.item) ?? unsignedId(record.id);
+function removeItem(record, ownedItems, entityToItemId) {
     const entity = asInt(record.entity);
-    if (entity != null) {
-        const key = byEntity.get(entity);
-        if (key) {
-            byKey.delete(key);
-            byEntity.delete(entity);
-            return;
-        }
+    if (entity != null && entityToItemId.has(entity)) {
+        removeShopEntity(entity, ownedItems, entityToItemId);
+        return;
     }
+    const id = unsignedId(record.item) ?? unsignedId(record.id);
     if (id == null) return;
-    for (const [key, existing] of byKey) {
-        if (existing.id === id) {
-            byKey.delete(key);
-            if (entity != null) byEntity.delete(entity);
-            return;
-        }
-    }
+    removeOwnedItemId(id, ownedItems, entityToItemId);
+}
+
+/**
+ * Remove a shop item tracked under `entity`, or drop a stale entity mapping if a newer
+ * entity already owns the same item id.
+ * @param {number} entity
+ * @param {Map<number, object>} ownedItems
+ * @param {Map<number, number>} entityToItemId
+ * @returns {boolean} true when the entity was a tracked shop item (handled)
+ */
+function removeShopEntity(entity, ownedItems, entityToItemId) {
+    const itemId = entityToItemId.get(entity);
+    if (itemId == null) return false;
+    const owned = ownedItems.get(itemId);
+    entityToItemId.delete(entity);
+    if (!owned) return true;
+    // Newer ability_added may have reassigned the same item id to a different entity.
+    if (owned.entity != null && owned.entity !== entity) return true;
+    removeOwnedItemId(itemId, ownedItems, entityToItemId);
+    return true;
 }
 
 /**
@@ -187,7 +260,7 @@ function removeItem(record, byKey, byEntity) {
  * @returns {{
  *   items: { weapon: object[], vitality: object[], spirit: object[], other: object[] },
  *   totalItems: number,
- *   abilities: Array<{ id: number, name: string, tier: 0|1|2|3, apSpent: number }>,
+ *   abilities: Array<{ id: number, name: string, unlocked: boolean, tier: 0|1|2|3, apSpent: number }>,
  *   totalApSpent: number,
  *   hasData: boolean,
  * }}
@@ -201,9 +274,11 @@ export function buildAt(records, player, clock) {
     if (playerId == null) return emptyBuild(true);
 
     const at = clock == null ? null : asNumber(clock);
-    const itemsByKey = new Map();
-    const itemEntityKey = new Map();
-    /** @type {Map<string, { id: number, name: string, tier: 0|1|2|3, entity: number|null }>} */
+    /** @type {Map<number, object>} */
+    const ownedItems = new Map();
+    /** @type {Map<number, number>} */
+    const entityToItemId = new Map();
+    /** @type {Map<string, { id: number, name: string, unlocked: boolean, tier: 0|1|2|3, entity: number|null }>} */
     const abilities = new Map();
     /** entity -> ability key */
     const abilityEntities = new Map();
@@ -223,16 +298,45 @@ export function buildAt(records, player, clock) {
 
         if (type === 'item_changed') {
             if (itemType != null && itemType !== 'upgrade') continue;
-            if (record.changeName === 'added') upsertItem(record, itemsByKey, itemEntityKey);
-            else if (record.changeName === 'removed') removeItem(record, itemsByKey, itemEntityKey);
+            if (record.changeName === 'added') upsertItem(record, ownedItems, entityToItemId);
+            else if (record.changeName === 'removed') removeItem(record, ownedItems, entityToItemId);
             continue;
         }
 
-        // Late-join CDN: inventory already owned at join arrives as ability_added / ability_removed
-        // with itemType === 'upgrade'. Dedup against item_changed by entity or item id.
-        if ((type === 'ability_added' || type === 'ability_removed') && itemType === 'upgrade') {
-            if (type === 'ability_added') upsertItem(record, itemsByKey, itemEntityKey);
-            else removeItem(record, itemsByKey, itemEntityKey);
+        // Late-join / live inventory: ability_added with itemType === 'upgrade' is the entity
+        // companion to item_changed. Always dedupe by item id.
+        if (type === 'ability_added' && itemType === 'upgrade') {
+            upsertItem(record, ownedItems, entityToItemId);
+            continue;
+        }
+
+        // ability_removed for shop items often omits itemType (extractor only stores player/entity/item/name).
+        // Check entity → shop mapping first before treating it as a hero ability removal.
+        if (type === 'ability_removed') {
+            const entity = asInt(record.entity);
+            if (entity != null && removeShopEntity(entity, ownedItems, entityToItemId)) continue;
+            if (itemType === 'upgrade') {
+                removeItem(record, ownedItems, entityToItemId);
+                continue;
+            }
+            // Hero ability removal below.
+            if (entity != null) {
+                const key = abilityEntities.get(entity);
+                if (key) {
+                    abilities.delete(key);
+                    abilityEntities.delete(entity);
+                    continue;
+                }
+            }
+            if (id != null) {
+                for (const [key, row] of abilities) {
+                    if (row.id === id) {
+                        abilities.delete(key);
+                        if (row.entity != null) abilityEntities.delete(row.entity);
+                        break;
+                    }
+                }
+            }
             continue;
         }
 
@@ -240,7 +344,7 @@ export function buildAt(records, player, clock) {
             if (id == null) continue;
             if (!isBuildAbility(id, { itemType, className: record.className })) continue;
             const entity = asInt(record.entity);
-            const tier = normalizeAbilityTier(record.upgrades) ?? 0;
+            const progress = resolveAbilityProgress(record, null);
             const name = resolveName(record, id);
             const key = entity != null ? `e:${entity}` : `i:${id}`;
             if (entity != null) {
@@ -248,7 +352,7 @@ export function buildAt(records, player, clock) {
                 if (prev) abilities.delete(prev);
                 abilityEntities.set(entity, key);
             }
-            abilities.set(key, { id, name, tier, entity });
+            abilities.set(key, { id, name, unlocked: progress.unlocked, tier: progress.tier, entity });
             knownAbilityIds.add(id);
             continue;
         }
@@ -267,15 +371,15 @@ export function buildAt(records, player, clock) {
             if (!current && entity != null) current = abilities.get(`i:${id}`);
             if (!current) {
                 if (!(knownAbilityIds.has(id) || isBuildAbility(id, { itemType, className: record.className }))) continue;
+                const progress = resolveAbilityProgress(record, null);
                 const name = resolveName(record, id);
-                const tier = normalizeAbilityTier(record.upgrades) ?? 0;
                 const nextKey = entity != null ? `e:${entity}` : `i:${id}`;
                 if (entity != null) abilityEntities.set(entity, nextKey);
-                abilities.set(nextKey, { id, name, tier, entity });
+                abilities.set(nextKey, { id, name, unlocked: progress.unlocked, tier: progress.tier, entity });
                 knownAbilityIds.add(id);
                 continue;
             }
-            const tier = normalizeAbilityTier(record.upgrades);
+            const progress = resolveAbilityProgress(record, current);
             const name = (typeof record.name === 'string' && record.name) || current.name;
             const nextKey = entity != null ? `e:${entity}` : key;
             if (nextKey !== key) {
@@ -285,38 +389,17 @@ export function buildAt(records, player, clock) {
             abilities.set(nextKey, {
                 id: current.id,
                 name,
-                tier: tier ?? current.tier,
+                unlocked: progress.unlocked,
+                tier: progress.tier,
                 entity: entity ?? current.entity,
             });
             knownAbilityIds.add(id);
-            continue;
-        }
-
-        if (type === 'ability_removed' && itemType !== 'upgrade') {
-            const entity = asInt(record.entity);
-            if (entity != null) {
-                const key = abilityEntities.get(entity);
-                if (key) {
-                    abilities.delete(key);
-                    abilityEntities.delete(entity);
-                    continue;
-                }
-            }
-            if (id != null) {
-                for (const [key, row] of abilities) {
-                    if (row.id === id) {
-                        abilities.delete(key);
-                        if (row.entity != null) abilityEntities.delete(row.entity);
-                        break;
-                    }
-                }
-            }
         }
     }
 
     /** @type {{ weapon: object[], vitality: object[], spirit: object[], other: object[] }} */
     const grouped = { weapon: [], vitality: [], spirit: [], other: [] };
-    for (const entry of itemsByKey.values()) {
+    for (const entry of ownedItems.values()) {
         const slot = SLOT_KEYS.includes(entry.slot) ? entry.slot : 'other';
         grouped[slot].push({
             id: entry.id,
@@ -329,11 +412,13 @@ export function buildAt(records, player, clock) {
 
     const abilityList = [...abilities.values()].map((row) => {
         const tier = normalizeAbilityTier(row.tier) ?? 0;
+        const unlocked = row.unlocked !== false;
         return {
             id: row.id,
             name: row.name,
+            unlocked,
             tier,
-            apSpent: apSpentForTier(tier),
+            apSpent: unlocked ? apSpentForTier(tier) : 0,
         };
     });
 

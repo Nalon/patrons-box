@@ -51,6 +51,8 @@ same<typeof build.hasData, boolean>(true);
 same<typeof build.totalApSpent, number>(true);
 same<typeof build.items.weapon, import('/sdk/module.js').BuildItem[]>(true);
 same<typeof build.abilities, import('/sdk/module.js').BuildAbility[]>(true);
+const sampleAbility: import('/sdk/module.js').BuildAbility = { id: 1, name: 'Test', unlocked: false, tier: 0, apSpent: 0 };
+same<typeof sampleAbility.unlocked, boolean>(true);
 const icon: string = ui.itemIcon(1548066885);
 same<typeof icon, string>(true);
 const named: string = ui.itemName(1548066885);

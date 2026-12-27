@@ -1,16 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildAt, isBuildAbility, normalizeAbilityTier, apSpentForTier, AP_COST } from '../../packages/sdk/build.js';
+import {
+    buildAt,
+    isBuildAbility,
+    normalizeAbilityTier,
+    apSpentForTier,
+    AP_COST,
+    abilityProgressFromUpgradeInfo,
+    resolveAbilityProgress,
+} from '../../packages/sdk/build.js';
 import { itemName, itemIcon, buildAt as uiBuildAt, hitTestHero } from '../../packages/sdk/ui.js';
 
 const WEAPON = { id: 26002154, name: 'Melee Charge', slot: 'weapon', tier: 2, cost: 1600 };
 const VITALITY = { id: 112198670, name: 'Spirit Shielding', slot: 'vitality', tier: 2, cost: 1600 };
 const SPIRIT = { id: 7409189, name: 'Improved Spirit', slot: 'spirit', tier: 2, cost: 1600 };
 const COMPONENT = { id: 668299740, name: 'Rapid Rounds', slot: 'weapon', tier: 1, cost: 800 };
+const LEECH = { id: 865846625, name: 'Leech', slot: 'vitality', tier: 4, cost: 6400 };
 const SIGNATURE = { id: 11154161, name: 'Hex-Lined Snap Trap', className: 'ability_priest_beartrap' };
 const ULTIMATE = { id: 100068731, name: 'Magnetic Flux', className: 'ability_wrecker_ultimate' };
 const INNATE_ZIP = { id: 875395762, name: null, className: 'citadel_ability_zipline_boost' };
 const MELEE = { id: 11664367, name: 'Melee', className: 'citadel_ability_melee_shiv' };
+
+/** Pack bits 16–19 into upgradeInfo the way the game emits m_nUpgradeInfo. */
+const upgradeInfoBits = (bits) => (bits & 0xf) << 16;
 
 function row(partial) {
     return { tick: 0, clock: 0, player: 1, ...partial };
@@ -32,13 +44,13 @@ test('empty / missing records → hasData: false', () => {
 
 test('final build vs build at timestamp T (121s = 2:01)', () => {
     const records = [
-        row({ type: 'item_changed', tick: 100, clock: 60, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost, entity: 501 }),
-        row({ type: 'item_changed', tick: 200, clock: 100, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost, entity: 502 }),
-        row({ type: 'item_changed', tick: 300, clock: 121, changeName: 'added', itemType: 'upgrade', item: VITALITY.id, name: VITALITY.name, slot: VITALITY.slot, tier: VITALITY.tier, cost: VITALITY.cost, entity: 503 }),
-        row({ type: 'item_changed', tick: 400, clock: 180, changeName: 'added', itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot, tier: COMPONENT.tier, cost: COMPONENT.cost, entity: 504 }),
-        row({ type: 'ability_added', tick: 50, clock: 10, itemType: 'ability', item: SIGNATURE.id, name: SIGNATURE.name, className: SIGNATURE.className, entity: 601, upgrades: 0 }),
-        row({ type: 'ability_state', tick: 250, clock: 110, item: SIGNATURE.id, name: SIGNATURE.name, entity: 601, upgrades: 2 }),
-        row({ type: 'ability_state', tick: 350, clock: 150, item: SIGNATURE.id, name: SIGNATURE.name, entity: 601, upgrades: 3 }),
+        row({ type: 'item_changed', tick: 100, clock: 60, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost }),
+        row({ type: 'item_changed', tick: 200, clock: 100, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost }),
+        row({ type: 'item_changed', tick: 300, clock: 121, changeName: 'added', itemType: 'upgrade', item: VITALITY.id, name: VITALITY.name, slot: VITALITY.slot, tier: VITALITY.tier, cost: VITALITY.cost }),
+        row({ type: 'item_changed', tick: 400, clock: 180, changeName: 'added', itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot, tier: COMPONENT.tier, cost: COMPONENT.cost }),
+        row({ type: 'ability_added', tick: 50, clock: 10, itemType: 'ability', item: SIGNATURE.id, name: SIGNATURE.name, className: SIGNATURE.className, entity: 601, upgradeInfo: upgradeInfoBits(1) }),
+        row({ type: 'ability_state', tick: 250, clock: 110, item: SIGNATURE.id, name: SIGNATURE.name, entity: 601, upgradeInfo: upgradeInfoBits(7) }),
+        row({ type: 'ability_state', tick: 350, clock: 150, item: SIGNATURE.id, name: SIGNATURE.name, entity: 601, upgradeInfo: upgradeInfoBits(15) }),
     ];
 
     const atT = buildAt(records, 1, 121);
@@ -48,6 +60,7 @@ test('final build vs build at timestamp T (121s = 2:01)', () => {
     assert.deepEqual(atT.items.spirit.map((i) => i.id), [SPIRIT.id]);
     assert.deepEqual(atT.items.vitality.map((i) => i.id), [VITALITY.id]);
     assert.equal(atT.abilities.length, 1);
+    assert.equal(atT.abilities[0].unlocked, true);
     assert.equal(atT.abilities[0].tier, 2);
     assert.equal(atT.abilities[0].apSpent, 3);
     assert.equal(atT.totalApSpent, 3);
@@ -58,7 +71,6 @@ test('final build vs build at timestamp T (121s = 2:01)', () => {
     assert.equal(final.abilities[0].tier, 3);
     assert.equal(final.totalApSpent, 8);
 
-    // Inclusive boundary: clock === T is kept.
     assert.equal(buildAt(records, 1, 121).items.vitality.length, 1);
     assert.equal(buildAt(records, 1, 120).items.vitality.length, 0);
 });
@@ -66,13 +78,13 @@ test('final build vs build at timestamp T (121s = 2:01)', () => {
 test('item_changed purchase + sale + component removal; item_purchased/item_sold are ignored', () => {
     const records = [
         row({ type: 'item_purchased', tick: 10, clock: 30, itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot, changeName: 'added' }),
-        row({ type: 'item_changed', tick: 10, clock: 30, changeName: 'added', itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot, tier: 1, cost: 800, entity: 11 }),
+        row({ type: 'item_changed', tick: 10, clock: 30, changeName: 'added', itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot, tier: 1, cost: 800 }),
         row({ type: 'item_purchased', tick: 20, clock: 45, itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, changeName: 'added' }),
-        row({ type: 'item_changed', tick: 20, clock: 45, changeName: 'removed', itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot, entity: 11 }),
-        row({ type: 'item_changed', tick: 20, clock: 45, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: 2, cost: 1600, entity: 12 }),
+        row({ type: 'item_changed', tick: 20, clock: 45, changeName: 'removed', itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot }),
+        row({ type: 'item_changed', tick: 20, clock: 45, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: 2, cost: 1600 }),
         row({ type: 'item_sold', tick: 30, clock: 90, itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, changeName: 'removed' }),
-        row({ type: 'item_changed', tick: 30, clock: 90, changeName: 'removed', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, entity: 12 }),
-        row({ type: 'item_changed', tick: 40, clock: 100, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: 2, cost: 1600, entity: 13 }),
+        row({ type: 'item_changed', tick: 30, clock: 90, changeName: 'removed', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name }),
+        row({ type: 'item_changed', tick: 40, clock: 100, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: 2, cost: 1600 }),
     ];
 
     const mid = buildAt(records, 1, 45);
@@ -85,15 +97,92 @@ test('item_changed purchase + sale + component removal; item_purchased/item_sold
     assert.equal(end.items.weapon.length, 0);
 });
 
-test('late-join CDN ability_added/ability_removed with itemType upgrade dedupes by entity/item', () => {
+test('(a) purchase emits item_changed + ability_added upgrade → exactly one owned item', () => {
     const records = [
-        // Join-time inventory snapshot (CDN late join).
+        // Real extract order: AbilitiesChanged (item_changed, no entity) then entity ability_added.
+        row({ type: 'item_changed', tick: 100, clock: 50, changeName: 'added', itemType: 'upgrade', item: LEECH.id, name: LEECH.name, slot: LEECH.slot, tier: LEECH.tier, cost: LEECH.cost }),
+        row({ type: 'ability_added', tick: 100, clock: 50, itemType: 'upgrade', item: LEECH.id, name: LEECH.name, slot: LEECH.slot, tier: LEECH.tier, cost: LEECH.cost, entity: 9001 }),
+        // Reverse order must also dedupe.
+        row({ type: 'ability_added', tick: 200, clock: 80, itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost, entity: 9002 }),
+        row({ type: 'item_changed', tick: 200, clock: 80, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost }),
+    ];
+
+    const build = buildAt(records, 1);
+    assert.equal(build.totalItems, 2);
+    assert.equal(build.items.vitality.filter((i) => i.id === LEECH.id).length, 1);
+    assert.equal(build.items.weapon.filter((i) => i.id === WEAPON.id).length, 1);
+});
+
+test('(b) sell: item_changed removed + ability_removed without itemType clears the item', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 10, clock: 20, changeName: 'added', itemType: 'upgrade', item: LEECH.id, name: LEECH.name, slot: LEECH.slot, tier: LEECH.tier, cost: LEECH.cost }),
+        row({ type: 'ability_added', tick: 10, clock: 20, itemType: 'upgrade', item: LEECH.id, name: LEECH.name, slot: LEECH.slot, entity: 42 }),
+        // Sell: item_changed removes by id (no entity); ability_removed omits itemType (extractor).
+        row({ type: 'item_changed', tick: 20, clock: 40, changeName: 'removed', itemType: 'upgrade', item: LEECH.id, name: LEECH.name }),
+        row({ type: 'ability_removed', tick: 20, clock: 40, item: LEECH.id, name: LEECH.name, entity: 42 }),
+    ];
+    assert.equal(buildAt(records, 1, 20).totalItems, 1);
+    assert.equal(buildAt(records, 1).totalItems, 0);
+
+    // ability_removed alone (no itemType) for a tracked entity also clears the item.
+    const entityOnly = [
+        row({ type: 'item_changed', tick: 1, clock: 1, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot }),
+        row({ type: 'ability_added', tick: 1, clock: 1, itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, entity: 55 }),
+        row({ type: 'ability_removed', tick: 2, clock: 2, item: SPIRIT.id, name: SPIRIT.name, entity: 55 }),
+    ];
+    assert.equal(buildAt(entityOnly, 1).totalItems, 0);
+});
+
+test('(c) upgrade consumes base component → only higher-tier item remains', () => {
+    const records = [
+        row({ type: 'item_changed', tick: 10, clock: 30, changeName: 'added', itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot, tier: 1, cost: 800 }),
+        row({ type: 'ability_added', tick: 10, clock: 30, itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name, slot: COMPONENT.slot, entity: 11 }),
+        // Same tick: component removed, upgraded item added (both as item_changed + ability_*).
+        row({ type: 'item_changed', tick: 20, clock: 45, changeName: 'removed', itemType: 'upgrade', item: COMPONENT.id, name: COMPONENT.name }),
+        row({ type: 'ability_removed', tick: 20, clock: 45, item: COMPONENT.id, name: COMPONENT.name, entity: 11 }),
+        row({ type: 'item_changed', tick: 20, clock: 45, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: 2, cost: 1600 }),
+        row({ type: 'ability_added', tick: 20, clock: 45, itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, entity: 12 }),
+    ];
+
+    const build = buildAt(records, 1);
+    assert.equal(build.totalItems, 1);
+    assert.equal(build.items.weapon.length, 1);
+    assert.equal(build.items.weapon[0].id, WEAPON.id);
+    assert.equal(build.items.weapon.filter((i) => i.id === COMPONENT.id).length, 0);
+});
+
+test('(d) late-join CDN inventory via ability_added upgrade, then sold/upgraded', () => {
+    const records = [
         row({ type: 'ability_added', tick: 1000, clock: 200, itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost, entity: 77 }),
         row({ type: 'ability_added', tick: 1000, clock: 200, itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost, entity: 78 }),
-        // Same items later via item_changed must not duplicate.
+        // Later duplicate item_changed must not inflate counts.
+        row({ type: 'item_changed', tick: 1000, clock: 200, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost }),
+        row({ type: 'item_changed', tick: 1100, clock: 220, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost }),
+        // Sell weapon via entity ability_removed (no itemType) after join.
+        row({ type: 'ability_removed', tick: 1200, clock: 240, item: WEAPON.id, name: WEAPON.name, entity: 77 }),
+        // Upgrade spirit component-style into Leech.
+        row({ type: 'item_changed', tick: 1300, clock: 260, changeName: 'removed', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name }),
+        row({ type: 'ability_removed', tick: 1300, clock: 260, item: SPIRIT.id, name: SPIRIT.name, entity: 78 }),
+        row({ type: 'item_changed', tick: 1300, clock: 260, changeName: 'added', itemType: 'upgrade', item: LEECH.id, name: LEECH.name, slot: LEECH.slot, tier: LEECH.tier, cost: LEECH.cost }),
+        row({ type: 'ability_added', tick: 1300, clock: 260, itemType: 'upgrade', item: LEECH.id, name: LEECH.name, slot: LEECH.slot, entity: 79 }),
+    ];
+
+    const afterJoin = buildAt(records, 1, 220);
+    assert.equal(afterJoin.totalItems, 2);
+
+    const end = buildAt(records, 1);
+    assert.equal(end.totalItems, 1);
+    assert.equal(end.items.vitality[0].id, LEECH.id);
+    assert.equal(end.items.weapon.length, 0);
+    assert.equal(end.items.spirit.length, 0);
+});
+
+test('late-join CDN ability_added/ability_removed with itemType upgrade dedupes by entity/item', () => {
+    const records = [
+        row({ type: 'ability_added', tick: 1000, clock: 200, itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost, entity: 77 }),
+        row({ type: 'ability_added', tick: 1000, clock: 200, itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost, entity: 78 }),
         row({ type: 'item_changed', tick: 1000, clock: 200, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: WEAPON.slot, tier: WEAPON.tier, cost: WEAPON.cost, entity: 77 }),
         row({ type: 'item_changed', tick: 1100, clock: 220, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: SPIRIT.slot, tier: SPIRIT.tier, cost: SPIRIT.cost, entity: 78 }),
-        // Remove via late-join ability_removed.
         row({ type: 'ability_removed', tick: 1200, clock: 240, itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, entity: 77 }),
     ];
 
@@ -106,11 +195,10 @@ test('late-join CDN ability_added/ability_removed with itemType upgrade dedupes 
 
 test('slot grouping + ui.itemName fallback when name is missing', () => {
     const records = [
-        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, slot: 'weapon', tier: 2, cost: 1600, entity: 1 }),
-        row({ type: 'item_changed', tick: 2, clock: 11, changeName: 'added', itemType: 'upgrade', item: VITALITY.id, slot: 'vitality', tier: 2, cost: 1600, entity: 2 }),
-        row({ type: 'item_changed', tick: 3, clock: 12, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, slot: 'spirit', tier: 2, cost: 1600, entity: 3 }),
-        // Unknown slot → other; name filled from ui.itemName / name-table.
-        row({ type: 'item_changed', tick: 4, clock: 13, changeName: 'added', itemType: 'upgrade', item: COMPONENT.id, slot: 'backpack', entity: 4 }),
+        row({ type: 'item_changed', tick: 1, clock: 10, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, slot: 'weapon', tier: 2, cost: 1600 }),
+        row({ type: 'item_changed', tick: 2, clock: 11, changeName: 'added', itemType: 'upgrade', item: VITALITY.id, slot: 'vitality', tier: 2, cost: 1600 }),
+        row({ type: 'item_changed', tick: 3, clock: 12, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, slot: 'spirit', tier: 2, cost: 1600 }),
+        row({ type: 'item_changed', tick: 4, clock: 13, changeName: 'added', itemType: 'upgrade', item: COMPONENT.id, slot: 'backpack' }),
     ];
 
     const build = buildAt(records, 1);
@@ -123,13 +211,12 @@ test('slot grouping + ui.itemName fallback when name is missing', () => {
     assert.equal(build.totalItems, 4);
 });
 
-test('ability unlock + carried-forward upgrades 0→1→2→3; ability_state omits itemType; innate filtered', () => {
+test('ability unlock + carried-forward upgrades; ability_state omits itemType; innate filtered', () => {
     const records = [
         row({ type: 'ability_added', tick: 1, clock: 5, itemType: 'ability', item: SIGNATURE.id, name: SIGNATURE.name, className: SIGNATURE.className, entity: 9, upgrades: 0 }),
         row({ type: 'ability_added', tick: 1, clock: 5, itemType: 'ability', item: ULTIMATE.id, name: ULTIMATE.name, className: ULTIMATE.className, entity: 10, upgrades: 0 }),
         row({ type: 'ability_added', tick: 1, clock: 5, itemType: 'ability', item: INNATE_ZIP.id, name: INNATE_ZIP.name, className: INNATE_ZIP.className, entity: 11, upgrades: 0 }),
         row({ type: 'ability_added', tick: 1, clock: 5, itemType: 'ability', item: MELEE.id, name: MELEE.name, className: MELEE.className, entity: 12, upgrades: 0 }),
-        // ability_state often omits itemType — still advances the tracked ability.
         row({ type: 'ability_state', tick: 2, clock: 20, item: SIGNATURE.id, name: SIGNATURE.name, entity: 9, upgrades: 1 }),
         row({ type: 'ability_state', tick: 3, clock: 40, item: SIGNATURE.id, entity: 9, upgrades: 2 }),
         row({ type: 'ability_state', tick: 4, clock: 60, item: SIGNATURE.id, entity: 9, upgrades: 3 }),
@@ -142,17 +229,65 @@ test('ability unlock + carried-forward upgrades 0→1→2→3; ability_state omi
     assert.equal(isBuildAbility(MELEE.id), false);
 
     const at20 = buildAt(records, 1, 20);
-    assert.deepEqual(at20.abilities.map((a) => [a.id, a.tier]).sort((a, b) => a[0] - b[0]), [
-        [SIGNATURE.id, 1],
-        [ULTIMATE.id, 0],
+    assert.deepEqual(at20.abilities.map((a) => [a.id, a.tier, a.unlocked]).sort((a, b) => a[0] - b[0]), [
+        [SIGNATURE.id, 1, true],
+        [ULTIMATE.id, 0, true],
     ]);
 
     const end = buildAt(records, 1);
     assert.equal(end.abilities.length, 1);
     assert.equal(end.abilities[0].id, SIGNATURE.id);
+    assert.equal(end.abilities[0].unlocked, true);
     assert.equal(end.abilities[0].tier, 3);
     assert.equal(end.abilities[0].apSpent, 8);
     assert.equal(end.totalApSpent, 8);
+});
+
+test('upgradeInfo bits: locked → unlocked T0 → T1 → T2 → T3 across clocks; carry-forward when omitted', () => {
+    assert.deepEqual(abilityProgressFromUpgradeInfo(0), { unlocked: false, tier: 0 });
+    assert.deepEqual(abilityProgressFromUpgradeInfo(upgradeInfoBits(1)), { unlocked: true, tier: 0 });
+    assert.deepEqual(abilityProgressFromUpgradeInfo(upgradeInfoBits(3)), { unlocked: true, tier: 1 });
+    assert.deepEqual(abilityProgressFromUpgradeInfo(upgradeInfoBits(7)), { unlocked: true, tier: 2 });
+    assert.deepEqual(abilityProgressFromUpgradeInfo(upgradeInfoBits(15)), { unlocked: true, tier: 3 });
+    assert.equal(abilityProgressFromUpgradeInfo(null), null);
+
+    // Prefer upgradeInfo over collapsing upgrades:0.
+    assert.deepEqual(
+        resolveAbilityProgress({ upgradeInfo: 0, upgrades: 0 }, null),
+        { unlocked: false, tier: 0 },
+    );
+    assert.deepEqual(
+        resolveAbilityProgress({ upgradeInfo: upgradeInfoBits(1), upgrades: 0 }, null),
+        { unlocked: true, tier: 0 },
+    );
+
+    const records = [
+        row({ type: 'ability_added', tick: 1, clock: 10, itemType: 'ability', item: SIGNATURE.id, name: SIGNATURE.name, className: SIGNATURE.className, entity: 1, upgradeInfo: 0 }),
+        row({ type: 'ability_state', tick: 2, clock: 20, item: SIGNATURE.id, entity: 1, upgradeInfo: upgradeInfoBits(1) }),
+        row({ type: 'ability_state', tick: 3, clock: 30, item: SIGNATURE.id, entity: 1, upgradeInfo: upgradeInfoBits(3) }),
+        row({ type: 'ability_state', tick: 4, clock: 40, item: SIGNATURE.id, entity: 1, upgradeInfo: upgradeInfoBits(7) }),
+        // Omit upgradeInfo — carry unlocked + tier forward.
+        row({ type: 'ability_state', tick: 5, clock: 50, item: SIGNATURE.id, entity: 1, cooldownEnd: 51 }),
+        row({ type: 'ability_state', tick: 6, clock: 60, item: SIGNATURE.id, entity: 1, upgradeInfo: upgradeInfoBits(15) }),
+    ];
+
+    assert.deepEqual(buildAt(records, 1, 10).abilities[0], {
+        id: SIGNATURE.id, name: SIGNATURE.name, unlocked: false, tier: 0, apSpent: 0,
+    });
+    assert.deepEqual(buildAt(records, 1, 20).abilities[0], {
+        id: SIGNATURE.id, name: SIGNATURE.name, unlocked: true, tier: 0, apSpent: 0,
+    });
+    assert.equal(buildAt(records, 1, 30).abilities[0].tier, 1);
+    assert.equal(buildAt(records, 1, 30).abilities[0].apSpent, 1);
+    assert.equal(buildAt(records, 1, 40).abilities[0].tier, 2);
+    assert.equal(buildAt(records, 1, 40).abilities[0].apSpent, 3);
+    // Clock 50: upgradeInfo omitted — still T2 unlocked.
+    assert.deepEqual(buildAt(records, 1, 50).abilities[0], {
+        id: SIGNATURE.id, name: SIGNATURE.name, unlocked: true, tier: 2, apSpent: 3,
+    });
+    assert.deepEqual(buildAt(records, 1, 60).abilities[0], {
+        id: SIGNATURE.id, name: SIGNATURE.name, unlocked: true, tier: 3, apSpent: 8,
+    });
 });
 
 test('totalApSpent follows 0→0, 1→1, 2→3, 3→8', () => {
@@ -188,8 +323,8 @@ test('ui.itemIcon mirrors ui.heroIcon validation', () => {
 
 test('records without clock are kept when filtering by T; other players ignored', () => {
     const records = [
-        row({ type: 'item_changed', tick: 1, clock: null, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: 'weapon', entity: 1 }),
-        row({ type: 'item_changed', tick: 2, clock: 50, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: 'spirit', entity: 2, player: 2 }),
+        row({ type: 'item_changed', tick: 1, clock: null, changeName: 'added', itemType: 'upgrade', item: WEAPON.id, name: WEAPON.name, slot: 'weapon' }),
+        row({ type: 'item_changed', tick: 2, clock: 50, changeName: 'added', itemType: 'upgrade', item: SPIRIT.id, name: SPIRIT.name, slot: 'spirit', player: 2 }),
     ];
     const build = buildAt(records, 1, 10);
     assert.equal(build.totalItems, 1);
