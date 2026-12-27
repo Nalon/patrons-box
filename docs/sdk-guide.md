@@ -59,7 +59,7 @@ else hover.hide();
 - Loads `m.historyAll('items')` once per match and caches it (invalidates on `$match` / `$reset`).
 - Header: hero portrait + player/hero name + context (`Final build` or `Build at 2:01`).
 - Items grouped Weapon / Vitality / Spirit (`Other` only when non-empty), each with official icon, name, and `T1`–`T4`.
-- Abilities underneath with official icons, 0–3 upgrade pips, and `{totalApSpent} AP`.
+- Abilities underneath with official icons and `{totalApSpent} AP`. Unlocked abilities show 0–3 upgrade pips; locked (`unlocked === false`) abilities stay in the 2×2 grid but render dimmed with a `Locked` label instead of pips.
 - Empty: `No item data for this match` when `!hasData`; `No items bought yet` when `hasData && totalItems === 0` (abilities still listed when present).
 - Viewport-clamped via CSSOM `left`/`top` (no static inline `style` attributes; `pointer-events: none` so leaving the trigger dismisses immediately).
 

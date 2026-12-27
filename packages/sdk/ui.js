@@ -111,8 +111,11 @@ function buildIconHtml(id, name) {
     return `<span class="build-icon"><img src="${src}" alt="" decoding="async"><span class="build-icon-fallback" hidden aria-hidden="true">${initial}</span></span>`;
 }
 
-/** @param {import('./build.js').buildAt extends Function ? ReturnType<typeof import('./build.js').buildAt> : never} build */
-function buildBodyHtml(build) {
+/**
+ * Inner HTML for the build popover body (items + abilities). Exported for unit tests.
+ * @param {import('./build.js').buildAt extends Function ? ReturnType<typeof import('./build.js').buildAt> : never} build
+ */
+export function buildBodyHtml(build) {
     if (!build.hasData) return `<p class="build-empty">No item data for this match</p>`;
     const parts = [];
     if (build.totalItems === 0) {
@@ -129,8 +132,12 @@ function buildBodyHtml(build) {
     }
     if (build.abilities.length) {
         parts.push(`<section class="build-abilities"><h3>Abilities <span class="build-ap">${escape(String(build.totalApSpent))} AP</span></h3><ul>${build.abilities.map((ab) => {
-            const pips = `<span class="build-pips" data-tier="${ab.tier}" title="T${ab.tier}" aria-label="Upgrade tier ${ab.tier}"><i></i><i></i><i></i></span>`;
-            return `<li>${buildIconHtml(ab.id, ab.name)}<span class="build-item-name">${escape(ab.name)}</span>${pips}</li>`;
+            // `unlocked === false` → dimmed Locked row (no pips). Omitted/true → full contrast + 0–3 pips.
+            const locked = ab.unlocked === false;
+            const trailing = locked
+                ? '<span class="build-popover-locked">Locked</span>'
+                : `<span class="build-pips" data-tier="${ab.tier}" title="T${ab.tier}" aria-label="Upgrade tier ${ab.tier}"><i></i><i></i><i></i></span>`;
+            return `<li${locked ? ' class="is-locked"' : ''}>${buildIconHtml(ab.id, ab.name)}<span class="build-item-name">${escape(ab.name)}</span>${trailing}</li>`;
         }).join('')}</ul></section>`);
     } else if (build.hasData && build.totalItems === 0) {
         // empty items already announced; no abilities either — leave the empty line alone

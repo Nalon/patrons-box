@@ -67,4 +67,7 @@ test('report.css includes tokens.css and uses only variables that exist', () => 
     for (const [, name] of css.matchAll(/var\((--[\w-]+)/g)) assert.ok(own.has(name) || name in sdk[':root'], name);
     // A fixed colour would look wrong in one of the two themes.
     assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i);
+    // Locked abilities: dimmed row + Locked label (no hard-coded colours).
+    assert.match(css, /\.build-abilities li\.is-locked\b/);
+    assert.match(css, /\.build-popover-locked\b/);
 });

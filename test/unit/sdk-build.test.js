@@ -9,7 +9,7 @@ import {
     abilityProgressFromUpgradeInfo,
     resolveAbilityProgress,
 } from '../../packages/sdk/build.js';
-import { itemName, itemIcon, buildAt as uiBuildAt, hitTestHero } from '../../packages/sdk/ui.js';
+import { itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml } from '../../packages/sdk/ui.js';
 
 const WEAPON = { id: 26002154, name: 'Melee Charge', slot: 'weapon', tier: 2, cost: 1600 };
 const VITALITY = { id: 112198670, name: 'Spirit Shielding', slot: 'vitality', tier: 2, cost: 1600 };
@@ -339,4 +339,37 @@ test('ui.hitTestHero picks the closest portrait circle', () => {
     assert.equal(hitTestHero(hits, 100, 100), 1);
     assert.equal(hitTestHero(hits, 110, 100), 2);
     assert.equal(hitTestHero(hits, 0, 0), null);
+});
+
+test('buildBodyHtml dims locked abilities and keeps unlocked pips', () => {
+    const emptyItems = { weapon: [], vitality: [], spirit: [], other: [] };
+    const html = buildBodyHtml({
+        hasData: true,
+        totalItems: 0,
+        items: emptyItems,
+        totalApSpent: 1,
+        abilities: [
+            { id: SIGNATURE.id, name: SIGNATURE.name, unlocked: false, tier: 0, apSpent: 0 },
+            { id: ULTIMATE.id, name: ULTIMATE.name, unlocked: true, tier: 1, apSpent: 1 },
+            { id: 10116178, name: 'Sleep Dagger', tier: 0, apSpent: 0 }, // omitted unlocked → treat as unlocked
+            { id: 152191637, name: 'Hyper Beam', unlocked: false, tier: 0, apSpent: 0 },
+        ],
+    });
+
+    assert.match(html, /class="build-abilities"/);
+    assert.equal((html.match(/<li\b/g) || []).length, 4);
+
+    const lockedRows = [...html.matchAll(/<li class="is-locked">[\s\S]*?<\/li>/g)].map((m) => m[0]);
+    assert.equal(lockedRows.length, 2);
+    for (const row of lockedRows) {
+        assert.match(row, /build-popover-locked">Locked</);
+        assert.doesNotMatch(row, /build-pips/);
+    }
+
+    // Two unlocked rows: explicit true + omitted unlocked — plain <li> with pips, no is-locked.
+    assert.equal((html.match(/<li>/g) || []).length, 2);
+    assert.match(html, /build-pips" data-tier="1"/);
+    assert.match(html, /build-pips" data-tier="0"/);
+    assert.equal((html.match(/build-popover-locked/g) || []).length, 2);
+    assert.equal((html.match(/build-pips/g) || []).length, 2);
 });
