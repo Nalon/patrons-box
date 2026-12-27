@@ -17,6 +17,11 @@
             <section class="panel map">
                 <div class="canvas-wrap">
                     <canvas id="map" aria-label="Minimap of the match"></canvas>
+                    <div class="zoom" role="toolbar" aria-label="Map zoom">
+                        <button type="button" id="zoomOut" aria-label="Zoom out" disabled>−</button>
+                        <button type="button" id="zoomReset" aria-label="Reset zoom" disabled>1×</button>
+                        <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+                    </div>
                     <p id="status" role="status"></p>
                 </div>
             </section>

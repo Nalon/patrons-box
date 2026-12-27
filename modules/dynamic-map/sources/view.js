@@ -23,8 +23,10 @@ const CAUGHT_UP = 1.5;        // match seconds behind a growing match that count
  * @param {HTMLCanvasElement} canvas
  * @param {{ layers: () => Record<string, boolean>, perspective: () => number | null,
  *   mapLayer?: () => 'ground' | 'subway' | 'rat',
+ *   viewport?: () => { scale: number, tx: number, ty: number },
  *   onMoment?: (clock: number | null, live: boolean) => void,
  *   onPlayback?: (playing: boolean, error?: any) => void }} options
+ *   mapLayer / viewport: Map Replay only. OBS omits both (Ground, 1× centred).
  */
 export function createMapView(m, canvas, options) {
     let frame = 0;
@@ -137,6 +139,7 @@ export function createMapView(m, canvas, options) {
             players: players(),
             clock,
             changed,
+            viewport: options.viewport?.(),
         });
         const moment = `${clock == null ? null : Math.floor(clock)}/${following}`;
         if (changed || moment !== announced) { announced = moment; options.onMoment?.(clock ?? null, following); }
