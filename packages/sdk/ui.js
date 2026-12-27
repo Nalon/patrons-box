@@ -1,10 +1,14 @@
 import { HEROES, ITEMS } from './name-table.js';
 
+export { buildAt, isBuildAbility, normalizeAbilityTier, apSpentForTier, AP_COST } from './build.js';
+
 export const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 export const number = (value) => Number(value).toLocaleString('en-US');
 export const compactNumber = (value) => Number(value) >= 1000 ? `${(Number(value) / 1000).toFixed(1).replace(/\.0$/, '')}k` : number(value);
 export const clock = (seconds) => seconds == null ? '--:--' : seconds < 0 ? 'Pre-game' : `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 export const heroIcon = (hero) => Number.isInteger(Number(hero)) && Number(hero) > 0 ? `/hero/${Number(hero)}.png` : '';
+/** Official item / ability icon URL (`GET /item/<id>`); '' when the id is missing or not a positive integer. */
+export const itemIcon = (id) => Number.isInteger(Number(id)) && Number(id) > 0 ? `/item/${Number(id)}` : '';
 
 /** "Mo & Krill" and "mo-krill" → "mo-krill"; "Patron's Healing" → "patrons-healing". */
 const slug = (text) => text.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

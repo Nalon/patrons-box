@@ -46,6 +46,15 @@ const kills: number = (await m.stateFor('300-demo'))?.players['1']?.kills ?? 0;
 m.on('$state', (state) => same<typeof state, State | null>(true));
 m.on('$reset', (client) => same<typeof client, ModuleClient<State>>(true));
 ui.statsAsOf(m, document.body);
+const build = ui.buildAt([], 1, 121);
+same<typeof build.hasData, boolean>(true);
+same<typeof build.totalApSpent, number>(true);
+same<typeof build.items.weapon, import('/sdk/module.js').BuildItem[]>(true);
+same<typeof build.abilities, import('/sdk/module.js').BuildAbility[]>(true);
+const icon: string = ui.itemIcon(1548066885);
+same<typeof icon, string>(true);
+const named: string = ui.itemName(1548066885);
+same<typeof named, string>(true);
 // @ts-expect-error a field the state does not have
 m.state?.missing;
 // @ts-expect-error null until the match has a state

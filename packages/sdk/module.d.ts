@@ -2,7 +2,7 @@
 // Browser pages:   import { connect, ui } from '/sdk/module.js';
 // Logic scripts:   export default function setup(mod) { ... }   with   /** @param {import('/sdk/module.js').LogicApi} mod */
 // Data record types (KillsRecord, ItemsRecord, PositionsRecord, ...) are generated from the data reference in ./data.d.ts.
-import type { PlayerSnapshot, StandardItems } from './data.js';
+import type { ItemsRecord, PlayerSnapshot, StandardItems } from './data.js';
 
 export type * from './data.js';
 
@@ -265,6 +265,47 @@ export interface HistoryPage<T = AnyRecord> {
 /** Connect this page to its module's data. The module and page come from the page's address. */
 export function connect<State = unknown>(): Promise<ModuleClient<State>>;
 
+/** One shop item in a reconstructed player build (`ui.buildAt`). */
+export interface BuildItem {
+    /** Item id (CUtlStringToken hash). */
+    id: number;
+    /** English name, internal className, or `ui.itemName(id)` fallback. */
+    name: string;
+    /** Shop category: weapon / vitality / spirit, or `other` when unknown. */
+    slot: 'weapon' | 'vitality' | 'spirit' | 'other';
+    /** Shop tier (1–4), or null when unknown. */
+    tier: number | null;
+    /** Listed soul cost, or null when unknown. */
+    cost: number | null;
+}
+
+/** One unlocked hero ability in a reconstructed player build (`ui.buildAt`). */
+export interface BuildAbility {
+    /** Ability id (CUtlStringToken hash). */
+    id: number;
+    /** English name, internal className, or `ui.itemName(id)` fallback. */
+    name: string;
+    /** Ability upgrade tiers bought with ability points: 0 = unlocked, 1–3 = T1/T2/T3. */
+    tier: 0 | 1 | 2 | 3;
+    /** AP spent for this tier (`0→0`, `1→1`, `2→3`, `3→8`). */
+    apSpent: number;
+}
+
+/** Result of `ui.buildAt(records, player, clock?)`. */
+export interface PlayerBuild {
+    items: {
+        weapon: BuildItem[];
+        vitality: BuildItem[];
+        spirit: BuildItem[];
+        other: BuildItem[];
+    };
+    totalItems: number;
+    abilities: BuildAbility[];
+    totalApSpent: number;
+    /** False when `records` is null/undefined/empty (e.g. selective extract without `items`). */
+    hasData: boolean;
+}
+
 /** Shared look and formatting helpers. */
 export namespace ui {
     /** Escape text for innerHTML. */
@@ -277,6 +318,8 @@ export namespace ui {
     function clock(seconds: number | null | undefined): string;
     /** URL of a hero's portrait (from `hero` in players), or '' if unknown. */
     function heroIcon(hero: number | null | undefined): string;
+    /** URL of an official item / ability icon (`GET /item/<id>`), or '' if unknown. */
+    function itemIcon(id: number | string | null | undefined): string;
     /**
      * A hero's English name, from the game's own hero list. Takes the hero ID (`hero` in players), the internal class name
      * or a short name: `heroName(1)`, `heroName('hero_inferno')` and `heroName('infernus')` are all "Infernus".
@@ -292,6 +335,17 @@ export namespace ui {
      * Escape it before putting it into innerHTML.
      */
     function itemName(item: number | string | null | undefined): string;
+    /**
+     * Reconstruct a player's shop items + ability upgrades from `items` history at an optional match clock.
+     * Pass `m.history('items')` / `m.historyAll('items')` rows. `clock == null` → end-of-match; otherwise keep
+     * rows with `record.clock == null` or `record.clock <= clock`. Shop ownership uses `item_changed` and
+     * late-join CDN `ability_*` rows with `itemType === 'upgrade'` (not `item_purchased` / `item_sold`).
+     */
+    function buildAt(
+        records: Iterable<ItemsRecord | AnyRecord> | null | undefined,
+        player: number | string,
+        clock?: number | null,
+    ): PlayerBuild;
     /** URL of the soul icon. */
     function soulIcon(): string;
     /** The team's colour: 2 amber, 3 blue. */
