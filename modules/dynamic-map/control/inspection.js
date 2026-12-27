@@ -29,7 +29,7 @@ const NAMES = {
     showGuardians: 'Guardians', showBaseGuardians: 'Base Guardians', showShops: 'Shops', showCamps: 'Neutral camps', showSinners: "Sinner's Sacrifice",
     showBuffs: 'Bridge buffs', showSecretShops: 'Secret shops', showMidBoss: 'Mid Boss', showRejuvenator: 'Rejuvenator', showRift: 'Unstable Rift',
     showTroopers: 'Troopers', showRiftTroopers: 'Rift troopers', showUrn: 'Urn', showRemMinions: "Rem's helpers on troopers", showAllies: 'Allies',
-    showEnemies: 'Enemies', showDestroyed: 'Destroyed objectives',
+    showEnemies: 'Enemies', showDestroyed: 'Destroyed objectives', showHealthBars: 'Health bars',
 };
 /** @type {Record<string, boolean>} */
 const chosen = Object.fromEntries(LAYERS.map((key) => [key, m.settings[key] !== false]));
