@@ -488,12 +488,14 @@ button.timeline-chip:hover {
     position: relative;
     min-width: 0;
     background: var(--well);
+    overflow: hidden; /* frame radius; geometry stays inset by PAD_X */
 }
 
 .timeline-svg {
     display: block;
     width: 100%;
     height: 108px;
+    /* Edge marks / playhead caps sit inside TIMELINE_PAD_X; keep overflow visible. */
     overflow: visible;
 }
 

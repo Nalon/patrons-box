@@ -29,8 +29,11 @@ import {
     activeTimelineMark,
     buildMatchTimeline,
     clockToRatio,
+    clockToSvgX,
     filterTimelineEvents,
     ratioToClock,
+    svgXToRatio,
+    TIMELINE_PAD_X,
     timelineBadge,
     timelineMarkShape,
     timelineTicks,
@@ -626,14 +629,16 @@ function paintTimelineDetail(event, mode) {
 }
 
 /**
- * Pointer → SVG viewBox x (0…TIMELINE_SVG_W), accounting for preserveAspectRatio=none stretch.
+ * Pointer → padded `[0, 1]` time ratio (same inset as marks / playhead / ruler ticks).
  * @param {PointerEvent | MouseEvent} event
  */
 function timelinePointerRatio(event) {
     if (!timelineSvg) return null;
     const rect = timelineSvg.getBoundingClientRect();
     if (rect.width <= 0) return null;
-    return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const svgW = syncTimelineSvgSize();
+    const svgX = ((event.clientX - rect.left) / rect.width) * svgW;
+    return svgXToRatio(svgX, svgW, TIMELINE_PAD_X);
 }
 
 /**
@@ -659,18 +664,18 @@ function paintTimeline(clock, opts = {}) {
         timelineActiveId = active?.id ?? null;
         timelineById = new Map(filtered.map((event) => [event.id, event]));
 
-        // Ruler ticks (SVG geometry attrs).
+        // Ruler ticks (SVG geometry attrs) — inset by TIMELINE_PAD_X so edge labels stay unclipped.
         if (timelineRulerLayer) {
             const ticks = timelineTicks(startClock, endClock);
             timelineRulerLayer.innerHTML = ticks.map((tick, i) => {
-                const x = clockToRatio(tick.clock, startClock, endClock) * svgW;
+                const x = clockToSvgX(tick.clock, startClock, endClock, svgW, TIMELINE_PAD_X);
                 const anchor = i === 0 ? ' is-start' : (i === ticks.length - 1 ? ' is-end' : '');
                 return `<line class="timeline-tick-line" x1="${x}" y1="16" x2="${x}" y2="22"></line>`
                     + `<text class="timeline-tick-label${anchor}" x="${x}" y="3">${ui.escape(tick.label)}</text>`;
             }).join('');
         }
 
-        // Proportional marks on Objectives / Kills tracks.
+        // Proportional marks on Objectives / Kills tracks (same padded x range as the ruler).
         /** @type {string[]} */
         const objHtml = [];
         /** @type {string[]} */
@@ -678,7 +683,7 @@ function paintTimeline(clock, opts = {}) {
         for (const event of filtered) {
             const track = timelineTrack(event);
             const shape = timelineMarkShape(event) ?? (track === 'kills' ? 'circle' : 'square');
-            const x = clockToRatio(event.clock, startClock, endClock) * svgW;
+            const x = clockToSvgX(event.clock, startClock, endClock, svgW, TIMELINE_PAD_X);
             const y = track === 'kills' ? TIMELINE_KILL_Y : TIMELINE_OBJ_Y;
             const team = event.team === 2 || event.team === 3 ? event.team : 0;
             const activeClass = event.id === timelineActiveId ? ' is-active' : '';
@@ -692,8 +697,8 @@ function paintTimeline(clock, opts = {}) {
         if (timelineObjMarks) timelineObjMarks.innerHTML = objHtml.join('');
         if (timelineKillMarks) timelineKillMarks.innerHTML = killHtml.join('');
 
-        // Live playhead + hit aria.
-        const playX = clockToRatio(at, startClock, endClock) * svgW;
+        // Live playhead + hit aria (identical padded mapping).
+        const playX = clockToSvgX(at, startClock, endClock, svgW, TIMELINE_PAD_X);
         setTimelinePlayheadX(playX);
         if (timelineHit) {
             timelineHit.setAttribute('aria-valuemin', String(Math.floor(startClock)));

@@ -943,6 +943,75 @@ export function ratioToClock(ratio, startClock, endClock) {
 }
 
 /**
+ * Horizontal inset (SVG units) so edge marks, playhead cap, and start/end
+ * ruler labels stay fully inside the viewBox (Broadcast Control Desk breathing room).
+ */
+export const TIMELINE_PAD_X = 16;
+
+/**
+ * Map a clamped `[0, 1]` time ratio onto the padded SVG x range
+ * `[padX, width - padX]`.
+ *
+ * @param {number|null|undefined} ratio
+ * @param {number|null|undefined} width
+ * @param {number|null|undefined} [padX]
+ * @returns {number}
+ */
+export function ratioToSvgX(ratio, width, padX = TIMELINE_PAD_X) {
+    const w = asNumber(width);
+    const pad = Math.max(0, asNumber(padX) ?? TIMELINE_PAD_X);
+    if (w == null || w <= 0) return pad;
+    const inner = Math.max(0, w - 2 * pad);
+    const r = asNumber(ratio);
+    const clamped = Math.max(0, Math.min(1, r == null ? 0 : r));
+    return pad + clamped * inner;
+}
+
+/**
+ * Inverse of {@link ratioToSvgX}: SVG x → clamped `[0, 1]` time ratio
+ * over the same padded range (ruler / track click-to-seek).
+ *
+ * @param {number|null|undefined} x
+ * @param {number|null|undefined} width
+ * @param {number|null|undefined} [padX]
+ * @returns {number}
+ */
+export function svgXToRatio(x, width, padX = TIMELINE_PAD_X) {
+    const w = asNumber(width);
+    const pad = Math.max(0, asNumber(padX) ?? TIMELINE_PAD_X);
+    if (w == null || w <= 0) return 0;
+    const inner = Math.max(0, w - 2 * pad);
+    if (inner <= 0) return 0;
+    const n = asNumber(x);
+    if (n == null) return 0;
+    return Math.max(0, Math.min(1, (n - pad) / inner));
+}
+
+/**
+ * Clock → padded SVG x (marks, ticks, playhead).
+ * @param {number|null|undefined} clock
+ * @param {number|null|undefined} startClock
+ * @param {number|null|undefined} endClock
+ * @param {number|null|undefined} width
+ * @param {number|null|undefined} [padX]
+ */
+export function clockToSvgX(clock, startClock, endClock, width, padX = TIMELINE_PAD_X) {
+    return ratioToSvgX(clockToRatio(clock, startClock, endClock), width, padX);
+}
+
+/**
+ * Padded SVG x → clock (same mapping as {@link clockToSvgX}).
+ * @param {number|null|undefined} x
+ * @param {number|null|undefined} startClock
+ * @param {number|null|undefined} endClock
+ * @param {number|null|undefined} width
+ * @param {number|null|undefined} [padX]
+ */
+export function svgXToClock(x, startClock, endClock, width, padX = TIMELINE_PAD_X) {
+    return ratioToClock(svgXToRatio(x, width, padX), startClock, endClock);
+}
+
+/**
  * Horizontal NLE track for an event (`objective` → Objectives/Urn, `kill` → Kills).
  * @param {Pick<TimelineEvent, 'kind'>|null|undefined} event
  * @returns {TimelineTrackId | null}

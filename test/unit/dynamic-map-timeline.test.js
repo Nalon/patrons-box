@@ -9,6 +9,7 @@ import {
     buildMatchTimeline,
     buildPlayerIndex,
     clockToRatio,
+    clockToSvgX,
     filterTimelineEvents,
     formatTimelineClock,
     handleToEntityIndex,
@@ -18,8 +19,12 @@ import {
     participantName,
     playerParticipant,
     ratioToClock,
+    ratioToSvgX,
     resolveBossKilledLabel,
     slotToPlayer,
+    svgXToClock,
+    svgXToRatio,
+    TIMELINE_PAD_X,
     timelineBadge,
     timelineMarkShape,
     timelineTickStep,
@@ -693,6 +698,33 @@ test('clockToRatio / ratioToClock and zero-duration edges', () => {
     assert.equal(ratioToClock(0.5, null, 100), 0);
     assert.deepEqual(timelineTicks(10, 10), [{ clock: 10, label: '0:10', major: true }]);
     assert.deepEqual(timelineTicks(null, 10), []);
+});
+
+test('ratioToSvgX / svgXToRatio inset marks and ticks from SVG edges', () => {
+    assert.equal(TIMELINE_PAD_X, 16);
+    const width = 1000;
+    const pad = TIMELINE_PAD_X;
+    // ratio 0 / 1 land on the padded inset — never flush to 0 or width.
+    assert.equal(ratioToSvgX(0, width, pad), pad);
+    assert.equal(ratioToSvgX(1, width, pad), width - pad);
+    assert.equal(ratioToSvgX(0.5, width, pad), pad + 0.5 * (width - 2 * pad));
+    assert.equal(svgXToRatio(pad, width, pad), 0);
+    assert.equal(svgXToRatio(width - pad, width, pad), 1);
+    assert.equal(svgXToRatio(pad + 0.5 * (width - 2 * pad), width, pad), 0.5);
+    // Clicks in the outer pad clamp to the span endpoints.
+    assert.equal(svgXToRatio(0, width, pad), 0);
+    assert.equal(svgXToRatio(width, width, pad), 1);
+    assert.equal(svgXToRatio(-10, width, pad), 0);
+    assert.equal(svgXToRatio(width + 10, width, pad), 1);
+    // Round-trip clock ↔ padded x (including span endpoints for unclipped edge marks).
+    assert.equal(clockToSvgX(0, 0, 600, width, pad), pad);
+    assert.equal(clockToSvgX(600, 0, 600, width, pad), width - pad);
+    assert.ok(Math.abs(svgXToClock(clockToSvgX(300, 0, 600, width, pad), 0, 600, width, pad) - 300) < 1e-9);
+    assert.ok(Math.abs(svgXToClock(clockToSvgX(0, 0, 600, width, pad), 0, 600, width, pad) - 0) < 1e-9);
+    assert.ok(Math.abs(svgXToClock(clockToSvgX(600, 0, 600, width, pad), 0, 600, width, pad) - 600) < 1e-9);
+    // Partial recording endpoints.
+    assert.equal(clockToSvgX(528, 528, 695, width, pad), pad);
+    assert.equal(clockToSvgX(695, 528, 695, width, pad), width - pad);
 });
 
 test('timelineTrack / timelineMarkShape / activeTimelineMark', () => {
