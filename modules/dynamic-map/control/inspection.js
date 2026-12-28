@@ -26,6 +26,11 @@ import {
     ultimateFallbackFromPlayer,
 } from '../sources/player-sheet.js';
 import {
+    activeTimelineEvent,
+    buildMatchTimeline,
+    filterTimelineEvents,
+} from '../sources/timeline.js';
+import {
     canReset,
     canZoomIn,
     canZoomOut,
@@ -108,12 +113,24 @@ const latest = () => Math.max(0, Math.floor(m.match?.displayClock ?? 0));
 /** Map Replay zoom/pan in canvas / IMAGE space. The OBS source never wires this. */
 let viewport = resetViewport();
 const sheetsGrid = /** @type {HTMLElement} */ (document.querySelector('#sheetsGrid'));
+const timelineList = /** @type {HTMLOListElement} */ (document.querySelector('#timelineList'));
+const timelineEmpty = /** @type {HTMLElement} */ (document.querySelector('#timelineEmpty'));
+const timelineCats = /** @type {HTMLElement} */ (document.querySelector('#timelineCats'));
+const timelineChipSlot = /** @type {HTMLElement} */ (document.querySelector('#timelineChipSlot'));
+const timelineScroll = /** @type {HTMLElement} */ (document.querySelector('#timelineScroll'));
 /** @type {number|null} */
 let selectedPlayer = null;
-/** Cached streams for the player sheet (soft-fail individually). */
-/** @type {{ players: object[]|null, items: object[]|null, currency: object[]|null, gameEvents: object[]|null, objectives: object[]|null, gameStart: number|null, key: string|null, loading: Promise<void>|null }} */
+/** @type {'all' | 'kill' | 'objective'} */
+let timelineCategory = 'all';
+/** @type {ReturnType<typeof buildMatchTimeline>} */
+let timelineEvents = [];
+/** @type {string|null} */
+let timelineActiveId = null;
+/** Cached streams for the player sheet + timeline (soft-fail individually). */
+/** @type {{ players: object[]|null, items: object[]|null, currency: object[]|null, gameEvents: object[]|null, objectives: object[]|null, kills: object[]|null, killsMissing: boolean, gameStart: number|null, key: string|null, loading: Promise<void>|null }} */
 const sheetData = {
     players: null, items: null, currency: null, gameEvents: null, objectives: null,
+    kills: null, killsMissing: false,
     gameStart: null, key: null, loading: null,
 };
 
@@ -135,6 +152,7 @@ const view = createMapView(m, canvas, {
         showPlay();
         status.textContent = m.error ?? (m.match ? failure : 'No match selected');
         paintPlayerSheets(shown);
+        paintTimeline(shown);
     },
     onPlayback(now, error) {
         playing = now;
@@ -251,7 +269,7 @@ toggles.addEventListener('click', (event) => {
     if (group) applyLayerKeys(group.keys);
 });
 toggleAll.addEventListener('click', () => applyLayerKeys(LAYER_KEYS));
-select.addEventListener('change', () => { view.draw(); paintPlayerSheets(shown); });
+select.addEventListener('change', () => { view.draw(); paintPlayerSheets(shown); paintTimeline(shown); });
 mapLayerGroup.addEventListener('click', (event) => {
     const button = /** @type {HTMLElement} */ (event.target).closest?.('[data-map-layer]');
     if (!(button instanceof HTMLButtonElement)) return;
@@ -307,9 +325,10 @@ async function findStart() {
     setSegment(whole || segment.from < first ? { from: first } : {});
 }
 
-m.on('$match', () => { showLength(); showPlay(); invalidateSheetData(); paintPlayerSheets(shown); });
+m.on('$match', () => { showLength(); showPlay(); invalidateSheetData(); paintPlayerSheets(shown); paintTimeline(shown); });
 m.on('$reset', () => findStart().catch(showError));
 showSegment();
+syncTimelineCats();
 
 /** Soft-fail one historyAll stream to null. */
 async function historyAllOrNull(/** @type {string} */ item) {
@@ -333,10 +352,14 @@ function invalidateSheetData() {
     sheetData.currency = null;
     sheetData.gameEvents = null;
     sheetData.objectives = null;
+    sheetData.kills = null;
+    sheetData.killsMissing = false;
     sheetData.gameStart = null;
     sheetData.key = null;
     sheetData.loading = null;
     selectedPlayer = null;
+    timelineEvents = [];
+    timelineActiveId = null;
 }
 
 async function ensureSheetData() {
@@ -344,12 +367,13 @@ async function ensureSheetData() {
     if (sheetData.key === key && sheetData.players) return;
     if (sheetData.loading) return sheetData.loading;
     sheetData.loading = (async () => {
-        const [players, items, currency, gameEvents, objectives, matchRows] = await Promise.all([
+        const [players, items, currency, gameEvents, objectives, kills, matchRows] = await Promise.all([
             historyAllOrNull('players'),
             historyAllOrNull('items'),
             historyAllOrNull('currency'),
             historyAllOrNull('game_events'),
             historyAllOrNull('objectives'),
+            historyAllOrNull('kills'),
             historyAllOrNull('match'),
         ]);
         sheetData.players = players;
@@ -357,6 +381,8 @@ async function ensureSheetData() {
         sheetData.currency = currency;
         sheetData.gameEvents = gameEvents;
         sheetData.objectives = objectives;
+        sheetData.kills = kills;
+        sheetData.killsMissing = kills == null;
         let gameStart = null;
         for (const row of matchRows ?? []) {
             if (row?.gameStart != null && Number.isFinite(Number(row.gameStart))) {
@@ -366,9 +392,120 @@ async function ensureSheetData() {
         }
         sheetData.gameStart = gameStart;
         sheetData.key = key;
+        rebuildTimelineEvents();
         sheetData.loading = null;
     })();
     return sheetData.loading;
+}
+
+function rebuildTimelineEvents() {
+    const roster = m.players?.all?.() ?? [];
+    // historyAll returns [] both for "zero kills" and for older extracts that never wrote
+    // the kills stream. Prefer game_events player_death when kills is null/empty and deaths exist.
+    const killsRows = sheetData.killsMissing ? null : sheetData.kills;
+    const deathFallback = (sheetData.gameEvents ?? []).some((row) => row?.name === 'player_death');
+    const killsInput = (killsRows != null && killsRows.length > 0)
+        ? killsRows
+        : ((killsRows == null || deathFallback) ? null : killsRows);
+    timelineEvents = buildMatchTimeline({
+        kills: killsInput,
+        objectives: sheetData.objectives,
+        gameEvents: sheetData.gameEvents,
+        players: sheetData.players,
+        roster,
+        heroName: (hero) => ui.heroName(hero) || null,
+    });
+}
+
+function syncTimelineCats() {
+    if (!timelineCats) return;
+    for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (timelineCats.querySelectorAll('[data-tl-cat]'))) {
+        button.setAttribute('aria-pressed', String(button.dataset.tlCat === timelineCategory));
+    }
+}
+
+function syncTimelineChip() {
+    if (!timelineChipSlot) return;
+    if (selectedPlayer == null) {
+        timelineChipSlot.hidden = true;
+        timelineChipSlot.replaceChildren();
+        return;
+    }
+    const roster = m.players?.all?.() ?? [];
+    const player = roster.find((p) => Number(p.player) === selectedPlayer);
+    const hero = player ? (ui.heroName(player.hero) || player.name || `Player ${selectedPlayer}`) : `Player ${selectedPlayer}`;
+    timelineChipSlot.hidden = false;
+    timelineChipSlot.innerHTML = `<button type="button" class="timeline-chip" id="timelineChip" aria-label="Clear player filter ${ui.escape(hero)}">`
+        + `<span>${ui.escape(hero)}</span><span class="timeline-chip-x" aria-hidden="true">×</span></button>`;
+}
+
+/**
+ * @param {number|null|undefined} clock
+ * @param {{ rebuild?: boolean }} [opts]
+ */
+function paintTimeline(clock, opts = {}) {
+    if (!timelineList || !timelineEmpty) return;
+    const at = clock == null ? latest() : clock;
+    const paint = () => {
+        if (opts.rebuild) rebuildTimelineEvents();
+        syncTimelineCats();
+        syncTimelineChip();
+        const filtered = filterTimelineEvents(timelineEvents, {
+            category: timelineCategory,
+            selectedPlayerId: selectedPlayer,
+        });
+        const active = activeTimelineEvent(filtered, at);
+        timelineActiveId = active?.id ?? null;
+
+        if (!filtered.length) {
+            timelineList.replaceChildren();
+            timelineEmpty.hidden = false;
+            timelineEmpty.textContent = timelineEvents.length
+                ? 'No events match this filter.'
+                : 'No timeline events in this recording.';
+            return;
+        }
+        timelineEmpty.hidden = true;
+        timelineList.innerHTML = filtered.map((event) => {
+            const team = event.team === 2 || event.team === 3 ? event.team : 0;
+            const kindLabel = event.kind === 'kill' ? 'Kill' : (event.objectiveLabel || event.title || 'Objective');
+            const activeClass = event.id === timelineActiveId ? ' is-active' : '';
+            return `<li>`
+                + `<button type="button" class="timeline-row team-${team}${activeClass}" data-tl-id="${ui.escape(event.id)}" data-tl-clock="${event.clock}" aria-current="${event.id === timelineActiveId ? 'true' : 'false'}">`
+                + `<span class="timeline-clock">${ui.escape(ui.clock(event.clock))}</span>`
+                + `<span class="timeline-kind">${ui.escape(kindLabel)}</span>`
+                + `<span class="timeline-summary">${ui.escape(event.summary)}</span>`
+                + `</button></li>`;
+        }).join('');
+
+        // Keep the active row in view without yanking during scrub.
+        const activeRow = timelineList.querySelector('.timeline-row.is-active');
+        if (activeRow instanceof HTMLElement && timelineScroll) {
+            const rowTop = activeRow.offsetTop;
+            const rowBottom = rowTop + activeRow.offsetHeight;
+            const viewTop = timelineScroll.scrollTop;
+            const viewBottom = viewTop + timelineScroll.clientHeight;
+            if (rowTop < viewTop || rowBottom > viewBottom) {
+                activeRow.scrollIntoView({ block: 'nearest' });
+            }
+        }
+    };
+    if (sheetData.key === sheetCacheKey() && sheetData.players) paint();
+    else ensureSheetData().then(paint);
+}
+
+function setSelectedPlayer(/** @type {number|null} */ id) {
+    selectedPlayer = id;
+    paintPlayerSheets(shown);
+    paintTimeline(shown);
+}
+
+function jumpToTimelineClock(/** @type {number} */ clock) {
+    settle();
+    const moment = Math.max(first, Math.min(latest(), Math.floor(clock)));
+    showClock(moment);
+    slider.value = String(moment);
+    view.at(moment).catch(showError);
 }
 
 /** @param {HTMLImageElement} img */
@@ -606,8 +743,31 @@ sheetsGrid?.addEventListener('click', (event) => {
     if (!(button instanceof HTMLButtonElement)) return;
     const id = Number(button.dataset.playerId);
     if (!Number.isInteger(id) || id < 1) return;
-    selectedPlayer = selectedPlayer === id ? null : id;
-    paintPlayerSheets(shown);
+    setSelectedPlayer(selectedPlayer === id ? null : id);
+});
+
+timelineCats?.addEventListener('click', (event) => {
+    const button = /** @type {HTMLElement} */ (event.target).closest?.('[data-tl-cat]');
+    if (!(button instanceof HTMLButtonElement)) return;
+    const next = button.dataset.tlCat;
+    if (next !== 'all' && next !== 'kill' && next !== 'objective') return;
+    if (next === timelineCategory) return;
+    timelineCategory = next;
+    paintTimeline(shown);
+});
+
+timelineChipSlot?.addEventListener('click', (event) => {
+    const button = /** @type {HTMLElement} */ (event.target).closest?.('#timelineChip, .timeline-chip');
+    if (!(button instanceof HTMLButtonElement)) return;
+    setSelectedPlayer(null);
+});
+
+timelineList?.addEventListener('click', (event) => {
+    const button = /** @type {HTMLElement} */ (event.target).closest?.('[data-tl-clock]');
+    if (!(button instanceof HTMLButtonElement)) return;
+    const clock = Number(button.dataset.tlClock);
+    if (!Number.isFinite(clock)) return;
+    jumpToTimelineClock(clock);
 });
 
 // Map Replay only: hover an alive hero portrait → build + abilities/AP at the drawn scrub clock.
