@@ -118,6 +118,33 @@ aside select {
     margin-bottom: 18px;
 }
 
+/* Map Layer: Ground | Subway | Rat tunnels (local to Map Replay; tokens from /sdk/tokens.css). */
+aside h2#mapLayerLabel {
+    margin: 0 0 8px;
+}
+
+.map-layer.segmented {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 0 18px;
+    border: 1px solid var(--key-edge);
+    border-radius: 6px;
+    background: var(--well);
+    overflow: hidden;
+}
+
+.map-layer.segmented button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.map-layer.segmented button + button {
+    border-left: 1px solid var(--seam);
+}
+
 /* Show section: master heading + Hide all / Show all, then Objectives / Map / Units. */
 .show-head,
 .group-head {

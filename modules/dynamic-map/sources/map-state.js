@@ -212,7 +212,14 @@ export function apply(state, item, record) {
             entityUpdate(state.rej, record, (row, data) => set(row, 'picked', data, 'm_bPickedUp'));
             return true;
         case 'positions':
-            for (const hero of record.heroes ?? []) state.hero[hero.player] = { x: round(hero.x), y: round(hero.y) };
+            for (const hero of record.heroes ?? []) {
+                // Preserve z when finite; older extracts / keyframes may omit it (null).
+                state.hero[hero.player] = {
+                    x: round(hero.x),
+                    y: round(hero.y),
+                    z: Number.isFinite(hero.z) ? round(hero.z) : null,
+                };
+            }
             return true;
         case 'players': {
             if (record.player == null) return false;

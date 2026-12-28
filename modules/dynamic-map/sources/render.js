@@ -2,12 +2,24 @@
 // Draws the dynamic map on a canvas the size of assets/midtown_base.png, with the game's own minimap icons, tints
 // and sizes (panorama/styles/hud_minimap.css). Sizes below are the stylesheet's pixels; the base image has 2.04
 // image pixels per HUD pixel (the 1024 px texture shows at about 502 px on a 1080p HUD).
+import {
+    classifyElevation,
+    detectTunnelLayer,
+    portraitOpacityForLayer,
+    readTunnelMaskData,
+} from './elevation.js';
 import { BOUNDS, BUFF_TYPES, IMAGE, TROOPER_SAMPLE_TTL, zipLinks } from './map-state.js';
 
 const HUD = 2.04;
 // Pages are served at /m/<module>/<page>, so the module's files are at ./files/ relative to the page.
 const icon = (name) => `./files/assets/icons/${name}`;
 const BASE = './files/assets/midtown_base.png';
+const SUBWAY = './files/assets/midtown_mid_tunnels.png';
+const RAT = './files/assets/midtown_rat_tunnels.png';
+/** Dim the base map when a tunnel overlay is active so passages stay readable. */
+const BASE_DIM_WHEN_TUNNEL = 0.45;
+/** Tunnel PNGs need CORS so getImageData works under CSP `sandbox allow-scripts` (opaque null origin; assets send ACAO: null). */
+const TUNNEL_SRCS = new Set([SUBWAY, RAT]);
 
 export const COLORS = {
     team2: '#E7B659', team3: '#5B79E6',                       // ColorTeam1 / ColorTeam2 (spectator)
@@ -29,6 +41,9 @@ function image(src) {
     let img = images.get(src);
     if (!img) {
         img = new Image();
+        // Must set before src. Tunnel masks are read with getImageData; without CORS the
+        // offscreen canvas is tainted under sandbox (null origin) and draw() throws.
+        if (TUNNEL_SRCS.has(src)) img.crossOrigin = 'anonymous';
         img.decoding = 'async';
         img.onload = () => onLoad();
         img.src = src;
@@ -69,6 +84,42 @@ function heroHealthFill(ratio) {
     if (ratio > 0.5) return '#22c55e';
     if (ratio > 0.25) return '#f59e0b';
     return '#ef4444';
+}
+
+/**
+ * Centered elevation arrow on a hero portrait. Underground = down, highground = up.
+ * Dark outline keeps it crisp on both Archmother and Hidden King themes.
+ * @param {CanvasRenderingContext2D} g
+ * @param {number} x
+ * @param {number} y
+ * @param {'underground' | 'highground'} kind
+ * @param {number} portraitR
+ */
+function drawElevationArrow(g, x, y, kind, portraitR) {
+    const h = Math.max(10, portraitR * 0.72);
+    const w = h * 0.55;
+    const dir = kind === 'underground' ? 1 : -1;
+    g.save();
+    g.translate(x, y);
+    g.beginPath();
+    g.moveTo(0, dir * h * 0.55);
+    g.lineTo(w * 0.55, dir * h * -0.15);
+    g.lineTo(w * 0.22, dir * h * -0.15);
+    g.lineTo(w * 0.22, dir * h * -0.55);
+    g.lineTo(-w * 0.22, dir * h * -0.55);
+    g.lineTo(-w * 0.22, dir * h * -0.15);
+    g.lineTo(-w * 0.55, dir * h * -0.15);
+    g.closePath();
+    g.lineJoin = 'round';
+    g.lineWidth = 3.5;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+    g.stroke();
+    g.fillStyle = '#f4f6fb';
+    g.fill();
+    g.lineWidth = 1.25;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+    g.stroke();
+    g.restore();
 }
 
 /**
@@ -136,6 +187,30 @@ export function createRenderer(canvas, requestDraw) {
     /** Alive hero portrait centres in canvas space for Map Replay hit-testing (report only). */
     /** @type {Array<{ player: number, x: number, y: number, r: number }>} */
     let heroHits = [];
+    /** Cached RGBA for tunnel footprint hit-tests (null = missing / CORS fallback to AABB). */
+    /** @type {{ subway: ImageData | null, rat: ImageData | null }} */
+    const tunnelMasks = { subway: null, rat: null };
+    /** Once true, do not retry getImageData every frame (success or safe failure). */
+    /** @type {{ subway: boolean, rat: boolean }} */
+    const tunnelMaskAttempted = { subway: false, rat: false };
+    /** @type {'ground' | 'subway' | 'rat' | null} */
+    let lastMapLayer = null;
+
+    function cacheTunnelMask(/** @type {'subway' | 'rat'} */ which, src) {
+        if (tunnelMaskAttempted[which]) return;
+        const img = image(src);
+        if (!img) return; // still loading; try again on a later frame
+        // Never throw from here — a tainted canvas would abort the whole draw().
+        tunnelMaskAttempted[which] = true;
+        tunnelMasks[which] = readTunnelMaskData(img, IMAGE.width, IMAGE.height, {
+            createCanvas(width, height) {
+                const off = document.createElement('canvas');
+                off.width = width;
+                off.height = height;
+                return off;
+            },
+        });
+    }
 
     function sprite(src, x, y, size, { color = null, alpha = 1, rotate = 0 } = {}) {
         const px = size * HUD;
@@ -170,12 +245,20 @@ export function createRenderer(canvas, requestDraw) {
     /**
      * @param {any} state map state at the moment shown
      * @param {{ layers: Record<string, boolean>, perspective: number | null, players: Array<any>, clock: number | null, changed: boolean,
+     *   mapLayer?: 'ground' | 'subway' | 'rat',
      *   viewport?: { scale: number, tx: number, ty: number } }} view
      *   changed: something other than the heroes, troopers and urn changed since the last draw
+     *   mapLayer: Ground / Subway / Rat tunnels (Map Replay); OBS broadcast stays on ground
      *   viewport: optional Map Replay zoom/pan (canvas-space translate then scale). OBS omits it.
      */
     function draw(state, view) {
         const { layers, perspective } = view;
+        const mapLayer = view.mapLayer === 'subway' || view.mapLayer === 'rat' ? view.mapLayer : 'ground';
+        // Base + tunnel overlay live on the cached "below" layer; invalidate when the Map Layer flips.
+        if (mapLayer !== lastMapLayer) {
+            view.changed = true;
+            lastMapLayer = mapLayer;
+        }
         const spectator = perspective !== 2 && perspective !== 3;
         const friendTeam = spectator ? 2 : perspective;
         const teamColor = (team) => team === 2 ? COLORS.team2 : team === 3 ? COLORS.team3 : COLORS.neutral;
@@ -188,6 +271,14 @@ export function createRenderer(canvas, requestDraw) {
         const unitColor = (team) => spectator ? teamColor(team) : team === perspective ? COLORS.friend : COLORS.enemy;
         const viewport = view.viewport;
         const zoomed = viewport && (viewport.scale !== 1 || viewport.tx !== 0 || viewport.ty !== 0);
+
+        // Tunnel overlays share the base map's canvas (1037×1147, offset 8,61). No extra
+        // perspective transform: team "Seen from" only changes colours, not map rotation.
+        if (mapLayer === 'subway') cacheTunnelMask('subway', SUBWAY);
+        if (mapLayer === 'rat') cacheTunnelMask('rat', RAT);
+        // Warm both masks when possible so layer detection stays accurate on Ground too.
+        cacheTunnelMask('subway', SUBWAY);
+        cacheTunnelMask('rat', RAT);
 
         if (view.changed) {
             g = below;
@@ -215,7 +306,17 @@ export function createRenderer(canvas, requestDraw) {
 
         function drawBelow() {
             const base = image(BASE);
-            if (base) g.drawImage(base, 0, 0, IMAGE.width, IMAGE.height);
+            if (base) {
+                g.save();
+                if (mapLayer !== 'ground') g.globalAlpha = BASE_DIM_WHEN_TUNNEL;
+                g.drawImage(base, 0, 0, IMAGE.width, IMAGE.height);
+                g.restore();
+            }
+            // Tunnel overlay under objectives / heroes so portraits stay legible.
+            if (mapLayer === 'subway' || mapLayer === 'rat') {
+                const overlay = image(mapLayer === 'subway' ? SUBWAY : RAT);
+                if (overlay) g.drawImage(overlay, 0, 0, IMAGE.width, IMAGE.height);
+            }
 
             // Zip lines: each stretch in the colour of the team holding it (nodes change team as lanes are pushed).
             if (layers.showZiplines) {
@@ -404,6 +505,10 @@ export function createRenderer(canvas, requestDraw) {
         function drawHeroes() {
             // Heroes: portraits with a ring in the team's colour (allies: the chosen team, or Hidden King for spectators).
             heroHits = [];
+            const masks = {
+                subway: tunnelMasks.subway,
+                rat: tunnelMasks.rat,
+            };
             for (const player of view.players) {
                 const pos = state.hero[player.player];
                 if (!pos || state.alive[player.player] === false) continue;
@@ -411,8 +516,13 @@ export function createRenderer(canvas, requestDraw) {
                 if (ally ? !layers.showAllies : !layers.showEnemies) continue;
                 const [x, y] = toImage(pos.x, pos.y);
                 const r = 13 * HUD;
+                // Hit-testing stays active for every alive portrait regardless of layer opacity.
                 heroHits.push({ player: player.player, x, y, r });
+                const heroLayer = detectTunnelLayer(pos.z, pos.x, pos.y, masks);
+                const alpha = portraitOpacityForLayer(heroLayer, mapLayer);
+                const elevation = classifyElevation(pos.z);
                 g.save();
+                g.globalAlpha = alpha;
                 g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
                 g.fillStyle = '#11131a'; g.fill();
                 const portrait = player.icon ? image(player.icon) : null;
@@ -420,6 +530,9 @@ export function createRenderer(canvas, requestDraw) {
                 g.lineWidth = 3.5;
                 g.strokeStyle = unitColor(player.team);
                 g.stroke();
+                if (elevation === 'underground' || elevation === 'highground') {
+                    drawElevationArrow(g, x, y, elevation, r);
+                }
                 g.restore();
                 if (layers.showHealthBars) drawHeroHealthBar(g, x, y + r + 4, player.health, player.maxHealth);
             }

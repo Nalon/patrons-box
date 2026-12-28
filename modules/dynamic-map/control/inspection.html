@@ -32,12 +32,18 @@
                     <option value="2">Hidden King side</option>
                     <option value="3">Archmother side</option>
                 </select>
+                <h2 id="mapLayerLabel">Map Layer</h2>
+                <div class="segmented map-layer" id="mapLayer" role="group" aria-labelledby="mapLayerLabel">
+                    <button type="button" data-map-layer="ground" aria-pressed="true">Ground</button>
+                    <button type="button" data-map-layer="subway" aria-pressed="false">Subway</button>
+                    <button type="button" data-map-layer="rat" aria-pressed="false">Rat tunnels</button>
+                </div>
                 <div class="show-head">
                     <h2 id="show">Show</h2>
                     <button type="button" id="toggleAll" class="quiet" aria-label="Hide all layers">Hide all</button>
                 </div>
                 <div id="layers" role="group" aria-labelledby="show"></div>
-                <p class="muted">These choices only change this page. The broadcast source follows <b>Modules</b>.</p>
+                <p class="muted">These choices only change this page. The broadcast source follows <b>Modules</b> and stays on Ground.</p>
             </aside>
         </div>
         <section class="panel playback" aria-label="Playback">

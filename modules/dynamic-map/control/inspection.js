@@ -68,6 +68,16 @@ toggles.insertAdjacentHTML('beforeend', groups.map((group) => {
 }).join(''));
 if (m.settings.perspective === 2 || m.settings.perspective === 3) select.value = String(m.settings.perspective);
 const $ = (/** @type {string} */ id) => /** @type {any} */ (document.getElementById(id));
+const mapLayerGroup = /** @type {HTMLElement} */ (document.querySelector('#mapLayer'));
+/** Local Map Replay vertical layer; OBS `/m/dynamic-map/map` always stays on ground. */
+/** @type {'ground' | 'subway' | 'rat'} */
+let mapLayer = 'ground';
+const syncMapLayer = () => {
+    for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (mapLayerGroup.querySelectorAll('[data-map-layer]'))) {
+        button.setAttribute('aria-pressed', String(button.dataset.mapLayer === mapLayer));
+    }
+};
+syncMapLayer();
 let failure = '';
 const showError = (/** @type {any} */ error) => { status.textContent = failure = error.message; };
 let debounce = 0;
@@ -86,6 +96,7 @@ let viewport = resetViewport();
 const view = createMapView(m, canvas, {
     layers: () => chosen,
     perspective: () => (select.value ? Number(select.value) : null),
+    mapLayer: () => mapLayer,
     viewport: () => viewport,
     onMoment(clock, live) {
         following = live;
@@ -216,6 +227,16 @@ toggles.addEventListener('click', (event) => {
 });
 toggleAll.addEventListener('click', () => applyLayerKeys(LAYER_KEYS));
 select.addEventListener('change', () => view.draw());
+mapLayerGroup.addEventListener('click', (event) => {
+    const button = /** @type {HTMLElement} */ (event.target).closest?.('[data-map-layer]');
+    if (!(button instanceof HTMLButtonElement)) return;
+    const next = button.dataset.mapLayer;
+    if (next !== 'ground' && next !== 'subway' && next !== 'rat') return;
+    if (next === mapLayer) return;
+    mapLayer = next;
+    syncMapLayer();
+    view.draw();
+});
 slider.addEventListener('input', () => {
     const moment = Number(slider.value);
     showClock(moment);

@@ -78,13 +78,21 @@ const LONGEST = 32;            // ticks a move may take; after a longer silence 
 const HALF_WINDOW = 16;        // ticks averaged on each side for trooper dots
 const CELLS = 3;               // a dot moving more cells than this at once is another trooper in the same slot
 
-/** @typedef {{ tick: number, x: number, y: number, on: boolean }} Sample */
+/** @typedef {{ tick: number, x: number, y: number, z?: number | null, on: boolean }} Sample */
 
 /** Index of the last sample at or before `tick`, or -1. */
 function indexAt(samples, tick) {
     let i = samples.length - 1;
     while (i >= 0 && samples[i].tick > tick) i--;
     return i;
+}
+
+/** Interpolate z only when both endpoints have a finite value; otherwise keep a's (possibly null). */
+function lerpZ(a, b, part) {
+    if (Number.isFinite(a.z) && Number.isFinite(b.z)) return a.z + (b.z - a.z) * part;
+    if (Number.isFinite(a.z)) return a.z;
+    if (Number.isFinite(b.z)) return b.z;
+    return a.z ?? b.z ?? null;
 }
 
 /** Straight line between the samples around `tick`. @param {Sample[]} samples */
@@ -95,7 +103,11 @@ export function between(samples, tick) {
     if (Math.hypot(b.x - a.x, b.y - a.y) > JUMP * Math.max(1, b.tick - a.tick)) return a;
     const start = Math.max(a.tick, b.tick - LONGEST);
     const part = Math.max(0, (tick - start) / (b.tick - start));
-    return { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part };
+    return {
+        x: a.x + (b.x - a.x) * part,
+        y: a.y + (b.y - a.y) * part,
+        z: lerpZ(a, b, part),
+    };
 }
 
 /**
@@ -141,7 +153,9 @@ export class Motion {
         this.from = state?.tick ?? -1;
         if (!state) return;
         for (const group of /** @type {const} */ (['hero', 'urn'])) {
-            for (const [key, row] of Object.entries(state[group])) if (row.x !== undefined) this.push(group, key, state.tick, row.x, row.y);
+            for (const [key, row] of Object.entries(state[group])) {
+                if (row.x !== undefined) this.push(group, key, state.tick, row.x, row.y, true, row.z);
+            }
         }
         for (const [key, slot] of Object.entries(state.fow)) {
             this.slots[key] = [...slot];
@@ -149,11 +163,11 @@ export class Motion {
         }
     }
 
-    push(group, key, tick, x, y, on = true) {
+    push(group, key, tick, x, y, on = true, z = null) {
         const samples = this.tracks[group][key] ??= [];
         const previous = samples.at(-1);
         if (previous && previous.tick > tick) return;
-        const sample = { tick, x, y, on };
+        const sample = { tick, x, y, z: Number.isFinite(z) ? z : z ?? null, on };
         if (previous?.tick === tick) samples[samples.length - 1] = sample;
         else samples.push(sample);
         if (samples.length > 1000) samples.splice(0, 500); // a hidden page draws nothing and so tidies nothing
@@ -161,7 +175,9 @@ export class Motion {
 
     record(item, record) {
         if (item === 'positions') {
-            for (const hero of record.heroes ?? []) this.push('hero', hero.player, record.tick, hero.x, hero.y);
+            for (const hero of record.heroes ?? []) {
+                this.push('hero', hero.player, record.tick, hero.x, hero.y, true, Number.isFinite(hero.z) ? hero.z : null);
+            }
         } else if (item === 'urn') {
             const position = record.data?.position;
             const last = this.tracks.urn[record.entity]?.at(-1);
@@ -196,8 +212,11 @@ export class Motion {
                     const { x, y } = averaged(samples, tick);
                     moved.fow[key] = [x, y, row[2]];
                 } else {
-                    const { x, y } = between(samples, tick);
-                    moved[group][key] = { ...row, x, y };
+                    const placed = between(samples, tick);
+                    const next = { ...row, x: placed.x, y: placed.y };
+                    // Carry interpolated z when available; keep the last known row.z for older samples.
+                    if (placed && 'z' in placed) next.z = placed.z;
+                    moved[group][key] = next;
                 }
             }
         }
