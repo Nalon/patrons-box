@@ -11,6 +11,7 @@ import {
     clampPan,
     formatScale,
     mapToScreen,
+    markerScaleForZoom,
     normalizeViewport,
     panBy,
     resetViewport,
@@ -19,6 +20,7 @@ import {
     zoomByButton,
     zoomByWheel,
 } from '../../modules/dynamic-map/sources/viewport.js';
+import { HERO_RADIUS } from '../../modules/dynamic-map/sources/render.js';
 
 const W = 600;
 const H = 664;
@@ -179,4 +181,29 @@ test('hit-test style: a logical hero under a zoomed+panned screen point maps bac
     approx(back.y, hero.y);
     // A pointer on that screen pixel is inside the portrait radius in map space.
     assert.ok(Math.hypot(back.x - hero.x, back.y - hero.y) < hero.r);
+});
+
+test('markerScaleForZoom inverse-scales hero markers above 1× and is identity at 1×', () => {
+    assert.equal(markerScaleForZoom(1), 1);
+    assert.equal(markerScaleForZoom(2), 0.5);
+    assert.equal(markerScaleForZoom(4), 0.25);
+    assert.equal(markerScaleForZoom(1.25), 0.8);
+    assert.equal(markerScaleForZoom(0.5), 1); // cannot zoom out below 1× in Map Replay
+    assert.equal(markerScaleForZoom(NaN), 1);
+    assert.equal(markerScaleForZoom(Infinity), 1);
+    assert.equal(markerScaleForZoom(undefined), 1);
+});
+
+test('heroHits radius tracks markerScaleForZoom so hover matches the drawn portrait at 1×–4×', () => {
+    for (const zoom of [1, 2, 3, 4]) {
+        const r = HERO_RADIUS * markerScaleForZoom(zoom);
+        assert.equal(r, HERO_RADIUS / (zoom > 1 ? zoom : 1));
+        // Screen-space radius under ctx.scale(zoom) stays native HERO_RADIUS pixels.
+        approx(r * zoom, HERO_RADIUS);
+    }
+    // Stacked heroes 40 map-units apart: overlap at 1×, separate once zoomed.
+    const gap = 40;
+    assert.ok(gap < 2 * HERO_RADIUS * markerScaleForZoom(1));
+    assert.ok(gap > 2 * HERO_RADIUS * markerScaleForZoom(3));
+    assert.ok(gap > 2 * HERO_RADIUS * markerScaleForZoom(4));
 });

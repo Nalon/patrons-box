@@ -167,3 +167,19 @@ export function formatScale(scale) {
     const text = Number.isInteger(rounded) ? String(rounded) : String(rounded);
     return `${text}×`;
 }
+
+/**
+ * Inverse scale for hero portraits / rings / elevation arrows / health bars /
+ * hit-test radii when the map is zoomed in. At 1× (and when zooming is not
+ * finite) markers keep their native map-space size so OBS `/m/dynamic-map/map`
+ * is unchanged; above 1× they shrink as `1 / zoom` so stacked heroes separate
+ * on screen while staying crisp in screen pixels under `ctx.scale(zoom, zoom)`.
+ *
+ * @param {number} zoom
+ * @returns {number}
+ */
+export function markerScaleForZoom(zoom) {
+    const value = Number(zoom);
+    if (!Number.isFinite(value) || value <= 1) return 1;
+    return 1 / value;
+}

@@ -14,24 +14,35 @@ import {
 } from '../../modules/dynamic-map/sources/elevation.js';
 import { apply, emptyState } from '../../modules/dynamic-map/sources/map-state.js';
 import { Motion, between } from '../../modules/dynamic-map/sources/motion.js';
+import { HERO_RADIUS } from '../../modules/dynamic-map/sources/render.js';
+import { markerScaleForZoom } from '../../modules/dynamic-map/sources/viewport.js';
 
 const sample = (tick, x, y = 0, z = null, on = true) => ({ tick, x, y, z, on });
 
-test('calibrated Z thresholds match Midtown street / subway / highground bands', () => {
-    // Documented in elevation.js from soultest.dem positions + data-reference drop-offs.
-    assert.equal(Z_UNDERGROUND_MAX, 192);
+test('calibrated Z thresholds match Midtown lane / subterranean / highground bands', () => {
+    // Measured from soultest + match 160036352: secret shop -144, purple pit -32,
+    // deep tunnels < 112, depressed side lanes ≥ 112 (mode ≈ 128), street ≈ 248, highground ≥ 640.
+    assert.equal(Z_UNDERGROUND_MAX, 112);
     assert.equal(Z_HIGHGROUND_MIN, 640);
-    assert.equal(Z_TUNNEL_CEILING, 320);
-    assert.equal(Z_SUBWAY_MAX, 200);
-    assert.ok(Z_UNDERGROUND_MAX < Z_SUBWAY_MAX);
+    assert.equal(Z_TUNNEL_CEILING, 200);
+    assert.equal(Z_SUBWAY_MAX, 112);
+    assert.ok(Z_UNDERGROUND_MAX <= Z_SUBWAY_MAX);
     assert.ok(Z_SUBWAY_MAX < Z_TUNNEL_CEILING);
     assert.ok(Z_TUNNEL_CEILING < Z_HIGHGROUND_MIN);
 });
 
-test('classifyElevation covers underground, base, highground, boundaries and unknown z', () => {
-    assert.equal(classifyElevation(191), 'underground');
+test('classifyElevation: deep Z is underground; depressed lane Z is base without footprint', () => {
+    assert.equal(classifyElevation(-144), 'underground'); // secret shop
+    assert.equal(classifyElevation(-32), 'underground'); // purple-pit sinners
+    assert.equal(classifyElevation(50), 'underground');
     assert.equal(classifyElevation(Z_UNDERGROUND_MAX - 1), 'underground');
-    assert.equal(classifyElevation(Z_UNDERGROUND_MAX), 'base');
+    assert.equal(classifyElevation(Z_UNDERGROUND_MAX), 'base'); // lane floor band starts here
+    // Match 160036352 @ 1:04 west/east side-lane depressions (z ≈ 128) — no down arrow.
+    assert.equal(classifyElevation(128), 'base');
+    assert.equal(classifyElevation(128, 7200, 200), 'base'); // east lane, outside tunnel AABB
+    assert.equal(classifyElevation(128, -7843, -593), 'base'); // west lane, outside high-alpha fog
+    assert.equal(classifyElevation(192), 'base'); // urn drop-off / plaza — not underground
+    assert.equal(classifyElevation(248), 'base'); // lane shop / street mode
     assert.equal(classifyElevation(400), 'base');
     assert.equal(classifyElevation(Z_HIGHGROUND_MIN - 1), 'base');
     assert.equal(classifyElevation(Z_HIGHGROUND_MIN), 'highground');
@@ -41,23 +52,37 @@ test('classifyElevation covers underground, base, highground, boundaries and unk
     assert.equal(classifyElevation(Number.NaN), null);
 });
 
+test('classifyElevation: tunnel footprint in the 112–200 band still gets a down-arrow', () => {
+    // Inside subway/rat AABB at depressed-lane Z → underground (passage, not street).
+    assert.equal(classifyElevation(140, 0, 0), 'underground');
+    assert.equal(classifyElevation(160, -6000, -2000), 'underground');
+    // Same Z off footprint → base (side-lane ground).
+    assert.equal(classifyElevation(140, 9000, 9000), 'base');
+    // Street-mode Z on soft-fog AABB stays base (ceiling is 200).
+    assert.equal(classifyElevation(248, 0, 0), 'base');
+});
+
 test('detectTunnelLayer separates ground, subway and rat with Z + XY bounds fallback', () => {
     // Street / highground always ground even inside soft-fog AABBs.
+    assert.equal(detectTunnelLayer(248, 0, 0), 'ground');
     assert.equal(detectTunnelLayer(400, 0, 0), 'ground');
     assert.equal(detectTunnelLayer(1400, 0, 0), 'ground');
     // Deep mid tunnel (subway AABB + low z).
-    assert.equal(detectTunnelLayer(140, 0, 0), 'subway');
-    // Rat tunnel band: higher underground, inside rat AABB.
-    assert.equal(detectTunnelLayer(250, -6000, -2000), 'rat');
+    assert.equal(detectTunnelLayer(50, 0, 0), 'subway');
+    assert.equal(detectTunnelLayer(-44, 0, 0), 'subway');
+    // Rat tunnel band: higher underground, inside rat AABB, below street ceiling.
+    assert.equal(detectTunnelLayer(160, -6000, -2000), 'rat');
     // Overlap: prefer subway when z is in the deeper band.
-    assert.equal(detectTunnelLayer(150, 0, 0), 'subway');
-    // Overlap at higher underground z prefers rat.
-    assert.equal(detectTunnelLayer(250, 0, 0), 'rat');
+    assert.equal(detectTunnelLayer(50, 0, 0), 'subway');
+    // Overlap at higher tunnel-band z prefers rat.
+    assert.equal(detectTunnelLayer(160, 0, 0), 'rat');
     // Deep underground off soft-fog footprint still reads as subway.
-    assert.equal(detectTunnelLayer(120, 9000, 9000), 'subway');
+    assert.equal(detectTunnelLayer(50, 9000, 9000), 'subway');
+    // Depressed side lane off footprint is ground (not a tunnel layer).
+    assert.equal(detectTunnelLayer(128, 7200, 200), 'ground');
     // Missing z / xy → ground.
     assert.equal(detectTunnelLayer(null, 0, 0), 'ground');
-    assert.equal(detectTunnelLayer(140, null, 0), 'ground');
+    assert.equal(detectTunnelLayer(50, null, 0), 'ground');
     assert.equal(detectTunnelLayer(undefined, undefined, undefined), 'ground');
 });
 
@@ -169,6 +194,21 @@ test('readTunnelMaskData returns ImageData when the canvas is readable', () => {
 
 test('detectTunnelLayer falls back to AABB when mask is null after a failed getImageData', () => {
     const masks = { subway: null, rat: null };
-    assert.equal(detectTunnelLayer(140, 0, 0, masks), 'subway');
-    assert.equal(detectTunnelLayer(250, -6000, -2000, masks), 'rat');
+    assert.equal(detectTunnelLayer(50, 0, 0, masks), 'subway');
+    assert.equal(detectTunnelLayer(160, -6000, -2000, masks), 'rat');
+});
+
+test('hero marker hit radius inverse-scales with zoom so stacked portraits separate', () => {
+    assert.equal(HERO_RADIUS, 13 * 2.04);
+    assert.equal(markerScaleForZoom(1) * HERO_RADIUS, HERO_RADIUS);
+    assert.equal(markerScaleForZoom(2) * HERO_RADIUS, HERO_RADIUS / 2);
+    assert.equal(markerScaleForZoom(4) * HERO_RADIUS, HERO_RADIUS / 4);
+
+    // Two heroes 40 map-units apart: hit discs overlap at 1× (2·r ≈ 53), separate by 2×+.
+    const gap = 40;
+    const overlaps = (zoom) => gap < 2 * HERO_RADIUS * markerScaleForZoom(zoom);
+    assert.equal(overlaps(1), true);
+    assert.equal(overlaps(2), false);
+    assert.equal(overlaps(3), false);
+    assert.equal(overlaps(4), false);
 });
