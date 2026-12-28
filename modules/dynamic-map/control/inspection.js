@@ -177,10 +177,16 @@ let timelineActiveId = null;
 /**
  * Exact clock from a timeline-mark click (may be fractional). Used for active-mark
  * matching so a click on `585.265625` highlights that mark even though `view.at` /
- * the scrubber seek to integer `585`. Cleared on scrubber / play / live.
+ * the scrubber seek to integer `585`. Cleared on scrubber / play / live / keyboard seek.
  * @type {number|null}
  */
 let timelineFocusClock = null;
+/**
+ * Clicked mark id pin — keeps a same-clock objective selected over a same-clock kill
+ * after pointerleave. Cleared with {@link timelineFocusClock}.
+ * @type {string|null}
+ */
+let timelinePinnedId = null;
 /** Hovered mark id for detail-bar PREVIEW (null when not hovering). */
 /** @type {string|null} */
 let timelineHoverId = null;
@@ -342,6 +348,7 @@ mapLayerGroup.addEventListener('click', (event) => {
 });
 slider.addEventListener('input', () => {
     timelineFocusClock = null;
+    timelinePinnedId = null;
     const moment = Number(slider.value);
     showClock(moment);
     clearTimeout(debounce);
@@ -350,11 +357,15 @@ slider.addEventListener('input', () => {
 const settle = () => { clearTimeout(debounce); debounce = 0; };
 liveButton.addEventListener('click', () => {
     timelineFocusClock = null;
+    timelinePinnedId = null;
     settle();
     view.live().catch(showError);
 });
 const toggle = () => {
-    if (!runs()) timelineFocusClock = null;
+    if (!runs()) {
+        timelineFocusClock = null;
+        timelinePinnedId = null;
+    }
     return (runs() ? view.pause() : view.play()).catch(showError);
 };
 $('play').addEventListener('click', toggle);
@@ -428,6 +439,8 @@ function invalidateSheetData() {
     selectedPlayer = null;
     timelineEvents = [];
     timelineActiveId = null;
+    timelineFocusClock = null;
+    timelinePinnedId = null;
     timelineHoverId = null;
     timelineById = new Map();
 }
@@ -660,7 +673,10 @@ function paintTimeline(clock, opts = {}) {
             category: timelineCategory,
             selectedPlayerId: selectedPlayer,
         });
-        const active = activeTimelineMark(filtered, at, { focusClock: timelineFocusClock });
+        const active = activeTimelineMark(filtered, at, {
+            focusClock: timelineFocusClock,
+            pinnedId: timelinePinnedId,
+        });
         timelineActiveId = active?.id ?? null;
         timelineById = new Map(filtered.map((event) => [event.id, event]));
 
@@ -730,12 +746,17 @@ function setSelectedPlayer(/** @type {number|null} */ id) {
     paintTimeline(shown);
 }
 
-function jumpToTimelineClock(/** @type {number} */ clock) {
+/**
+ * @param {number} clock
+ * @param {string|null|undefined} [eventId]  pinned mark id (same-clock objective vs kill)
+ */
+function jumpToTimelineClock(clock, eventId = null) {
     settle();
-    // Map / scrubber / "Map as of" stay on whole seconds; pin the exact event clock so
-    // active-mark matching highlights the clicked fractional BossKilled mark.
+    // Map / scrubber / "Map as of" stay on whole seconds; pin the exact event clock + id so
+    // active-mark matching highlights the clicked mark (including same-clock objective over kill).
     const moment = Math.max(first, Math.min(latest(), Math.floor(clock)));
     timelineFocusClock = clock;
+    timelinePinnedId = typeof eventId === 'string' && eventId ? eventId : null;
     showClock(moment);
     slider.value = String(moment);
     paintTimeline(moment);
@@ -746,6 +767,7 @@ function jumpToTimelineClock(/** @type {number} */ clock) {
 function seekTimelineRatio(/** @type {number} */ ratio) {
     settle();
     timelineFocusClock = null;
+    timelinePinnedId = null;
     const clock = Math.round(ratioToClock(ratio, first, Math.max(first, latest())));
     const moment = Math.max(first, Math.min(latest(), clock));
     showClock(moment);
@@ -1044,7 +1066,7 @@ timelineSvg?.addEventListener('click', (event) => {
         if (!Number.isFinite(clock)) return;
         event.preventDefault();
         event.stopPropagation();
-        jumpToTimelineClock(clock);
+        jumpToTimelineClock(clock, mark.getAttribute('data-tl-id'));
         return;
     }
     const ratio = timelinePointerRatio(event);

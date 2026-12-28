@@ -871,9 +871,18 @@ export function timelineTickStep(duration) {
 }
 
 /**
+ * Intermediate ticks closer than this ratio to either endpoint are suppressed
+ * so their labels never collide with the always-shown start/end labels
+ * (e.g. `11:30` overlapping `11:35` on an 8:48 → 11:35 recording).
+ */
+export const TIMELINE_TICK_EDGE_CLEARANCE = 0.07;
+
+/**
  * Clean adaptive ruler ticks from `startClock` → `endClock`.
  * Always includes the span endpoints; majors land on step-aligned clocks
  * (works for partial recordings that start mid-match, e.g. 8:48 → 11:35).
+ * Intermediate ticks within {@link TIMELINE_TICK_EDGE_CLEARANCE} of either
+ * endpoint are dropped so start/end labels never collide at typical widths.
  *
  * @param {number|null|undefined} startClock
  * @param {number|null|undefined} endClock
@@ -895,6 +904,9 @@ export function timelineTicks(startClock, endClock) {
     let t = Math.ceil(start / step) * step;
     if (Math.abs(t - start) < 1e-9) t += step;
     for (; t < end - 1e-9; t += step) {
+        const ratio = (t - start) / duration;
+        // Leave clearance from both end labels (8:48 / 11:35 must stay alone).
+        if (ratio < TIMELINE_TICK_EDGE_CLEARANCE || ratio > 1 - TIMELINE_TICK_EDGE_CLEARANCE) continue;
         ticks.push({ clock: t, label: formatTimelineClock(t), major: true });
     }
 
@@ -1041,14 +1053,21 @@ export function timelineMarkShape(event) {
 
 /**
  * Active mark at `clock` — same fractional-clock rules as {@link activeTimelineEvent}.
- * Prefer an exact `focusClock` pin (row/mark click) when provided.
+ * Prefer a clicked `pinnedId` (exact mark, including same-clock objective over kill),
+ * then an exact `focusClock` pin, then the latest at-or-before `clock`.
  *
  * @param {TimelineEvent[]} events  already filtered / chronological
  * @param {number|null|undefined} clock
- * @param {{ focusClock?: number|null }} [opts]
+ * @param {{ focusClock?: number|null, pinnedId?: string|null }} [opts]
  * @returns {TimelineEvent | null}
  */
 export function activeTimelineMark(events, clock, opts = {}) {
+    const pinnedId = typeof opts.pinnedId === 'string' && opts.pinnedId ? opts.pinnedId : null;
+    if (pinnedId && events?.length) {
+        const pinned = events.find((event) => event.id === pinnedId);
+        if (pinned) return pinned;
+        // Filtered out (category / player) — fall through to clock selection.
+    }
     const focus = asNumber(opts.focusClock);
     if (focus != null) return activeTimelineEvent(events, focus);
     return activeTimelineEvent(events, clock);

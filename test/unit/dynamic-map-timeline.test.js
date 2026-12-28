@@ -28,6 +28,7 @@ import {
     timelineBadge,
     timelineMarkShape,
     timelineTickStep,
+    TIMELINE_TICK_EDGE_CLEARANCE,
     timelineTicks,
     timelineTrack,
 } from '../../modules/dynamic-map/sources/timeline.js';
@@ -667,11 +668,35 @@ test('timelineTicks: short, medium, long, and partial recordings', () => {
     assert.equal(partial[partial.length - 1].clock, 695);
     assert.equal(partial[partial.length - 1].label, '11:35');
     assert.equal(timelineTickStep(695 - 528), 30);
-    // Clean 30 s ticks after 8:48: 9:00 (540), 9:30, 10:00, 10:30, 11:00, 11:30 — then 11:35.
+    // Clean 30 s ticks after 8:48 within edge clearance: 9:00…11:00 — not 11:30 (collides with 11:35).
     assert.ok(partial.some((t) => t.clock === 540 && t.label === '9:00'));
     assert.ok(partial.some((t) => t.clock === 600 && t.label === '10:00'));
-    assert.ok(partial.some((t) => t.clock === 690 && t.label === '11:30'));
+    assert.ok(!partial.some((t) => t.clock === 690 || t.label === '11:30'));
     assert.ok(!partial.some((t) => t.clock === 528 && partial.filter((x) => x.clock === 528).length > 1));
+    // Every intermediate tick leaves ≥7% clearance from both endpoints.
+    const duration = 695 - 528;
+    for (const tick of partial.slice(1, -1)) {
+        const ratio = (tick.clock - 528) / duration;
+        assert.ok(
+            ratio >= TIMELINE_TICK_EDGE_CLEARANCE && ratio <= 1 - TIMELINE_TICK_EDGE_CLEARANCE,
+            `tick ${tick.label} ratio ${ratio} must stay within edge clearance`,
+        );
+    }
+});
+
+test('timelineTicks: suppress intermediate ticks within 7% of start/end', () => {
+    assert.equal(TIMELINE_TICK_EDGE_CLEARANCE, 0.07);
+    const ticks = timelineTicks(528, 695);
+    assert.equal(ticks[0].label, '8:48');
+    assert.equal(ticks[ticks.length - 1].label, '11:35');
+    // 11:30 is ~97% along the span — too close to endClock.
+    assert.ok(!ticks.some((t) => t.label === '11:30'));
+    // No intermediate tick within 7% of either endpoint.
+    const span = 695 - 528;
+    for (const tick of ticks.slice(1, -1)) {
+        const ratio = (tick.clock - 528) / span;
+        assert.ok(ratio >= 0.07 && ratio <= 0.93, `${tick.label} ratio=${ratio}`);
+    }
 });
 
 test('clockToRatio / ratioToClock and zero-duration edges', () => {
@@ -755,4 +780,46 @@ test('timelineTrack / timelineMarkShape / activeTimelineMark', () => {
     assert.equal(activeTimelineMark(events, 600)?.id, 'kill-1');
     assert.equal(timelineTrack(events[0]), 'objectives');
     assert.equal(timelineTrack(events[1]), 'kills');
+});
+
+test('activeTimelineMark: pinnedId keeps same-clock objective over kill', () => {
+    const sameClock = [
+        {
+            id: 'obj-guardian-528', clock: 528, tick: 1, kind: 'objective', title: 'Guardian',
+            summary: 'Guardian destroyed', playerIds: [], team: 1, subtype: 'BossKilled',
+            objectiveLabel: 'Guardian',
+        },
+        {
+            id: 'kill-528', clock: 528, tick: 2, kind: 'kill', title: 'Kill',
+            summary: 'A killed B', playerIds: [1, 3], team: 2, subtype: 'kill',
+        },
+        {
+            id: 'kill-600', clock: 600, tick: 3, kind: 'kill', title: 'Kill',
+            summary: 'C killed D', playerIds: [2, 4], team: 1, subtype: 'kill',
+        },
+    ];
+    // Without pin, same-clock + focusClock uses activeTimelineEvent (last at-or-before).
+    assert.equal(
+        activeTimelineMark(sameClock, 528, { focusClock: 528 })?.id,
+        'kill-528',
+    );
+    // pinnedId wins even when a same-clock kill would otherwise be selected.
+    assert.equal(
+        activeTimelineMark(sameClock, 528, { focusClock: 528, pinnedId: 'obj-guardian-528' })?.id,
+        'obj-guardian-528',
+    );
+    // pinnedId alone (no focusClock) still selects the exact mark.
+    assert.equal(
+        activeTimelineMark(sameClock, 528, { pinnedId: 'obj-guardian-528' })?.id,
+        'obj-guardian-528',
+    );
+    // Filtered-out pinnedId falls through to clock selection.
+    const killsOnly = sameClock.filter((e) => e.kind === 'kill');
+    assert.equal(
+        activeTimelineMark(killsOnly, 528, { focusClock: 528, pinnedId: 'obj-guardian-528' })?.id,
+        'kill-528',
+    );
+    // null / empty pinnedId is a no-op.
+    assert.equal(activeTimelineMark(sameClock, 528, { focusClock: 528, pinnedId: null })?.id, 'kill-528');
+    assert.equal(activeTimelineMark(sameClock, 528, { focusClock: 528, pinnedId: '' })?.id, 'kill-528');
 });
