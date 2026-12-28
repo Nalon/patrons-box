@@ -9,8 +9,11 @@ import {
     readTunnelMaskData,
 } from './elevation.js';
 import { BOUNDS, BUFF_TYPES, IMAGE, TROOPER_SAMPLE_TTL, zipLinks } from './map-state.js';
+import { markerScaleForZoom } from './viewport.js';
 
 const HUD = 2.04;
+/** Native alive-hero portrait radius in logical IMAGE / map space (OBS 1×). */
+export const HERO_RADIUS = 13 * HUD;
 // Pages are served at /m/<module>/<page>, so the module's files are at ./files/ relative to the page.
 const icon = (name) => `./files/assets/icons/${name}`;
 const BASE = './files/assets/midtown_base.png';
@@ -89,14 +92,17 @@ function heroHealthFill(ratio) {
 /**
  * Centered elevation arrow on a hero portrait. Underground = down, highground = up.
  * Dark outline keeps it crisp on both Archmother and Hidden King themes.
+ * Dimensions and strokes scale with `iconScale` so zoomed Map Replay keeps
+ * screen-pixel size under `ctx.scale(zoom, zoom)`.
  * @param {CanvasRenderingContext2D} g
  * @param {number} x
  * @param {number} y
  * @param {'underground' | 'highground'} kind
  * @param {number} portraitR
+ * @param {number} [iconScale]
  */
-function drawElevationArrow(g, x, y, kind, portraitR) {
-    const h = Math.max(10, portraitR * 0.72);
+function drawElevationArrow(g, x, y, kind, portraitR, iconScale = 1) {
+    const h = Math.max(10 * iconScale, portraitR * 0.72);
     const w = h * 0.55;
     const dir = kind === 'underground' ? 1 : -1;
     g.save();
@@ -111,12 +117,12 @@ function drawElevationArrow(g, x, y, kind, portraitR) {
     g.lineTo(-w * 0.55, dir * h * -0.15);
     g.closePath();
     g.lineJoin = 'round';
-    g.lineWidth = 3.5;
+    g.lineWidth = 3.5 * iconScale;
     g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
     g.stroke();
     g.fillStyle = '#f4f6fb';
     g.fill();
-    g.lineWidth = 1.25;
+    g.lineWidth = 1.25 * iconScale;
     g.strokeStyle = 'rgba(0, 0, 0, 0.55)';
     g.stroke();
     g.restore();
@@ -124,22 +130,28 @@ function drawElevationArrow(g, x, y, kind, portraitR) {
 
 /**
  * Draw a crisp health bar centred under a portrait. Skips cleanly when max health is unknown.
+ * Width / height / border / inset scale with `iconScale` (native at 1×).
  * @param {CanvasRenderingContext2D} g
+ * @param {number} x
+ * @param {number} y
+ * @param {number} healthValue
+ * @param {number} maxHealth
+ * @param {number} [iconScale]
  */
-function drawHeroHealthBar(g, x, y, healthValue, maxHealth) {
+function drawHeroHealthBar(g, x, y, healthValue, maxHealth, iconScale = 1) {
     if (!Number.isFinite(healthValue) || !Number.isFinite(maxHealth) || maxHealth <= 0) return;
     const ratio = Math.max(0, Math.min(1, healthValue / maxHealth));
-    const barW = 50;
-    const barH = 7;
+    const barW = 50 * iconScale;
+    const barH = 7 * iconScale;
     const left = Math.round(x - barW / 2) + 0.5;
     const top = Math.round(y) + 0.5;
     g.save();
     g.fillStyle = '#11131a';
     g.fillRect(left, top, barW, barH);
-    g.lineWidth = 1;
+    g.lineWidth = Math.max(0.5, 1 * iconScale);
     g.strokeStyle = 'rgba(255, 255, 255, 0.4)';
     g.strokeRect(left, top, barW, barH);
-    const inset = 1;
+    const inset = Math.max(0.5, 1 * iconScale);
     const fillW = Math.max(0, (barW - inset * 2) * ratio);
     if (fillW > 0) {
         g.fillStyle = heroHealthFill(ratio);
@@ -509,32 +521,38 @@ export function createRenderer(canvas, requestDraw) {
                 subway: tunnelMasks.subway,
                 rat: tunnelMasks.rat,
             };
+            // Inverse-scale portraits under zoom so stacked heroes separate in map space while
+            // `ctx.scale(zoom, zoom)` keeps them crisp in screen pixels. OBS stays at scale 1.
+            const iconScale = markerScaleForZoom(viewport?.scale ?? 1);
             for (const player of view.players) {
                 const pos = state.hero[player.player];
                 if (!pos || state.alive[player.player] === false) continue;
                 const ally = player.team === friendTeam;
                 if (ally ? !layers.showAllies : !layers.showEnemies) continue;
                 const [x, y] = toImage(pos.x, pos.y);
-                const r = 13 * HUD;
+                const r = HERO_RADIUS * iconScale;
                 // Hit-testing stays active for every alive portrait regardless of layer opacity.
+                // Radius matches the drawn portrait 1:1 at every zoom (inverse-transformed hover).
                 heroHits.push({ player: player.player, x, y, r });
                 const heroLayer = detectTunnelLayer(pos.z, pos.x, pos.y, masks);
                 const alpha = portraitOpacityForLayer(heroLayer, mapLayer);
-                const elevation = classifyElevation(pos.z);
+                const elevation = classifyElevation(pos.z, pos.x, pos.y, masks);
                 g.save();
                 g.globalAlpha = alpha;
                 g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
                 g.fillStyle = '#11131a'; g.fill();
                 const portrait = player.icon ? image(player.icon) : null;
                 if (portrait) { g.save(); g.clip(); g.drawImage(portrait, x - r, y - r, r * 2, r * 2); g.restore(); }
-                g.lineWidth = 3.5;
+                g.lineWidth = 3.5 * iconScale;
                 g.strokeStyle = unitColor(player.team);
                 g.stroke();
                 if (elevation === 'underground' || elevation === 'highground') {
-                    drawElevationArrow(g, x, y, elevation, r);
+                    drawElevationArrow(g, x, y, elevation, r, iconScale);
                 }
                 g.restore();
-                if (layers.showHealthBars) drawHeroHealthBar(g, x, y + r + 4, player.health, player.maxHealth);
+                if (layers.showHealthBars) {
+                    drawHeroHealthBar(g, x, y + r + 4 * iconScale, player.health, player.maxHealth, iconScale);
+                }
             }
         }
     }
