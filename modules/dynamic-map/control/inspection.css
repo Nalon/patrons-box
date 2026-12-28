@@ -226,16 +226,13 @@ aside p b {
     color: var(--text);
 }
 
-/* player: match time, the segment under it, then the buttons */
+/* Playback sits in normal flow under the map stage, above Player sheets (not sticky). */
 .playback {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
     display: grid;
     gap: 8px;
     padding-block: 10px 12px;
     border-top: 1px solid var(--seam-strong);
-    border-bottom: 0;
+    border-bottom: 1px solid var(--seam);
     background: var(--panel);
 }
 
@@ -339,4 +336,630 @@ aside p b {
     color: var(--text);
     font-size: 18px;
     font-weight: 600;
+}
+
+/* ── Player Sheet Grid (Map Replay only) ─────────────────────────────── */
+.player-sheets {
+    --sheet-tile: 26px;
+    --sheet-tile-active: 20px;
+    --sheet-gap: 2px;
+    border-top: 0;
+    overflow-x: clip;
+}
+
+.sheets-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px var(--space-3);
+    margin-bottom: 10px;
+}
+
+.sheets-head h2 {
+    margin: 0;
+}
+
+.sheets-head .muted {
+    margin: 0;
+}
+
+.sheets-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--seam);
+    border: 1px solid var(--seam);
+    border-radius: var(--radius);
+    overflow: hidden;
+    min-width: 0;
+}
+
+.sheet-team {
+    min-width: 0;
+    background: var(--chassis);
+    padding: 8px 10px 10px;
+}
+
+.sheet-team > h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 6px;
+    color: var(--team-text, var(--text));
+    font-family: var(--label);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.sheet-team > h3::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    background: var(--team, var(--muted));
+}
+
+.sheet-list {
+    display: grid;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-width: 0;
+}
+
+/* Override report.css `button` centering — stretch to full card width. */
+button.ps-card,
+button.sheet-player {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 7px 8px 8px;
+    border: 1px solid var(--seam);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+}
+
+button.ps-card:hover,
+button.sheet-player:hover {
+    background: var(--raised);
+    border-color: var(--seam-strong);
+}
+
+button.ps-card.is-selected,
+button.ps-card[aria-pressed="true"],
+button.sheet-player.is-selected,
+button.sheet-player[aria-pressed="true"] {
+    border-color: var(--team-border, var(--accent-text));
+    background: var(--team-field, var(--accent-surface));
+    box-shadow: inset 0 0 0 1px var(--team-border, var(--accent));
+}
+
+button.ps-card.is-dead,
+button.sheet-player.is-dead {
+    opacity: 0.72;
+}
+
+button.ps-card.is-dead .sheet-hero {
+    filter: grayscale(0.55);
+    opacity: 0.75;
+}
+
+/* Top: identity left, compact souls right */
+.ps-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.ps-id {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.sheet-hero {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--team, var(--seam-strong));
+    object-fit: cover;
+    background: var(--well);
+}
+
+.sheet-hero-fallback {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--key);
+    box-shadow: 0 0 0 2px var(--team, var(--seam-strong));
+    color: var(--muted);
+    font-family: var(--label);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.sheet-names {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.sheet-names > strong,
+.sheet-names > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sheet-names > strong {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.sheet-names > span {
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.25;
+}
+
+.sheet-dead-badge {
+    flex: none;
+    color: var(--danger);
+    font-family: var(--label);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ps-souls {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+    gap: 1px;
+    border: 1px solid var(--seam);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--seam);
+}
+
+.ps-soul {
+    min-width: 3.4em;
+    padding: 3px 6px 4px;
+    background: var(--well);
+    text-align: right;
+}
+
+.ps-soul > span {
+    display: block;
+    color: var(--muted);
+    font-family: var(--label);
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1.2;
+}
+
+.ps-soul > b {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+/* Health: full-width bar + readout */
+.ps-health {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.ps-health progress {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 7px;
+    border: 1px solid var(--seam);
+    border-radius: 2px;
+    background: var(--well);
+    overflow: hidden;
+}
+
+.ps-health progress::-webkit-progress-bar {
+    background: var(--well);
+}
+
+.ps-health progress::-webkit-progress-value {
+    background: var(--good);
+}
+
+.ps-health progress::-moz-progress-bar {
+    background: var(--good);
+}
+
+.ps-card.is-dead .ps-health progress::-webkit-progress-value,
+.ps-card.is-dead .ps-health progress::-moz-progress-bar {
+    background: var(--danger);
+}
+
+.ps-health-num {
+    color: var(--muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-align: right;
+}
+
+/* Bottom: abilities | items across full width */
+.ps-bottom {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.ps-abilities {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.sheet-abilities {
+    display: grid;
+    grid-template-columns: repeat(4, var(--sheet-tile));
+    gap: 3px;
+    min-width: 0;
+}
+
+.sheet-ability {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-width: 0;
+}
+
+.sheet-ability.is-locked {
+    opacity: 0.45;
+}
+
+.sheet-ability .sheet-tile {
+    width: var(--sheet-tile);
+    height: var(--sheet-tile);
+}
+
+.sheet-ability-meta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 8px;
+}
+
+.sheet-ability-locked {
+    color: var(--muted);
+    font-family: var(--label);
+    font-size: 7px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.sheet-pips {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.sheet-pips > i {
+    width: 3px;
+    height: 3px;
+    border-radius: 1px;
+    background: var(--seam-strong);
+    opacity: 0.35;
+}
+
+.sheet-pips[data-tier="1"] > i:nth-child(-n + 1),
+.sheet-pips[data-tier="2"] > i:nth-child(-n + 2),
+.sheet-pips[data-tier="3"] > i:nth-child(-n + 3) {
+    background: var(--accent);
+    opacity: 1;
+}
+
+.sheet-ap {
+    color: var(--muted);
+    font-family: var(--label);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1.2;
+}
+
+.sheet-ap > b {
+    margin-left: 3px;
+    color: var(--accent-text);
+    font-family: var(--font);
+    font-size: 10px;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.ps-items {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.sheet-items {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.sheet-main,
+.sheet-actives,
+.sheet-holiday-row {
+    display: grid;
+    gap: var(--sheet-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sheet-main {
+    grid-template-columns: repeat(6, var(--sheet-tile));
+}
+
+.sheet-actives {
+    grid-template-columns: repeat(2, var(--sheet-tile-active));
+}
+
+.sheet-actives.is-holiday {
+    grid-template-columns: repeat(3, var(--sheet-tile));
+}
+
+.sheet-actives.is-holiday .sheet-tile {
+    width: var(--sheet-tile);
+    height: var(--sheet-tile);
+}
+
+.sheet-items-rule {
+    flex: none;
+    align-self: stretch;
+    width: 1px;
+    margin: 1px 0;
+    background: var(--seam-strong);
+    opacity: 0.55;
+}
+
+.sheet-holiday {
+    min-width: 0;
+}
+
+.sheet-holiday > span {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-family: var(--label);
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.sheet-holiday-row {
+    grid-template-columns: repeat(4, var(--sheet-tile));
+}
+
+.sheet-tile {
+    box-sizing: border-box;
+    position: relative;
+    width: var(--sheet-tile);
+    height: var(--sheet-tile);
+    border: 1px solid var(--seam-strong);
+    border-radius: 2px;
+    background: var(--key);
+    overflow: hidden;
+}
+
+.sheet-tile.is-active {
+    width: var(--sheet-tile-active);
+    height: var(--sheet-tile-active);
+}
+
+.sheet-tile.is-empty {
+    border-color: var(--seam);
+    background: var(--well);
+}
+
+.sheet-tile.is-empty.is-locked,
+.sheet-tile.is-empty.is-active {
+    background:
+        repeating-linear-gradient(
+            -45deg,
+            transparent 0 2px,
+            color-mix(in srgb, var(--seam) 55%, transparent) 2px 3px
+        ),
+        var(--well);
+}
+
+.sheet-tile.is-weapon {
+    border-color: color-mix(in srgb, var(--warning) 55%, var(--seam-strong));
+}
+
+.sheet-tile.is-vitality {
+    border-color: color-mix(in srgb, var(--good) 55%, var(--seam-strong));
+}
+
+.sheet-tile.is-spirit {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--seam-strong));
+}
+
+.sheet-tile-icon,
+.sheet-tile-icon > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.sheet-tile-fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--muted);
+    font-family: var(--label);
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--key);
+}
+
+.sheet-tile-icon > .sheet-tile-fallback {
+    position: absolute;
+    inset: 0;
+}
+
+.sheet-tile-icon > img[hidden] + .sheet-tile-fallback {
+    display: inline-flex;
+}
+
+/* CD shade + timer; charge pill is always top-right with reserved clear space. */
+.sheet-cd {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--well) 72%, #000);
+}
+
+.sheet-cd > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: color-mix(in srgb, #000 50%, transparent);
+}
+
+.sheet-cd-label {
+    position: relative;
+    z-index: 1;
+    max-width: calc(100% - 2px);
+    padding: 0 1px;
+    color: var(--text);
+    font-family: var(--mono, var(--font));
+    font-size: 8px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: center;
+}
+
+.sheet-charge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    min-width: 9px;
+    padding: 0 2px;
+    border: 1px solid var(--seam-strong);
+    border-radius: 2px;
+    background: var(--chassis);
+    color: var(--text);
+    font-family: var(--mono, var(--font));
+    font-size: 7px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    text-align: center;
+}
+
+/* When both CD + charge show: timer sits bottom-center; charge keeps top-right. */
+.sheet-tile:has(.sheet-charge) .sheet-cd,
+.sheet-tile.has-cd:has(.sheet-charge) .sheet-cd {
+    place-items: end center;
+    padding: 0 0 1px;
+    /* Reserve the top strip so the label never enters the charge pill. */
+    align-content: end;
+}
+
+.sheet-tile:has(.sheet-charge) .sheet-cd-label {
+    margin-top: 9px;
+}
+
+@media (max-width: 900px) {
+    .sheets-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .player-sheets {
+        --sheet-tile: 24px;
+        --sheet-tile-active: 18px;
+    }
+}
+
+@media (max-width: 560px) {
+    .player-sheets {
+        --sheet-tile: 22px;
+        --sheet-tile-active: 16px;
+    }
+
+    .ps-top {
+        flex-wrap: wrap;
+    }
+
+    .ps-bottom {
+        grid-template-columns: 1fr;
+    }
+
+    .ps-souls {
+        width: 100%;
+    }
+
+    .ps-soul {
+        flex: 1 1 0;
+        text-align: left;
+    }
 }

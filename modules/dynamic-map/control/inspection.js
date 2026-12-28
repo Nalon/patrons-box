@@ -2,6 +2,7 @@
 // Match report: the dynamic map of the selected recording. A player runs through the match or loops a segment of it,
 // also while the match is still being read, and the layer toggles (starting from the module settings) are local.
 import { connect, ui } from '/sdk/module.js';
+import { abilityKind } from '/sdk/item-lookup.js';
 import {
     LAYER_KEYS,
     anyLayerOn,
@@ -11,6 +12,19 @@ import {
     toggleLayers,
 } from '../sources/layers.js';
 import { parseClock } from '../sources/playback.js';
+import {
+    abilityTimerAt,
+    formatCooldown,
+    formatSouls,
+    healthBarAt,
+    itemAbilityStatesAt,
+    itemTimerAt,
+    playerStatsAt,
+    sortTeamPlayers,
+    soulsAt,
+    teamColumnOrder,
+    ultimateFallbackFromPlayer,
+} from '../sources/player-sheet.js';
 import {
     canReset,
     canZoomIn,
@@ -93,6 +107,16 @@ const latest = () => Math.max(0, Math.floor(m.match?.displayClock ?? 0));
 
 /** Map Replay zoom/pan in canvas / IMAGE space. The OBS source never wires this. */
 let viewport = resetViewport();
+const sheetsGrid = /** @type {HTMLElement} */ (document.querySelector('#sheetsGrid'));
+/** @type {number|null} */
+let selectedPlayer = null;
+/** Cached streams for the player sheet (soft-fail individually). */
+/** @type {{ players: object[]|null, items: object[]|null, currency: object[]|null, gameEvents: object[]|null, objectives: object[]|null, gameStart: number|null, key: string|null, loading: Promise<void>|null }} */
+const sheetData = {
+    players: null, items: null, currency: null, gameEvents: null, objectives: null,
+    gameStart: null, key: null, loading: null,
+};
+
 const view = createMapView(m, canvas, {
     layers: () => chosen,
     perspective: () => (select.value ? Number(select.value) : null),
@@ -110,6 +134,7 @@ const view = createMapView(m, canvas, {
         liveButton.setAttribute('aria-pressed', String(live));
         showPlay();
         status.textContent = m.error ?? (m.match ? failure : 'No match selected');
+        paintPlayerSheets(shown);
     },
     onPlayback(now, error) {
         playing = now;
@@ -226,7 +251,7 @@ toggles.addEventListener('click', (event) => {
     if (group) applyLayerKeys(group.keys);
 });
 toggleAll.addEventListener('click', () => applyLayerKeys(LAYER_KEYS));
-select.addEventListener('change', () => view.draw());
+select.addEventListener('change', () => { view.draw(); paintPlayerSheets(shown); });
 mapLayerGroup.addEventListener('click', (event) => {
     const button = /** @type {HTMLElement} */ (event.target).closest?.('[data-map-layer]');
     if (!(button instanceof HTMLButtonElement)) return;
@@ -282,9 +307,308 @@ async function findStart() {
     setSegment(whole || segment.from < first ? { from: first } : {});
 }
 
-m.on('$match', () => { showLength(); showPlay(); });
+m.on('$match', () => { showLength(); showPlay(); invalidateSheetData(); paintPlayerSheets(shown); });
 m.on('$reset', () => findStart().catch(showError));
 showSegment();
+
+/** Soft-fail one historyAll stream to null. */
+async function historyAllOrNull(/** @type {string} */ item) {
+    try {
+        const next = await m.historyAll(item);
+        return Array.isArray(next) ? next : [...next];
+    } catch {
+        return null;
+    }
+}
+
+function sheetCacheKey() {
+    const id = m.match?.id ?? m.match?.folder ?? '';
+    const saved = /** @type {any} */ (m.match)?.saved ?? '';
+    return `${id}|${saved}|${location.search}`;
+}
+
+function invalidateSheetData() {
+    sheetData.players = null;
+    sheetData.items = null;
+    sheetData.currency = null;
+    sheetData.gameEvents = null;
+    sheetData.objectives = null;
+    sheetData.gameStart = null;
+    sheetData.key = null;
+    sheetData.loading = null;
+    selectedPlayer = null;
+}
+
+async function ensureSheetData() {
+    const key = sheetCacheKey();
+    if (sheetData.key === key && sheetData.players) return;
+    if (sheetData.loading) return sheetData.loading;
+    sheetData.loading = (async () => {
+        const [players, items, currency, gameEvents, objectives, matchRows] = await Promise.all([
+            historyAllOrNull('players'),
+            historyAllOrNull('items'),
+            historyAllOrNull('currency'),
+            historyAllOrNull('game_events'),
+            historyAllOrNull('objectives'),
+            historyAllOrNull('match'),
+        ]);
+        sheetData.players = players;
+        sheetData.items = items;
+        sheetData.currency = currency;
+        sheetData.gameEvents = gameEvents;
+        sheetData.objectives = objectives;
+        let gameStart = null;
+        for (const row of matchRows ?? []) {
+            if (row?.gameStart != null && Number.isFinite(Number(row.gameStart))) {
+                gameStart = Number(row.gameStart);
+                break;
+            }
+        }
+        sheetData.gameStart = gameStart;
+        sheetData.key = key;
+        sheetData.loading = null;
+    })();
+    return sheetData.loading;
+}
+
+/** @param {HTMLImageElement} img */
+function wireSheetIconFallback(img) {
+    const fallback = img.nextElementSibling;
+    if (!(fallback instanceof HTMLElement)) return;
+    const fail = () => { img.hidden = true; fallback.hidden = false; };
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) fail();
+    else img.addEventListener('error', fail, { once: true });
+}
+
+/**
+ * @param {{ remaining: number|null, onCooldown: boolean, charges: number|null, chargeRemaining: number|null, recharging: boolean, cooldownStart: number|null, cooldownEnd: number|null }} timer
+ */
+/**
+ * @param {{ remaining: number|null, onCooldown: boolean, charges: number|null, chargeRemaining: number|null, recharging: boolean, cooldownStart: number|null, cooldownEnd: number|null }} timer
+ * @returns {{ html: string, hasCd: boolean }}
+ */
+function tileTimerParts(timer) {
+    const parts = [];
+    const label = timer.onCooldown
+        ? formatCooldown(timer.remaining)
+        : (timer.recharging && (timer.charges === 0 || timer.charges == null) ? formatCooldown(timer.chargeRemaining) : null);
+    const hasCd = !!label;
+    if (label) {
+        let pct = 100;
+        if (timer.onCooldown && timer.cooldownEnd != null && timer.cooldownStart != null) {
+            const span = timer.cooldownEnd - timer.cooldownStart;
+            if (span > 0 && timer.remaining != null) pct = Math.max(0, Math.min(100, (timer.remaining / span) * 100));
+        } else if (timer.recharging && timer.chargeRemaining != null) {
+            pct = 55;
+        }
+        // SVG geometry attributes only — no inline style= (CSP).
+        parts.push(
+            `<span class="sheet-cd" aria-hidden="true">`
+            + `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="0" y="0" width="100" height="${pct.toFixed(1)}" fill="currentColor"></rect></svg>`
+            + `<span class="sheet-cd-label">${ui.escape(label)}</span>`
+            + `</span>`,
+        );
+    }
+    if (timer.charges != null) {
+        parts.push(`<span class="sheet-charge">${ui.escape(String(timer.charges))}</span>`);
+    }
+    return { html: parts.join(''), hasCd };
+}
+
+/** @param {{ id: number, name: string, slot?: string }} item @param {string} [extraClass] @param {{ html: string, hasCd: boolean }} [timer] */
+function sheetTileHtml(item, extraClass = '', timer = { html: '', hasCd: false }) {
+    const slot = item.slot === 'weapon' || item.slot === 'vitality' || item.slot === 'spirit' ? item.slot : 'other';
+    const label = ui.escape(item.name || 'Item');
+    const initial = ui.escape((String(item.name || '?').trim().charAt(0) || '?').toUpperCase());
+    const src = ui.itemIcon(item.id);
+    const icon = src
+        ? `<span class="sheet-tile-icon"><img src="${src}" alt="" decoding="async"><span class="sheet-tile-fallback" hidden aria-hidden="true">${initial}</span></span>`
+        : `<span class="sheet-tile-icon sheet-tile-fallback" aria-hidden="true">${initial}</span>`;
+    const cls = ['sheet-tile', `is-${slot}`, timer.hasCd ? 'has-cd' : '', extraClass].filter(Boolean).join(' ');
+    return `<li class="${cls}" title="${label}" aria-label="${label}">${icon}${timer.html}</li>`;
+}
+
+function emptySheetTile(extraClass = '') {
+    return `<li class="sheet-tile is-empty ${extraClass}" aria-hidden="true"></li>`;
+}
+
+function lockedSheetTile() {
+    return '<li class="sheet-tile is-empty is-locked" title="Locked flex slot" aria-label="Locked flex slot"></li>';
+}
+
+/**
+ * @param {ReturnType<typeof ui.buildAt>} build
+ * @param {Map<string, object>} states
+ * @param {number} clock
+ */
+function sheetItemsHtml(build, states, clock) {
+    const flex = Number.isFinite(Number(build.unlockedFlexSlots))
+        ? Math.max(0, Math.min(3, Math.trunc(Number(build.unlockedFlexSlots))))
+        : 3;
+    const locked = new Set(ui.FLEX_SLOT_ORDER.slice(flex));
+    const capacity = 9 + flex;
+    const main = (build.mainItems ?? []).slice(0, capacity);
+    /** @type {Array<object|null>} */
+    const cells = Array.from({ length: 12 }, () => null);
+    for (let k = 0; k < main.length; k++) {
+        const cell = ui.MAIN_SLOT_ORDER[k];
+        if (locked.has(cell)) break;
+        cells[cell] = main[k];
+    }
+    const mainHtml = cells.map((item, i) => {
+        if (locked.has(i)) return lockedSheetTile();
+        if (!item) return emptySheetTile();
+        return sheetTileHtml(item, '', tileTimerParts(itemTimerAt(item, states, clock)));
+    }).join('');
+
+    const maxActive = build.maxActiveSlots === 5 ? 5 : 4;
+    const actives = (build.activeItems ?? []).slice(0, maxActive);
+    const activeClass = build.isHolidayEvent ? 'sheet-actives is-holiday' : 'sheet-actives';
+    const activeHtml = Array.from({ length: maxActive }, (_, i) => {
+        const item = actives[i];
+        if (!item) return emptySheetTile('is-active');
+        return sheetTileHtml(item, 'is-active', tileTimerParts(itemTimerAt(item, states, clock)));
+    }).join('');
+
+    let holiday = '';
+    if (build.isHolidayEvent) {
+        const gifts = (build.holidayItems ?? []).slice(0, 4);
+        const giftHtml = Array.from({ length: 4 }, (_, i) => {
+            const item = gifts[i];
+            if (!item) return emptySheetTile('is-holiday');
+            return sheetTileHtml(item, 'is-holiday', tileTimerParts(itemTimerAt(item, states, clock)));
+        }).join('');
+        holiday = `<div class="sheet-holiday"><span>Holiday</span><ul class="sheet-holiday-row">${giftHtml}</ul></div>`;
+    }
+
+    return `<div class="ps-items"><div class="sheet-items"><ul class="sheet-main">${mainHtml}</ul>`
+        + `<div class="sheet-items-rule" aria-hidden="true"></div>`
+        + `<ul class="${activeClass}">${activeHtml}</ul></div>${holiday}</div>`;
+}
+
+/**
+ * @param {ReturnType<typeof ui.buildAt>} build
+ * @param {Map<string, object>} states
+ * @param {number} clock
+ * @param {ReturnType<typeof ultimateFallbackFromPlayer>} ultFallback
+ */
+function sheetAbilitiesHtml(build, states, clock, ultFallback) {
+    const abilities = [...(build.abilities ?? [])];
+    // Prefer catalog ultimate; else treat the 4th slot as ultimate for the fallback.
+    let sawUltimate = false;
+    const slots = Array.from({ length: 4 }, (_, i) => {
+        const ab = abilities[i];
+        if (!ab) {
+            return `<div class="sheet-ability is-locked"><span class="sheet-tile is-empty" aria-hidden="true"></span>`
+                + `<span class="sheet-ability-locked">—</span></div>`;
+        }
+        const isUlt = abilityKind(ab.id) === 'ultimate' || (!sawUltimate && i === 3 && abilities.length <= 4);
+        if (isUlt) sawUltimate = true;
+        const timer = abilityTimerAt({ id: ab.id, ultimate: isUlt }, states, clock, isUlt ? ultFallback : null);
+        const locked = ab.unlocked === false;
+        const initial = ui.escape((String(ab.name || '?').trim().charAt(0) || '?').toUpperCase());
+        const src = ui.itemIcon(ab.id);
+        const icon = src
+            ? `<span class="sheet-tile-icon"><img src="${src}" alt="" decoding="async"><span class="sheet-tile-fallback" hidden aria-hidden="true">${initial}</span></span>`
+            : `<span class="sheet-tile-icon sheet-tile-fallback" aria-hidden="true">${initial}</span>`;
+        const meta = locked
+            ? '<span class="sheet-ability-locked">Locked</span>'
+            : `<span class="sheet-pips" data-tier="${ab.tier}" aria-label="Tier ${ab.tier}"><i></i><i></i><i></i></span>`;
+        const cd = tileTimerParts(timer);
+        return `<div class="sheet-ability${locked ? ' is-locked' : ''}" title="${ui.escape(ab.name)}">`
+            + `<span class="sheet-tile${cd.hasCd ? ' has-cd' : ''}">${icon}${cd.html}</span>`
+            + `<span class="sheet-ability-meta">${meta}</span></div>`;
+    }).join('');
+    return `<div class="ps-abilities"><div class="sheet-abilities">${slots}</div>`
+        + `<div class="sheet-ap">AP <b>${ui.escape(String(build.totalApSpent ?? 0))}</b></div></div>`;
+}
+
+/**
+ * @param {object} player roster / snapshot
+ * @param {number} clock
+ */
+function renderPlayerCard(player, clock) {
+    const playerId = Number(player.player);
+    const stats = playerStatsAt(sheetData.players, playerId, clock) ?? player;
+    const health = healthBarAt(stats.m_iHealth ?? player.health, stats.m_iHealthMax ?? player.maxHealth, {
+        alive: stats.m_bAlive,
+    });
+    const souls = soulsAt(stats, sheetData.currency, playerId, clock);
+    const dash = '—';
+    const build = ui.buildAt(sheetData.items, playerId, clock, {
+        objectives: sheetData.objectives,
+        gameEvents: sheetData.gameEvents,
+        team: stats.team ?? player.team ?? null,
+    });
+    const states = itemAbilityStatesAt(sheetData.items, playerId, clock);
+    const ultFallback = ultimateFallbackFromPlayer(stats, sheetData.gameStart);
+    const name = stats.name || player.name || `Player ${playerId}`;
+    const hero = stats.hero ?? player.hero;
+    const heroLabel = ui.heroName(hero) || 'Hero';
+    const portrait = ui.heroIcon(hero);
+    const selected = selectedPlayer === playerId;
+    const team = Number(stats.team ?? player.team) || 0;
+    const hpText = `${ui.number(Math.max(0, Math.round(health.health)))} / ${ui.number(Math.max(0, Math.round(health.maxHealth)))}`;
+
+    const headIcon = portrait
+        ? `<img class="sheet-hero" src="${portrait}" alt=""><span class="sheet-hero-fallback" hidden aria-hidden="true">${ui.escape(heroLabel.charAt(0).toUpperCase())}</span>`
+        : `<span class="sheet-hero-fallback" aria-hidden="true">${ui.escape(heroLabel.charAt(0).toUpperCase())}</span>`;
+
+    return `<li>`
+        + `<button type="button" class="ps-card sheet-player team-${team}${health.dead ? ' is-dead' : ''}${selected ? ' is-selected' : ''}"`
+        + ` data-player-id="${playerId}" aria-pressed="${selected ? 'true' : 'false'}">`
+        + `<div class="ps-top">`
+        + `<div class="ps-id">${headIcon}<div class="sheet-names"><strong>${ui.escape(name)}</strong>`
+        + `<span>${ui.escape(heroLabel)}</span></div>`
+        + `${health.dead ? '<span class="sheet-dead-badge">DEAD</span>' : ''}</div>`
+        + `<div class="ps-souls">`
+        + `<div class="ps-soul"><span>Total</span><b>${ui.escape(formatSouls(souls.total) ?? dash)}</b></div>`
+        + `<div class="ps-soul"><span>Unspent</span><b>${ui.escape(formatSouls(souls.unspent) ?? dash)}</b></div>`
+        + `<div class="ps-soul"><span>Unsecured</span><b>${ui.escape(formatSouls(souls.unsecured) ?? dash)}</b></div>`
+        + `</div></div>`
+        + `<div class="ps-health"><progress value="${health.dead ? 0 : health.health}" max="${Math.max(1, health.maxHealth)}" aria-label="Health"></progress>`
+        + `<span class="ps-health-num">${ui.escape(hpText)}</span></div>`
+        + `<div class="ps-bottom">${sheetAbilitiesHtml(build, states, clock, ultFallback)}${sheetItemsHtml(build, states, clock)}</div>`
+        + `</button></li>`;
+}
+
+/** @param {number|null|undefined} clock */
+function paintPlayerSheets(clock) {
+    if (!sheetsGrid) return;
+    const at = clock == null ? latest() : clock;
+    const roster = m.players?.all?.() ?? [];
+    const heroes = roster.filter((p) => p.team === 2 || p.team === 3);
+    if (!heroes.length) {
+        sheetsGrid.replaceChildren();
+        return;
+    }
+    const paint = () => {
+        const perspective = select.value ? Number(select.value) : null;
+        const order = teamColumnOrder(perspective);
+        sheetsGrid.innerHTML = order.map((team) => {
+            const members = sortTeamPlayers(heroes.filter((p) => p.team === team));
+            const cards = members.map((p) => renderPlayerCard(p, at)).join('');
+            return `<section class="sheet-team team-${team}">`
+                + `<h3>${ui.escape(ui.teamName(team, m.match))}</h3>`
+                + `<ul class="sheet-list">${cards || '<li class="muted">No players</li>'}</ul>`
+                + `</section>`;
+        }).join('');
+        for (const img of sheetsGrid.querySelectorAll('.sheet-tile-icon > img, .sheet-hero')) {
+            wireSheetIconFallback(/** @type {HTMLImageElement} */ (img));
+        }
+    };
+    if (sheetData.key === sheetCacheKey() && sheetData.players) paint();
+    else ensureSheetData().then(paint);
+}
+
+sheetsGrid?.addEventListener('click', (event) => {
+    const button = /** @type {HTMLElement} */ (event.target).closest?.('[data-player-id]');
+    if (!(button instanceof HTMLButtonElement)) return;
+    const id = Number(button.dataset.playerId);
+    if (!Number.isInteger(id) || id < 1) return;
+    selectedPlayer = selectedPlayer === id ? null : id;
+    paintPlayerSheets(shown);
+});
 
 // Map Replay only: hover an alive hero portrait → build + abilities/AP at the drawn scrub clock.
 // OBS source (`sources/main.html`) never loads this page and never gets a popover.
