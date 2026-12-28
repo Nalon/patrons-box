@@ -692,6 +692,11 @@ export function filterTimelineEvents(events, filter = {}) {
 
 /**
  * Latest event at or before `clock` (null when none).
+ *
+ * Integer clocks (scrubber / floored `view.at` seeks) include fractional events in that
+ * same displayed second — e.g. seek `585` highlights `585.265625`, not the prior row.
+ * Fractional clocks keep exact `event.clock <= clock` ordering (two events in one second).
+ *
  * @param {TimelineEvent[]} events  already filtered / chronological
  * @param {number|null|undefined} clock
  * @returns {TimelineEvent | null}
@@ -700,9 +705,14 @@ export function activeTimelineEvent(events, clock) {
     if (!events?.length) return null;
     const at = asNumber(clock);
     if (at == null) return events[events.length - 1] ?? null;
+    // Integer scrubber second N → match any event with floor(clock) === N (clock < N+1).
+    const inclusiveSecond = Number.isInteger(at);
     let best = null;
     for (const event of events) {
-        if (event.clock <= at) best = event;
+        const eventClock = asNumber(event.clock);
+        if (eventClock == null) continue;
+        const inWindow = inclusiveSecond ? eventClock < at + 1 : eventClock <= at;
+        if (inWindow) best = event;
         else break;
     }
     return best;

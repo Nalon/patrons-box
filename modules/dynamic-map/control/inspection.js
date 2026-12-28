@@ -126,6 +126,13 @@ let timelineCategory = 'all';
 let timelineEvents = [];
 /** @type {string|null} */
 let timelineActiveId = null;
+/**
+ * Exact clock from a timeline-row click (may be fractional). Used for active-row
+ * matching so a click on `585.265625` highlights that row even though `view.at` /
+ * the scrubber seek to integer `585`. Cleared on scrubber / play / live.
+ * @type {number|null}
+ */
+let timelineFocusClock = null;
 /** Cached streams for the player sheet + timeline (soft-fail individually). */
 /** @type {{ players: object[]|null, items: object[]|null, currency: object[]|null, gameEvents: object[]|null, objectives: object[]|null, kills: object[]|null, killsMissing: boolean, gameStart: number|null, key: string|null, loading: Promise<void>|null }} */
 const sheetData = {
@@ -281,14 +288,22 @@ mapLayerGroup.addEventListener('click', (event) => {
     view.draw();
 });
 slider.addEventListener('input', () => {
+    timelineFocusClock = null;
     const moment = Number(slider.value);
     showClock(moment);
     clearTimeout(debounce);
     debounce = setTimeout(() => { debounce = 0; view.at(moment).catch(showError); }, 120);
 });
 const settle = () => { clearTimeout(debounce); debounce = 0; };
-liveButton.addEventListener('click', () => { settle(); view.live().catch(showError); });
-const toggle = () => (runs() ? view.pause() : view.play()).catch(showError);
+liveButton.addEventListener('click', () => {
+    timelineFocusClock = null;
+    settle();
+    view.live().catch(showError);
+});
+const toggle = () => {
+    if (!runs()) timelineFocusClock = null;
+    return (runs() ? view.pause() : view.play()).catch(showError);
+};
 $('play').addEventListener('click', toggle);
 $('speed').addEventListener('change', () => view.speed(Number($('speed').value)));
 
@@ -445,7 +460,8 @@ function syncTimelineChip() {
  */
 function paintTimeline(clock, opts = {}) {
     if (!timelineList || !timelineEmpty) return;
-    const at = clock == null ? latest() : clock;
+    // Prefer the exact clicked clock (fractional BossKilled) over the floored scrubber second.
+    const at = timelineFocusClock ?? (clock == null ? latest() : clock);
     const paint = () => {
         if (opts.rebuild) rebuildTimelineEvents();
         syncTimelineCats();
@@ -502,9 +518,13 @@ function setSelectedPlayer(/** @type {number|null} */ id) {
 
 function jumpToTimelineClock(/** @type {number} */ clock) {
     settle();
+    // Map / scrubber / "Map as of" stay on whole seconds; pin the exact event clock so
+    // active-row matching highlights the clicked fractional BossKilled row.
     const moment = Math.max(first, Math.min(latest(), Math.floor(clock)));
+    timelineFocusClock = clock;
     showClock(moment);
     slider.value = String(moment);
+    paintTimeline(moment);
     view.at(moment).catch(showError);
 }
 

@@ -275,6 +275,57 @@ test('activeTimelineEvent finds latest at or before clock', () => {
     assert.equal(activeTimelineEvent([], 10), null);
 });
 
+test('activeTimelineEvent includes fractional events for integer scrubber seeks', () => {
+    // Real BossKilled clocks: 9:45 = 585.265625, 10:09 = 609.40625.
+    const events = [
+        {
+            id: 'obj-933', clock: 573.0, tick: 1, kind: 'objective', title: 'Objective',
+            summary: 'Objective destroyed', playerIds: [], team: 2, subtype: 'BossKilled',
+        },
+        {
+            id: 'obj-945', clock: 585.265625, tick: 2, kind: 'objective', title: 'Objective',
+            summary: 'Objective destroyed', playerIds: [], team: 2, subtype: 'BossKilled',
+        },
+        {
+            id: 'urn-1000', clock: 600.0, tick: 3, kind: 'objective', title: 'Urn spawn',
+            summary: 'Urn spawn', playerIds: [], team: null, subtype: 'urn_spawn',
+        },
+        {
+            id: 'obj-1009', clock: 609.40625, tick: 4, kind: 'objective', title: 'Objective',
+            summary: 'Objective destroyed', playerIds: [], team: 3, subtype: 'BossKilled',
+        },
+    ];
+
+    // Exact fractional seek (row click pin) → that row, not the prior one.
+    assert.equal(activeTimelineEvent(events, 585.265625)?.id, 'obj-945');
+    assert.equal(activeTimelineEvent(events, 609.40625)?.id, 'obj-1009');
+
+    // Integer scrubber / floored view.at second → same displayed second's event.
+    assert.equal(activeTimelineEvent(events, 585)?.id, 'obj-945');
+    assert.equal(activeTimelineEvent(events, 609)?.id, 'obj-1009');
+
+    // Just before the fractional event (fractional seek) still prefers the prior row.
+    assert.equal(activeTimelineEvent(events, 585.0)?.id, 'obj-945'); // integer 585 inclusive
+    assert.equal(activeTimelineEvent(events, 585.265624)?.id, 'obj-933');
+
+    // Two fractional events in the same second: exact ordering when clock is fractional.
+    const sameSecond = [
+        {
+            id: 'early', clock: 585.1, tick: 1, kind: 'objective', title: 'Objective',
+            summary: 'Objective destroyed', playerIds: [], team: 2, subtype: 'BossKilled',
+        },
+        {
+            id: 'late', clock: 585.9, tick: 2, kind: 'objective', title: 'Shrine',
+            summary: 'Shrine destroyed', playerIds: [], team: 2, subtype: 'objective_state',
+        },
+    ];
+    assert.equal(activeTimelineEvent(sameSecond, 585.1)?.id, 'early');
+    assert.equal(activeTimelineEvent(sameSecond, 585.5)?.id, 'early');
+    assert.equal(activeTimelineEvent(sameSecond, 585.9)?.id, 'late');
+    // Integer scrubber second highlights the latest event in that second.
+    assert.equal(activeTimelineEvent(sameSecond, 585)?.id, 'late');
+});
+
 test('empty / partial-match soft-fail', () => {
     assert.deepEqual(buildMatchTimeline({}), []);
     assert.deepEqual(buildMatchTimeline({ kills: null, objectives: null, gameEvents: null }), []);
