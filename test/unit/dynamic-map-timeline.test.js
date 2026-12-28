@@ -5,18 +5,26 @@ import {
     OBJECTIVE_LABELS,
     URN_TYPES,
     activeTimelineEvent,
+    activeTimelineMark,
     buildMatchTimeline,
     buildPlayerIndex,
+    clockToRatio,
     filterTimelineEvents,
+    formatTimelineClock,
     handleToEntityIndex,
     killEventsFromGameEvents,
     killEventsFromKills,
     objectiveEventsFromObjectives,
     participantName,
     playerParticipant,
+    ratioToClock,
     resolveBossKilledLabel,
     slotToPlayer,
     timelineBadge,
+    timelineMarkShape,
+    timelineTickStep,
+    timelineTicks,
+    timelineTrack,
 } from '../../modules/dynamic-map/sources/timeline.js';
 
 const roster = [
@@ -607,4 +615,112 @@ test('actor/target name fallbacks never emit empty or undefined', () => {
     assert.equal(timelineBadge({ kind: 'objective', objectiveLabel: 'Shrine' }), 'Shrine');
     assert.equal(timelineBadge({ kind: 'objective', objectiveLabel: 'Mid Boss' }), 'Mid Boss');
     assert.equal(timelineBadge({ kind: 'objective', objectiveLabel: 'Objective' }), 'Objective');
+});
+
+test('formatTimelineClock and timelineTickStep adapt to duration', () => {
+    assert.equal(formatTimelineClock(0), '0:00');
+    assert.equal(formatTimelineClock(65), '1:05');
+    assert.equal(formatTimelineClock(528), '8:48');
+    assert.equal(formatTimelineClock(695), '11:35');
+    assert.equal(formatTimelineClock(null), '--:--');
+    assert.equal(formatTimelineClock(-5), '0:00');
+
+    assert.equal(timelineTickStep(60), 15);
+    assert.equal(timelineTickStep(120), 30);
+    assert.equal(timelineTickStep(300), 60);
+    assert.equal(timelineTickStep(900), 120);
+    assert.equal(timelineTickStep(1800), 300);
+    assert.equal(timelineTickStep(3600), 600);
+    assert.equal(timelineTickStep(0), 30);
+});
+
+test('timelineTicks: short, medium, long, and partial recordings', () => {
+    // Short clip 0:00 → 1:00 → 15 s majors + endpoints.
+    const short = timelineTicks(0, 60);
+    assert.equal(short[0].clock, 0);
+    assert.equal(short[0].label, '0:00');
+    assert.equal(short[short.length - 1].clock, 60);
+    assert.equal(short[short.length - 1].label, '1:00');
+    assert.deepEqual(short.map((t) => t.clock), [0, 15, 30, 45, 60]);
+
+    // Medium 0:00 → 10:00 → 1 min majors.
+    const medium = timelineTicks(0, 600);
+    assert.equal(medium[0].label, '0:00');
+    assert.equal(medium[medium.length - 1].label, '10:00');
+    assert.ok(medium.some((t) => t.clock === 60 && t.label === '1:00'));
+    assert.ok(medium.some((t) => t.clock === 300 && t.label === '5:00'));
+    assert.equal(timelineTickStep(600), 60);
+
+    // Long 0:00 → 30:00 → 5 min majors.
+    const long = timelineTicks(0, 1800);
+    assert.deepEqual(long.map((t) => t.label), ['0:00', '5:00', '10:00', '15:00', '20:00', '25:00', '30:00']);
+
+    // Partial recording 8:48 → 11:35 (167 s) → 30 s majors on clean boundaries.
+    const partial = timelineTicks(528, 695);
+    assert.equal(partial[0].clock, 528);
+    assert.equal(partial[0].label, '8:48');
+    assert.equal(partial[partial.length - 1].clock, 695);
+    assert.equal(partial[partial.length - 1].label, '11:35');
+    assert.equal(timelineTickStep(695 - 528), 30);
+    // Clean 30 s ticks after 8:48: 9:00 (540), 9:30, 10:00, 10:30, 11:00, 11:30 — then 11:35.
+    assert.ok(partial.some((t) => t.clock === 540 && t.label === '9:00'));
+    assert.ok(partial.some((t) => t.clock === 600 && t.label === '10:00'));
+    assert.ok(partial.some((t) => t.clock === 690 && t.label === '11:30'));
+    assert.ok(!partial.some((t) => t.clock === 528 && partial.filter((x) => x.clock === 528).length > 1));
+});
+
+test('clockToRatio / ratioToClock and zero-duration edges', () => {
+    assert.equal(clockToRatio(0, 0, 100), 0);
+    assert.equal(clockToRatio(50, 0, 100), 0.5);
+    assert.equal(clockToRatio(100, 0, 100), 1);
+    assert.equal(clockToRatio(-10, 0, 100), 0); // clamp
+    assert.equal(clockToRatio(150, 0, 100), 1); // clamp
+    assert.equal(clockToRatio(585.265625, 528, 695), (585.265625 - 528) / (695 - 528));
+
+    assert.equal(ratioToClock(0, 0, 100), 0);
+    assert.equal(ratioToClock(0.5, 0, 100), 50);
+    assert.equal(ratioToClock(1, 0, 100), 100);
+    assert.equal(ratioToClock(-1, 0, 100), 0);
+    assert.equal(ratioToClock(2, 0, 100), 100);
+    assert.ok(Math.abs(ratioToClock(clockToRatio(585.27, 528, 695), 528, 695) - 585.27) < 1e-9);
+
+    // Zero / inverted duration.
+    assert.equal(clockToRatio(50, 10, 10), 0);
+    assert.equal(clockToRatio(50, 20, 10), 0);
+    assert.equal(ratioToClock(0.5, 10, 10), 10);
+    assert.equal(ratioToClock(0.5, 20, 10), 20);
+    assert.equal(clockToRatio(null, 0, 100), 0);
+    assert.equal(ratioToClock(0.5, null, 100), 0);
+    assert.deepEqual(timelineTicks(10, 10), [{ clock: 10, label: '0:10', major: true }]);
+    assert.deepEqual(timelineTicks(null, 10), []);
+});
+
+test('timelineTrack / timelineMarkShape / activeTimelineMark', () => {
+    assert.equal(timelineTrack({ kind: 'kill' }), 'kills');
+    assert.equal(timelineTrack({ kind: 'objective' }), 'objectives');
+    assert.equal(timelineTrack(null), null);
+
+    assert.equal(timelineMarkShape({ kind: 'kill' }), 'circle');
+    assert.equal(timelineMarkShape({ kind: 'objective', subtype: 'urn_pickup', objectiveLabel: 'Soul Urn' }), 'diamond');
+    assert.equal(timelineMarkShape({ kind: 'objective', objectiveLabel: 'Mid Boss', subtype: 'MidBossSpawned' }), 'diamond');
+    assert.equal(timelineMarkShape({ kind: 'objective', objectiveLabel: 'Shrine' }), 'square');
+    assert.equal(timelineMarkShape({ kind: 'objective', objectiveLabel: 'Guardian' }), 'square');
+    assert.equal(timelineMarkShape({ kind: 'objective', objectiveLabel: 'Objective' }), 'square');
+
+    const events = [
+        {
+            id: 'obj-945', clock: 585.265625, tick: 2, kind: 'objective', title: 'Objective',
+            summary: 'Objective destroyed', playerIds: [], team: 2, subtype: 'BossKilled',
+        },
+        {
+            id: 'kill-1', clock: 600, tick: 3, kind: 'kill', title: 'Kill',
+            summary: 'A killed B', playerIds: [1, 3], team: 2, subtype: 'kill',
+        },
+    ];
+    // Fractional pin via focusClock preserves exact mark (Part 1 seek behavior).
+    assert.equal(activeTimelineMark(events, 585, { focusClock: 585.265625 })?.id, 'obj-945');
+    assert.equal(activeTimelineMark(events, 585)?.id, 'obj-945');
+    assert.equal(activeTimelineMark(events, 600)?.id, 'kill-1');
+    assert.equal(timelineTrack(events[0]), 'objectives');
+    assert.equal(timelineTrack(events[1]), 'kills');
 });

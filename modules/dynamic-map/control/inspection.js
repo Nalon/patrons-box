@@ -26,10 +26,15 @@ import {
     ultimateFallbackFromPlayer,
 } from '../sources/player-sheet.js';
 import {
-    activeTimelineEvent,
+    activeTimelineMark,
     buildMatchTimeline,
+    clockToRatio,
     filterTimelineEvents,
+    ratioToClock,
     timelineBadge,
+    timelineMarkShape,
+    timelineTicks,
+    timelineTrack,
 } from '../sources/timeline.js';
 import {
     canReset,
@@ -114,11 +119,50 @@ const latest = () => Math.max(0, Math.floor(m.match?.displayClock ?? 0));
 /** Map Replay zoom/pan in canvas / IMAGE space. The OBS source never wires this. */
 let viewport = resetViewport();
 const sheetsGrid = /** @type {HTMLElement} */ (document.querySelector('#sheetsGrid'));
-const timelineList = /** @type {HTMLOListElement} */ (document.querySelector('#timelineList'));
+const timelineNle = /** @type {HTMLElement} */ (document.querySelector('#timelineNle'));
 const timelineEmpty = /** @type {HTMLElement} */ (document.querySelector('#timelineEmpty'));
 const timelineCats = /** @type {HTMLElement} */ (document.querySelector('#timelineCats'));
 const timelineChipSlot = /** @type {HTMLElement} */ (document.querySelector('#timelineChipSlot'));
-const timelineScroll = /** @type {HTMLElement} */ (document.querySelector('#timelineScroll'));
+const timelineSvg = /** @type {SVGSVGElement} */ (document.querySelector('#timelineSvg'));
+const timelineRulerLayer = /** @type {SVGGElement} */ (document.querySelector('#timelineRulerLayer'));
+const timelineObjMarks = /** @type {SVGGElement} */ (document.querySelector('#timelineMarks'));
+const timelineKillMarks = /** @type {SVGGElement} */ (document.querySelector('#timelineKillMarks'));
+const timelinePlayhead = /** @type {SVGGElement} */ (document.querySelector('#timelinePlayhead'));
+const timelineHit = /** @type {SVGRectElement} */ (document.querySelector('#timelineHit'));
+const timelineDetail = /** @type {HTMLElement} */ (document.querySelector('#timelineDetail'));
+const timelineDetailMode = /** @type {HTMLElement} */ (document.querySelector('#timelineDetailMode'));
+const timelineDetailClock = /** @type {HTMLElement} */ (document.querySelector('#timelineDetailClock'));
+const timelineDetailKind = /** @type {HTMLElement} */ (document.querySelector('#timelineDetailKind'));
+const timelineDetailActor = /** @type {HTMLElement} */ (document.querySelector('#timelineDetailActor'));
+const timelineDetailBody = /** @type {HTMLElement} */ (document.querySelector('#timelineDetailBody'));
+const timelineDetailSouls = /** @type {HTMLElement} */ (document.querySelector('#timelineDetailSouls'));
+/** Fallback SVG logical width; live width tracks the surface so labels stay undistorted. */
+const TIMELINE_SVG_W_FALLBACK = 1000;
+const TIMELINE_SVG_H = 108;
+const TIMELINE_OBJ_Y = 43.5;
+const TIMELINE_KILL_Y = 86.5;
+const TIMELINE_MARK_R = 5.5;
+/** @type {number} */
+let timelineSvgW = TIMELINE_SVG_W_FALLBACK;
+
+/** Keep viewBox width ≈ CSS px so `preserveAspectRatio=none` does not stretch text/marks. */
+function syncTimelineSvgSize() {
+    if (!timelineSvg) return timelineSvgW;
+    const next = Math.max(200, Math.round(timelineSvg.clientWidth || TIMELINE_SVG_W_FALLBACK));
+    if (next === timelineSvgW) return timelineSvgW;
+    timelineSvgW = next;
+    timelineSvg.setAttribute('viewBox', `0 0 ${timelineSvgW} ${TIMELINE_SVG_H}`);
+    const well = timelineSvg.querySelector('.timeline-well');
+    const rule = timelineSvg.querySelector('.timeline-track-rule');
+    const clip = timelineSvg.querySelector('#timelineClip rect');
+    if (well) well.setAttribute('width', String(timelineSvgW));
+    if (rule) {
+        rule.setAttribute('x2', String(timelineSvgW));
+    }
+    if (clip) clip.setAttribute('width', String(timelineSvgW));
+    if (timelineHit) timelineHit.setAttribute('width', String(timelineSvgW));
+    return timelineSvgW;
+}
 /** @type {number|null} */
 let selectedPlayer = null;
 /** @type {'all' | 'kill' | 'objective'} */
@@ -128,12 +172,17 @@ let timelineEvents = [];
 /** @type {string|null} */
 let timelineActiveId = null;
 /**
- * Exact clock from a timeline-row click (may be fractional). Used for active-row
- * matching so a click on `585.265625` highlights that row even though `view.at` /
+ * Exact clock from a timeline-mark click (may be fractional). Used for active-mark
+ * matching so a click on `585.265625` highlights that mark even though `view.at` /
  * the scrubber seek to integer `585`. Cleared on scrubber / play / live.
  * @type {number|null}
  */
 let timelineFocusClock = null;
+/** Hovered mark id for detail-bar PREVIEW (null when not hovering). */
+/** @type {string|null} */
+let timelineHoverId = null;
+/** @type {Map<string, ReturnType<typeof buildMatchTimeline>[number]>} */
+let timelineById = new Map();
 /** Cached streams for the player sheet + timeline (soft-fail individually). */
 /** @type {{ players: object[]|null, items: object[]|null, currency: object[]|null, gameEvents: object[]|null, objectives: object[]|null, kills: object[]|null, killsMissing: boolean, gameStart: number|null, key: string|null, loading: Promise<void>|null }} */
 const sheetData = {
@@ -376,6 +425,8 @@ function invalidateSheetData() {
     selectedPlayer = null;
     timelineEvents = [];
     timelineActiveId = null;
+    timelineHoverId = null;
+    timelineById = new Map();
 }
 
 async function ensureSheetData() {
@@ -438,6 +489,7 @@ function syncTimelineCats() {
     for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (timelineCats.querySelectorAll('[data-tl-cat]'))) {
         button.setAttribute('aria-pressed', String(button.dataset.tlCat === timelineCategory));
     }
+    if (timelineNle) timelineNle.dataset.tlCat = timelineCategory;
 }
 
 function syncTimelineChip() {
@@ -499,67 +551,169 @@ function timelineDetailHtml(event) {
     return `<span class="timeline-detail-action">${ui.escape(label)}</span>`;
 }
 
+/** @param {ReturnType<typeof buildMatchTimeline>[number] | null | undefined} event */
+function timelineSoulsHtml(event) {
+    const soulsLabel = formatSouls(event?.souls);
+    if (soulsLabel == null) return `<span class="timeline-souls-empty">—</span>`;
+    return `<span class="timeline-souls-value">${ui.escape(soulsLabel)}</span>`
+        + `<span class="timeline-souls-unit" aria-hidden="true"> souls</span>`;
+}
+
+/**
+ * SVG mark geometry for a circle / diamond / square (attributes only — no style=).
+ * @param {'circle'|'diamond'|'square'} shape
+ * @param {number} x
+ * @param {number} y
+ * @param {number} r
+ */
+function timelineMarkShapeSvg(shape, x, y, r) {
+    if (shape === 'circle') {
+        return `<circle class="timeline-mark-shape" cx="${x}" cy="${y}" r="${r}"></circle>`
+            + `<circle class="timeline-mark-ring" cx="${x}" cy="${y}" r="${r + 2.5}"></circle>`;
+    }
+    if (shape === 'diamond') {
+        const d = `${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`;
+        const rd = r + 2.5;
+        const ring = `${x},${y - rd} ${x + rd},${y} ${x},${y + rd} ${x - rd},${y}`;
+        return `<polygon class="timeline-mark-shape" points="${d}"></polygon>`
+            + `<polygon class="timeline-mark-ring" points="${ring}"></polygon>`;
+    }
+    const s = r * 1.55;
+    const rs = s + 2.5;
+    return `<rect class="timeline-mark-shape" x="${x - s}" y="${y - s}" width="${s * 2}" height="${s * 2}"></rect>`
+        + `<rect class="timeline-mark-ring" x="${x - rs}" y="${y - rs}" width="${rs * 2}" height="${rs * 2}"></rect>`;
+}
+
+/** Move the playhead group via SVG geometry attrs (CSP-safe). */
+function setTimelinePlayheadX(/** @type {number} */ x) {
+    if (!timelinePlayhead) return;
+    const line = timelinePlayhead.querySelector('.timeline-playhead-line');
+    const cap = timelinePlayhead.querySelector('.timeline-playhead-cap');
+    if (line) {
+        line.setAttribute('x1', String(x));
+        line.setAttribute('x2', String(x));
+    }
+    if (cap) {
+        cap.setAttribute('points', `${x},0 ${x - 5},8 ${x + 5},8`);
+    }
+}
+
+/**
+ * @param {ReturnType<typeof buildMatchTimeline>[number] | null} event
+ * @param {'active' | 'preview'} mode
+ */
+function paintTimelineDetail(event, mode) {
+    if (!timelineDetail) return;
+    if (!event) {
+        timelineDetail.hidden = true;
+        timelineDetail.classList.remove('is-preview', 'team-2', 'team-3');
+        return;
+    }
+    const team = event.team === 2 || event.team === 3 ? event.team : 0;
+    timelineDetail.hidden = false;
+    timelineDetail.classList.toggle('is-preview', mode === 'preview');
+    timelineDetail.classList.toggle('team-2', team === 2);
+    timelineDetail.classList.toggle('team-3', team === 3);
+    if (timelineDetailMode) timelineDetailMode.textContent = mode === 'preview' ? 'Preview' : 'Active';
+    if (timelineDetailClock) timelineDetailClock.textContent = ui.clock(event.clock);
+    if (timelineDetailKind) timelineDetailKind.textContent = timelineBadge(event);
+    if (timelineDetailActor) timelineDetailActor.innerHTML = timelinePersonHtml(event.actor);
+    if (timelineDetailBody) timelineDetailBody.innerHTML = timelineDetailHtml(event);
+    if (timelineDetailSouls) timelineDetailSouls.innerHTML = timelineSoulsHtml(event);
+    for (const img of timelineDetail.querySelectorAll('.timeline-avatar')) {
+        wireSheetIconFallback(/** @type {HTMLImageElement} */ (img));
+    }
+}
+
+/**
+ * Pointer → SVG viewBox x (0…TIMELINE_SVG_W), accounting for preserveAspectRatio=none stretch.
+ * @param {PointerEvent | MouseEvent} event
+ */
+function timelinePointerRatio(event) {
+    if (!timelineSvg) return null;
+    const rect = timelineSvg.getBoundingClientRect();
+    if (rect.width <= 0) return null;
+    return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+}
+
 /**
  * @param {number|null|undefined} clock
  * @param {{ rebuild?: boolean }} [opts]
  */
 function paintTimeline(clock, opts = {}) {
-    if (!timelineList || !timelineEmpty) return;
+    if (!timelineSvg || !timelineEmpty) return;
     // Prefer the exact clicked clock (fractional BossKilled) over the floored scrubber second.
     const at = timelineFocusClock ?? (clock == null ? latest() : clock);
     const paint = () => {
         if (opts.rebuild) rebuildTimelineEvents();
         syncTimelineCats();
         syncTimelineChip();
+        const svgW = syncTimelineSvgSize();
+        const startClock = first;
+        const endClock = Math.max(startClock, latest());
         const filtered = filterTimelineEvents(timelineEvents, {
             category: timelineCategory,
             selectedPlayerId: selectedPlayer,
         });
-        const active = activeTimelineEvent(filtered, at);
+        const active = activeTimelineMark(filtered, at, { focusClock: timelineFocusClock });
         timelineActiveId = active?.id ?? null;
+        timelineById = new Map(filtered.map((event) => [event.id, event]));
 
+        // Ruler ticks (SVG geometry attrs).
+        if (timelineRulerLayer) {
+            const ticks = timelineTicks(startClock, endClock);
+            timelineRulerLayer.innerHTML = ticks.map((tick, i) => {
+                const x = clockToRatio(tick.clock, startClock, endClock) * svgW;
+                const anchor = i === 0 ? ' is-start' : (i === ticks.length - 1 ? ' is-end' : '');
+                return `<line class="timeline-tick-line" x1="${x}" y1="16" x2="${x}" y2="22"></line>`
+                    + `<text class="timeline-tick-label${anchor}" x="${x}" y="3">${ui.escape(tick.label)}</text>`;
+            }).join('');
+        }
+
+        // Proportional marks on Objectives / Kills tracks.
+        /** @type {string[]} */
+        const objHtml = [];
+        /** @type {string[]} */
+        const killHtml = [];
+        for (const event of filtered) {
+            const track = timelineTrack(event);
+            const shape = timelineMarkShape(event) ?? (track === 'kills' ? 'circle' : 'square');
+            const x = clockToRatio(event.clock, startClock, endClock) * svgW;
+            const y = track === 'kills' ? TIMELINE_KILL_Y : TIMELINE_OBJ_Y;
+            const team = event.team === 2 || event.team === 3 ? event.team : 0;
+            const activeClass = event.id === timelineActiveId ? ' is-active' : '';
+            const label = `${ui.clock(event.clock)} ${timelineBadge(event)}`;
+            const html = `<g class="timeline-mark team-${team}${activeClass}" data-tl-id="${ui.escape(event.id)}" data-tl-clock="${event.clock}" data-track="${track ?? ''}" role="button" tabindex="-1" aria-label="${ui.escape(label)}" aria-current="${event.id === timelineActiveId ? 'true' : 'false'}">`
+                + timelineMarkShapeSvg(shape, x, y, TIMELINE_MARK_R)
+                + `</g>`;
+            if (track === 'kills') killHtml.push(html);
+            else objHtml.push(html);
+        }
+        if (timelineObjMarks) timelineObjMarks.innerHTML = objHtml.join('');
+        if (timelineKillMarks) timelineKillMarks.innerHTML = killHtml.join('');
+
+        // Live playhead + hit aria.
+        const playX = clockToRatio(at, startClock, endClock) * svgW;
+        setTimelinePlayheadX(playX);
+        if (timelineHit) {
+            timelineHit.setAttribute('aria-valuemin', String(Math.floor(startClock)));
+            timelineHit.setAttribute('aria-valuemax', String(Math.floor(endClock)));
+            timelineHit.setAttribute('aria-valuenow', String(Math.floor(Number(at) || startClock)));
+            timelineHit.setAttribute('aria-valuetext', ui.clock(at));
+        }
+
+        const hoverEvent = timelineHoverId ? (timelineById.get(timelineHoverId) ?? null) : null;
         if (!filtered.length) {
-            timelineList.replaceChildren();
             timelineEmpty.hidden = false;
             timelineEmpty.textContent = timelineEvents.length
                 ? 'No events match this filter.'
                 : 'No timeline events in this recording.';
+            paintTimelineDetail(null, 'active');
             return;
         }
         timelineEmpty.hidden = true;
-        timelineList.innerHTML = filtered.map((event) => {
-            const team = event.team === 2 || event.team === 3 ? event.team : 0;
-            const badge = timelineBadge(event);
-            const activeClass = event.id === timelineActiveId ? ' is-active' : '';
-            const soulsLabel = formatSouls(event.souls);
-            const soulsHtml = soulsLabel != null
-                ? `<span class="timeline-souls-value">${ui.escape(soulsLabel)}</span><span class="timeline-souls-unit" aria-hidden="true"> souls</span>`
-                : `<span class="timeline-souls-empty">—</span>`;
-            return `<li>`
-                + `<button type="button" class="timeline-row team-${team}${activeClass}" data-tl-id="${ui.escape(event.id)}" data-tl-clock="${event.clock}" aria-current="${event.id === timelineActiveId ? 'true' : 'false'}">`
-                + `<span class="timeline-clock">${ui.escape(ui.clock(event.clock))}</span>`
-                + `<span class="timeline-kind">${ui.escape(badge)}</span>`
-                + `<span class="timeline-actor">${timelinePersonHtml(event.actor)}</span>`
-                + `<span class="timeline-detail">${timelineDetailHtml(event)}</span>`
-                + `<span class="timeline-souls">${soulsHtml}</span>`
-                + `</button></li>`;
-        }).join('');
-
-        for (const img of timelineList.querySelectorAll('.timeline-avatar')) {
-            wireSheetIconFallback(/** @type {HTMLImageElement} */ (img));
-        }
-
-        // Keep the active row in view without yanking during scrub.
-        const activeRow = timelineList.querySelector('.timeline-row.is-active');
-        if (activeRow instanceof HTMLElement && timelineScroll) {
-            const rowTop = activeRow.offsetTop;
-            const rowBottom = rowTop + activeRow.offsetHeight;
-            const viewTop = timelineScroll.scrollTop;
-            const viewBottom = viewTop + timelineScroll.clientHeight;
-            if (rowTop < viewTop || rowBottom > viewBottom) {
-                activeRow.scrollIntoView({ block: 'nearest' });
-            }
-        }
+        if (hoverEvent) paintTimelineDetail(hoverEvent, 'preview');
+        else paintTimelineDetail(active, 'active');
     };
     if (sheetData.key === sheetCacheKey() && sheetData.players) paint();
     else ensureSheetData().then(paint);
@@ -574,13 +728,29 @@ function setSelectedPlayer(/** @type {number|null} */ id) {
 function jumpToTimelineClock(/** @type {number} */ clock) {
     settle();
     // Map / scrubber / "Map as of" stay on whole seconds; pin the exact event clock so
-    // active-row matching highlights the clicked fractional BossKilled row.
+    // active-mark matching highlights the clicked fractional BossKilled mark.
     const moment = Math.max(first, Math.min(latest(), Math.floor(clock)));
     timelineFocusClock = clock;
     showClock(moment);
     slider.value = String(moment);
     paintTimeline(moment);
     view.at(moment).catch(showError);
+}
+
+/** Seek from a ruler / surface click (proportional clock, no fractional pin). */
+function seekTimelineRatio(/** @type {number} */ ratio) {
+    settle();
+    timelineFocusClock = null;
+    const clock = Math.round(ratioToClock(ratio, first, Math.max(first, latest())));
+    const moment = Math.max(first, Math.min(latest(), clock));
+    showClock(moment);
+    slider.value = String(moment);
+    paintTimeline(moment);
+    view.at(moment).catch(showError);
+}
+
+if (typeof ResizeObserver === 'function' && timelineSvg) {
+    new ResizeObserver(() => paintTimeline(shown)).observe(timelineSvg);
 }
 
 /** @param {HTMLImageElement} img */
@@ -837,12 +1007,56 @@ timelineChipSlot?.addEventListener('click', (event) => {
     setSelectedPlayer(null);
 });
 
-timelineList?.addEventListener('click', (event) => {
-    const button = /** @type {HTMLElement} */ (event.target).closest?.('[data-tl-clock]');
-    if (!(button instanceof HTMLButtonElement)) return;
-    const clock = Number(button.dataset.tlClock);
-    if (!Number.isFinite(clock)) return;
-    jumpToTimelineClock(clock);
+timelineSvg?.addEventListener('pointermove', (event) => {
+    const mark = /** @type {Element | null} */ (
+        /** @type {Element} */ (event.target).closest?.('.timeline-mark')
+    );
+    const nextId = mark instanceof Element ? mark.getAttribute('data-tl-id') : null;
+    if (nextId === timelineHoverId) return;
+    timelineHoverId = nextId;
+    const hoverEvent = nextId ? (timelineById.get(nextId) ?? null) : null;
+    if (hoverEvent) {
+        paintTimelineDetail(hoverEvent, 'preview');
+        return;
+    }
+    const active = timelineActiveId ? (timelineById.get(timelineActiveId) ?? null) : null;
+    paintTimelineDetail(active, 'active');
+});
+
+timelineSvg?.addEventListener('pointerleave', () => {
+    if (timelineHoverId == null) return;
+    timelineHoverId = null;
+    const active = timelineActiveId ? (timelineById.get(timelineActiveId) ?? null) : null;
+    paintTimelineDetail(active, 'active');
+});
+
+timelineSvg?.addEventListener('click', (event) => {
+    const mark = /** @type {Element | null} */ (
+        /** @type {Element} */ (event.target).closest?.('.timeline-mark')
+    );
+    if (mark instanceof Element) {
+        const clock = Number(mark.getAttribute('data-tl-clock'));
+        if (!Number.isFinite(clock)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        jumpToTimelineClock(clock);
+        return;
+    }
+    const ratio = timelinePointerRatio(event);
+    if (ratio == null) return;
+    seekTimelineRatio(ratio);
+});
+
+timelineHit?.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const end = Math.max(first, latest());
+    let next = Math.floor(timelineFocusClock ?? shown);
+    if (event.key === 'ArrowLeft') next = Math.max(first, next - 1);
+    else if (event.key === 'ArrowRight') next = Math.min(end, next + 1);
+    else if (event.key === 'Home') next = first;
+    else next = end;
+    seekTimelineRatio(clockToRatio(next, first, end));
 });
 
 // Map Replay only: hover an alive hero portrait → build + abilities/AP at the drawn scrub clock.

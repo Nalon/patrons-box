@@ -338,7 +338,7 @@ aside p b {
     font-weight: 600;
 }
 
-/* ── Match Timeline (Map Replay only) ─────────────────────────────────── */
+/* ── Match Timeline — horizontal NLE (Map Replay only) ────────────────── */
 .match-timeline {
     border-top: 0;
     overflow-x: clip;
@@ -439,110 +439,221 @@ button.timeline-chip:hover {
     line-height: 1;
 }
 
-/* Shared column tracks: header strip + every row stay vertically aligned. */
-.timeline-cols,
-button.timeline-row {
+.timeline-nle {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.timeline-nle-frame {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    align-items: stretch;
+    min-width: 0;
+    border: 1px solid var(--seam);
+    border-radius: var(--radius);
+    background: var(--chassis);
+    overflow: hidden;
+}
+
+.timeline-gutter {
+    display: grid;
+    grid-template-rows: 22px 43px 43px;
+    border-right: 1px solid var(--seam);
+    background: var(--panel);
+    min-width: 0;
+}
+
+.timeline-gutter-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 10px;
+    color: var(--muted);
+    font-family: var(--label);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    user-select: none;
+    border-top: 1px solid var(--seam);
+}
+
+.timeline-gutter-ruler {
+    border-top: 0;
+}
+
+.timeline-surface {
+    position: relative;
+    min-width: 0;
+    background: var(--well);
+}
+
+.timeline-svg {
+    display: block;
+    width: 100%;
+    height: 108px;
+    overflow: visible;
+}
+
+.timeline-well {
+    fill: var(--well);
+}
+
+.timeline-track-rule {
+    stroke: var(--seam);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.timeline-tick-line {
+    stroke: var(--seam-strong);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.55;
+}
+
+.timeline-tick-label {
+    fill: var(--muted);
+    font-family: var(--mono, var(--font));
+    font-size: 10px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    text-anchor: middle;
+    dominant-baseline: hanging;
+    pointer-events: none;
+}
+
+.timeline-tick-label.is-start {
+    text-anchor: start;
+}
+
+.timeline-tick-label.is-end {
+    text-anchor: end;
+}
+
+.timeline-mark {
+    cursor: pointer;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 80ms ease, opacity 80ms ease;
+}
+
+.timeline-mark > .timeline-mark-shape {
+    stroke: color-mix(in srgb, var(--panel) 55%, #000);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.timeline-mark.team-2 > .timeline-mark-shape {
+    fill: var(--team-2);
+}
+
+.timeline-mark.team-3 > .timeline-mark-shape {
+    fill: var(--team-3);
+}
+
+.timeline-mark.team-0 > .timeline-mark-shape {
+    fill: color-mix(in srgb, var(--text) 72%, var(--muted));
+}
+
+.timeline-mark:hover {
+    transform: scale(1.28);
+}
+
+.timeline-mark:hover > .timeline-mark-shape {
+    filter: brightness(1.18);
+}
+
+.timeline-mark.is-active > .timeline-mark-ring {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 1.75;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.95;
+}
+
+.timeline-mark:not(.is-active) > .timeline-mark-ring {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 1.75;
+}
+
+.timeline-playhead {
+    pointer-events: none;
+}
+
+.timeline-playhead-line {
+    stroke: var(--accent);
+    stroke-width: 1.75;
+    vector-effect: non-scaling-stroke;
+}
+
+.timeline-playhead-cap {
+    fill: var(--accent);
+}
+
+.timeline-hit {
+    cursor: crosshair;
+    pointer-events: all;
+}
+
+/* Category filter: mute / hide the filtered-out track cleanly. */
+.timeline-nle[data-tl-cat="kill"] .timeline-gutter-cell[data-track="objectives"],
+.timeline-nle[data-tl-cat="objective"] .timeline-gutter-cell[data-track="kills"] {
+    opacity: 0.35;
+}
+
+.timeline-nle[data-tl-cat="kill"] .timeline-marks[data-track="objectives"],
+.timeline-nle[data-tl-cat="objective"] .timeline-marks[data-track="kills"] {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* Aligned event detail bar under the tracks. */
+.timeline-detail {
     --tl-time: 48px;
     --tl-badge: 84px;
     --tl-actor: minmax(150px, 1.1fr);
     --tl-detail: minmax(200px, 1.6fr);
     --tl-souls: 88px;
-    --tl-gap: 8px 10px;
-    --tl-pad: 6px 10px;
+    --tl-mode: 64px;
     display: grid;
-    grid-template-columns: var(--tl-time) var(--tl-badge) var(--tl-actor) var(--tl-detail) var(--tl-souls);
+    grid-template-columns: var(--tl-mode) var(--tl-time) var(--tl-badge) var(--tl-actor) var(--tl-detail) var(--tl-souls);
     align-items: center;
-    gap: var(--tl-gap);
-    padding: var(--tl-pad);
+    gap: 8px 10px;
+    padding: 8px 10px;
     min-width: 0;
     box-sizing: border-box;
-}
-
-.timeline-cols {
-    margin: 0 0 4px;
-    /* Match #timelineScroll (1px) + .timeline-row left inset (2px) so header
-       tracks share the same inner grid origin/width as every row. */
-    border: 1px solid transparent;
-    border-left-width: 3px;
-    border-radius: var(--radius);
-    color: var(--muted);
-    font-family: var(--label);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    line-height: 1.2;
-    text-transform: uppercase;
-    user-select: none;
-}
-
-.timeline-col-souls {
-    text-align: right;
-}
-
-.timeline-scroll {
-    max-height: min(280px, 36vh);
-    overflow: auto;
     border: 1px solid var(--seam);
     border-radius: var(--radius);
-    background: var(--chassis);
-    min-width: 0;
-}
-
-.timeline-list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    min-width: 0;
-}
-
-.timeline-list > li {
-    min-width: 0;
-    border-bottom: 1px solid var(--seam);
-}
-
-.timeline-list > li:last-child {
-    border-bottom: 0;
-}
-
-/* Override report.css button centering for dense scannable rows. */
-button.timeline-row {
-    width: 100%;
-    min-height: 0;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-    border-left: 2px solid transparent;
     background: var(--panel);
-    box-shadow: none;
-    color: inherit;
-    font: inherit;
     font-variant-numeric: tabular-nums;
-    text-align: left;
-    white-space: normal;
-    cursor: pointer;
 }
 
-button.timeline-row:hover {
+.timeline-detail.is-preview {
+    border-color: var(--seam-strong);
     background: var(--raised);
 }
 
-button.timeline-row.is-active,
-button.timeline-row[aria-current="true"] {
-    border-left-color: var(--team, var(--accent));
-    background: var(--team-field, var(--accent-surface));
-}
-
-button.timeline-row.team-2 {
-    --team: var(--team-2);
-}
-
-button.timeline-row.team-3 {
-    --team: var(--team-3);
-}
-
-.timeline-clock {
+.timeline-detail-mode {
     color: var(--muted);
+    font-family: var(--label);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1.2;
+}
+
+.timeline-detail.is-preview .timeline-detail-mode {
+    color: var(--accent-text, var(--accent));
+}
+
+.timeline-detail .timeline-clock {
+    color: var(--text);
     font-family: var(--mono, var(--font));
     font-size: 12px;
     font-weight: 600;
@@ -553,11 +664,7 @@ button.timeline-row.team-3 {
     white-space: nowrap;
 }
 
-.timeline-row.is-active .timeline-clock {
-    color: var(--text);
-}
-
-.timeline-kind {
+.timeline-detail .timeline-kind {
     display: block;
     min-width: 0;
     padding: 2px 0;
@@ -573,8 +680,18 @@ button.timeline-row.team-3 {
     white-space: nowrap;
 }
 
+.timeline-detail.team-2 {
+    --team: var(--team-2);
+    --team-text: var(--team-2-text, var(--text));
+}
+
+.timeline-detail.team-3 {
+    --team: var(--team-3);
+    --team-text: var(--team-3-text, var(--text));
+}
+
 .timeline-actor,
-.timeline-detail {
+.timeline-detail-body {
     display: flex;
     align-items: center;
     min-width: 0;
@@ -725,20 +842,27 @@ button.timeline-row.team-3 {
 
 .timeline-empty {
     margin: 0;
-    padding: 18px 12px;
+    padding: 14px 12px;
     text-align: center;
+    border: 1px solid var(--seam);
+    border-radius: var(--radius);
+    background: var(--chassis);
 }
 
 @media (max-width: 900px) {
-    .timeline-cols,
-    button.timeline-row {
+    .timeline-nle-frame {
+        grid-template-columns: 72px minmax(0, 1fr);
+    }
+
+    .timeline-detail {
         --tl-time: 44px;
         --tl-badge: 72px;
         --tl-actor: minmax(120px, 1fr);
         --tl-detail: minmax(140px, 1.3fr);
         --tl-souls: 72px;
-        --tl-gap: 6px 8px;
-        --tl-pad: 6px 8px;
+        --tl-mode: 56px;
+        gap: 6px 8px;
+        padding: 7px 8px;
     }
 
     .timeline-souls-unit {
@@ -747,25 +871,33 @@ button.timeline-row.team-3 {
 }
 
 @media (max-width: 720px) {
-    .timeline-cols {
-        display: none;
+    .timeline-nle-frame {
+        grid-template-columns: 64px minmax(0, 1fr);
     }
 
-    button.timeline-row {
-        grid-template-columns: 3.75em minmax(0, 1fr) auto;
+    .timeline-gutter-cell {
+        padding: 0 6px;
+        font-size: 9px;
+        letter-spacing: 0.05em;
+    }
+
+    .timeline-detail {
+        grid-template-columns: auto minmax(0, 1fr) auto;
         grid-template-areas:
-            "clock kind souls"
-            "clock actor souls"
-            "clock detail souls";
+            "mode clock souls"
+            "mode kind souls"
+            "mode actor souls"
+            "mode detail souls";
         align-items: start;
         gap: 2px 8px;
     }
 
-    .timeline-clock { grid-area: clock; align-self: center; }
-    .timeline-kind { grid-area: kind; }
-    .timeline-actor { grid-area: actor; }
-    .timeline-detail { grid-area: detail; }
-    .timeline-souls {
+    .timeline-detail-mode { grid-area: mode; align-self: center; }
+    .timeline-detail .timeline-clock { grid-area: clock; }
+    .timeline-detail .timeline-kind { grid-area: kind; }
+    .timeline-detail .timeline-actor { grid-area: actor; }
+    .timeline-detail-body { grid-area: detail; }
+    .timeline-detail .timeline-souls {
         grid-area: souls;
         align-self: center;
         flex-direction: column;
