@@ -226,16 +226,13 @@ aside p b {
     color: var(--text);
 }
 
-/* player: match time, the segment under it, then the buttons */
+/* Playback sits in normal flow under the map stage, above Player sheets (not sticky). */
 .playback {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
     display: grid;
     gap: 8px;
     padding-block: 10px 12px;
     border-top: 1px solid var(--seam-strong);
-    border-bottom: 0;
+    border-bottom: 1px solid var(--seam);
     background: var(--panel);
 }
 
@@ -343,10 +340,10 @@ aside p b {
 
 /* ── Player Sheet Grid (Map Replay only) ─────────────────────────────── */
 .player-sheets {
-    --sheet-tile: 28px;
-    --sheet-tile-active: 22px;
+    --sheet-tile: 26px;
+    --sheet-tile-active: 20px;
     --sheet-gap: 2px;
-    border-top: 1px solid var(--seam);
+    border-top: 0;
     overflow-x: clip;
 }
 
@@ -356,7 +353,7 @@ aside p b {
     align-items: baseline;
     justify-content: space-between;
     gap: 4px var(--space-3);
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 
 .sheets-head h2 {
@@ -381,14 +378,14 @@ aside p b {
 .sheet-team {
     min-width: 0;
     background: var(--chassis);
-    padding: 10px 12px 12px;
+    padding: 8px 10px 10px;
 }
 
 .sheet-team > h3 {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 0 0 8px;
+    margin: 0 0 6px;
     color: var(--team-text, var(--text));
     font-family: var(--label);
     font-size: 11px;
@@ -406,20 +403,26 @@ aside p b {
 
 .sheet-list {
     display: grid;
-    gap: 6px;
+    gap: 5px;
     margin: 0;
     padding: 0;
     list-style: none;
     min-width: 0;
 }
 
-.sheet-player {
-    display: grid;
-    gap: 6px;
+/* Override report.css `button` centering — stretch to full card width. */
+button.ps-card,
+button.sheet-player {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 5px;
     width: 100%;
     min-width: 0;
+    min-height: 0;
     margin: 0;
-    padding: 8px 9px 9px;
+    padding: 7px 8px 8px;
     border: 1px solid var(--seam);
     border-radius: var(--radius);
     background: var(--panel);
@@ -428,41 +431,57 @@ aside p b {
     font: inherit;
     font-variant-numeric: tabular-nums;
     text-align: left;
+    white-space: normal;
     cursor: pointer;
 }
 
-.sheet-player:hover {
+button.ps-card:hover,
+button.sheet-player:hover {
     background: var(--raised);
     border-color: var(--seam-strong);
 }
 
-.sheet-player.is-selected,
-.sheet-player[aria-pressed="true"] {
+button.ps-card.is-selected,
+button.ps-card[aria-pressed="true"],
+button.sheet-player.is-selected,
+button.sheet-player[aria-pressed="true"] {
     border-color: var(--team-border, var(--accent-text));
     background: var(--team-field, var(--accent-surface));
     box-shadow: inset 0 0 0 1px var(--team-border, var(--accent));
 }
 
-.sheet-player.is-dead {
+button.ps-card.is-dead,
+button.sheet-player.is-dead {
     opacity: 0.72;
 }
 
-.sheet-player.is-dead .sheet-hero {
+button.ps-card.is-dead .sheet-hero {
     filter: grayscale(0.55);
     opacity: 0.75;
 }
 
-.sheet-id {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
+/* Top: identity left, compact souls right */
+.ps-top {
+    display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
+    width: 100%;
     min-width: 0;
 }
 
+.ps-id {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
 .sheet-hero {
-    width: 28px;
-    height: 28px;
+    flex: none;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     box-shadow: 0 0 0 2px var(--team, var(--seam-strong));
     object-fit: cover;
@@ -470,11 +489,12 @@ aside p b {
 }
 
 .sheet-hero-fallback {
+    flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     background: var(--key);
     box-shadow: 0 0 0 2px var(--team, var(--seam-strong));
@@ -486,6 +506,7 @@ aside p b {
 
 .sheet-names {
     min-width: 0;
+    flex: 1 1 auto;
 }
 
 .sheet-names > strong,
@@ -497,73 +518,31 @@ aside p b {
 }
 
 .sheet-names > strong {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.2;
 }
 
 .sheet-names > span {
     color: var(--muted);
-    font-size: 11px;
-    line-height: 1.3;
+    font-size: 10px;
+    line-height: 1.25;
 }
 
 .sheet-dead-badge {
     flex: none;
     color: var(--danger);
     font-family: var(--label);
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
 }
 
-.sheet-health {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.sheet-health progress {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 8px;
-    border: 1px solid var(--seam);
-    border-radius: 2px;
-    background: var(--well);
-    overflow: hidden;
-}
-
-.sheet-health progress::-webkit-progress-bar {
-    background: var(--well);
-}
-
-.sheet-health progress::-webkit-progress-value {
-    background: var(--good);
-}
-
-.sheet-health progress::-moz-progress-bar {
-    background: var(--good);
-}
-
-.sheet-player.is-dead .sheet-health progress::-webkit-progress-value,
-.sheet-player.is-dead .sheet-health progress::-moz-progress-bar {
-    background: var(--danger);
-}
-
-.sheet-health-num {
-    color: var(--muted);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.sheet-souls {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.ps-souls {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
     gap: 1px;
     border: 1px solid var(--seam);
     border-radius: var(--radius);
@@ -571,45 +550,100 @@ aside p b {
     background: var(--seam);
 }
 
-.sheet-soul {
-    min-width: 0;
-    padding: 4px 6px 5px;
+.ps-soul {
+    min-width: 3.4em;
+    padding: 3px 6px 4px;
     background: var(--well);
+    text-align: right;
 }
 
-.sheet-soul > span {
+.ps-soul > span {
     display: block;
     color: var(--muted);
     font-family: var(--label);
-    font-size: 9px;
+    font-size: 8px;
     font-weight: 600;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     line-height: 1.2;
 }
 
-.sheet-soul > b {
+.ps-soul > b {
     display: block;
-    margin-top: 1px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.2;
     white-space: nowrap;
 }
 
-.sheet-build {
+/* Health: full-width bar + readout */
+.ps-health {
     display: grid;
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.ps-health progress {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 7px;
+    border: 1px solid var(--seam);
+    border-radius: 2px;
+    background: var(--well);
+    overflow: hidden;
+}
+
+.ps-health progress::-webkit-progress-bar {
+    background: var(--well);
+}
+
+.ps-health progress::-webkit-progress-value {
+    background: var(--good);
+}
+
+.ps-health progress::-moz-progress-bar {
+    background: var(--good);
+}
+
+.ps-card.is-dead .ps-health progress::-webkit-progress-value,
+.ps-card.is-dead .ps-health progress::-moz-progress-bar {
+    background: var(--danger);
+}
+
+.ps-health-num {
+    color: var(--muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-align: right;
+}
+
+/* Bottom: abilities | items across full width */
+.ps-bottom {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.ps-abilities {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
     min-width: 0;
 }
 
 .sheet-abilities {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: repeat(4, var(--sheet-tile));
+    gap: 3px;
     min-width: 0;
 }
 
@@ -634,14 +668,14 @@ aside p b {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    min-height: 10px;
+    gap: 2px;
+    min-height: 8px;
 }
 
 .sheet-ability-locked {
     color: var(--muted);
     font-family: var(--label);
-    font-size: 8px;
+    font-size: 7px;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -653,8 +687,8 @@ aside p b {
 }
 
 .sheet-pips > i {
-    width: 4px;
-    height: 4px;
+    width: 3px;
+    height: 3px;
     border-radius: 1px;
     background: var(--seam-strong);
     opacity: 0.35;
@@ -668,28 +702,36 @@ aside p b {
 }
 
 .sheet-ap {
-    grid-column: 1 / -1;
     color: var(--muted);
     font-family: var(--label);
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+    line-height: 1.2;
 }
 
 .sheet-ap > b {
-    margin-left: 4px;
+    margin-left: 3px;
     color: var(--accent-text);
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 10px;
     letter-spacing: 0;
     text-transform: none;
+}
+
+.ps-items {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .sheet-items {
     display: flex;
     align-items: flex-start;
-    gap: 6px;
+    gap: 5px;
     min-width: 0;
     overflow: hidden;
 }
@@ -739,7 +781,7 @@ aside p b {
     margin-bottom: 2px;
     color: var(--muted);
     font-family: var(--label);
-    font-size: 9px;
+    font-size: 8px;
     font-weight: 600;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -823,6 +865,7 @@ aside p b {
     display: inline-flex;
 }
 
+/* CD shade + timer; charge pill is always top-right with reserved clear space. */
 .sheet-cd {
     position: absolute;
     inset: 0;
@@ -843,30 +886,47 @@ aside p b {
 .sheet-cd-label {
     position: relative;
     z-index: 1;
-    color: var(--text);
-    font-family: var(--mono, var(--font));
-    font-size: 9px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-}
-
-.sheet-charge {
-    position: absolute;
-    right: 1px;
-    bottom: 1px;
-    z-index: 2;
-    min-width: 10px;
-    padding: 0 2px;
-    border-radius: 2px;
-    background: var(--chassis);
+    max-width: calc(100% - 2px);
+    padding: 0 1px;
     color: var(--text);
     font-family: var(--mono, var(--font));
     font-size: 8px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    line-height: 1.2;
+    line-height: 1;
     text-align: center;
+}
+
+.sheet-charge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    min-width: 9px;
+    padding: 0 2px;
+    border: 1px solid var(--seam-strong);
+    border-radius: 2px;
+    background: var(--chassis);
+    color: var(--text);
+    font-family: var(--mono, var(--font));
+    font-size: 7px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    text-align: center;
+}
+
+/* When both CD + charge show: timer sits bottom-center; charge keeps top-right. */
+.sheet-tile:has(.sheet-charge) .sheet-cd,
+.sheet-tile.has-cd:has(.sheet-charge) .sheet-cd {
+    place-items: end center;
+    padding: 0 0 1px;
+    /* Reserve the top strip so the label never enters the charge pill. */
+    align-content: end;
+}
+
+.sheet-tile:has(.sheet-charge) .sheet-cd-label {
+    margin-top: 9px;
 }
 
 @media (max-width: 900px) {
@@ -875,22 +935,31 @@ aside p b {
     }
 
     .player-sheets {
-        --sheet-tile: 26px;
-        --sheet-tile-active: 20px;
+        --sheet-tile: 24px;
+        --sheet-tile-active: 18px;
     }
 }
 
 @media (max-width: 560px) {
     .player-sheets {
         --sheet-tile: 22px;
-        --sheet-tile-active: 18px;
+        --sheet-tile-active: 16px;
     }
 
-    .sheet-souls {
+    .ps-top {
+        flex-wrap: wrap;
+    }
+
+    .ps-bottom {
         grid-template-columns: 1fr;
     }
 
-    .sheet-items {
-        flex-wrap: wrap;
+    .ps-souls {
+        width: 100%;
+    }
+
+    .ps-soul {
+        flex: 1 1 0;
+        text-align: left;
     }
 }

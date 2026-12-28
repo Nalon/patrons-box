@@ -383,11 +383,16 @@ function wireSheetIconFallback(img) {
 /**
  * @param {{ remaining: number|null, onCooldown: boolean, charges: number|null, chargeRemaining: number|null, recharging: boolean, cooldownStart: number|null, cooldownEnd: number|null }} timer
  */
-function tileTimerHtml(timer) {
+/**
+ * @param {{ remaining: number|null, onCooldown: boolean, charges: number|null, chargeRemaining: number|null, recharging: boolean, cooldownStart: number|null, cooldownEnd: number|null }} timer
+ * @returns {{ html: string, hasCd: boolean }}
+ */
+function tileTimerParts(timer) {
     const parts = [];
     const label = timer.onCooldown
         ? formatCooldown(timer.remaining)
         : (timer.recharging && (timer.charges === 0 || timer.charges == null) ? formatCooldown(timer.chargeRemaining) : null);
+    const hasCd = !!label;
     if (label) {
         let pct = 100;
         if (timer.onCooldown && timer.cooldownEnd != null && timer.cooldownStart != null) {
@@ -407,11 +412,11 @@ function tileTimerHtml(timer) {
     if (timer.charges != null) {
         parts.push(`<span class="sheet-charge">${ui.escape(String(timer.charges))}</span>`);
     }
-    return parts.join('');
+    return { html: parts.join(''), hasCd };
 }
 
-/** @param {{ id: number, name: string, slot?: string }} item @param {string} [extraClass] @param {string} [timerHtml] */
-function sheetTileHtml(item, extraClass = '', timerHtml = '') {
+/** @param {{ id: number, name: string, slot?: string }} item @param {string} [extraClass] @param {{ html: string, hasCd: boolean }} [timer] */
+function sheetTileHtml(item, extraClass = '', timer = { html: '', hasCd: false }) {
     const slot = item.slot === 'weapon' || item.slot === 'vitality' || item.slot === 'spirit' ? item.slot : 'other';
     const label = ui.escape(item.name || 'Item');
     const initial = ui.escape((String(item.name || '?').trim().charAt(0) || '?').toUpperCase());
@@ -419,8 +424,8 @@ function sheetTileHtml(item, extraClass = '', timerHtml = '') {
     const icon = src
         ? `<span class="sheet-tile-icon"><img src="${src}" alt="" decoding="async"><span class="sheet-tile-fallback" hidden aria-hidden="true">${initial}</span></span>`
         : `<span class="sheet-tile-icon sheet-tile-fallback" aria-hidden="true">${initial}</span>`;
-    const cls = ['sheet-tile', `is-${slot}`, extraClass].filter(Boolean).join(' ');
-    return `<li class="${cls}" title="${label}" aria-label="${label}">${icon}${timerHtml}</li>`;
+    const cls = ['sheet-tile', `is-${slot}`, timer.hasCd ? 'has-cd' : '', extraClass].filter(Boolean).join(' ');
+    return `<li class="${cls}" title="${label}" aria-label="${label}">${icon}${timer.html}</li>`;
 }
 
 function emptySheetTile(extraClass = '') {
@@ -453,8 +458,7 @@ function sheetItemsHtml(build, states, clock) {
     const mainHtml = cells.map((item, i) => {
         if (locked.has(i)) return lockedSheetTile();
         if (!item) return emptySheetTile();
-        const timer = itemTimerAt(item, states, clock);
-        return sheetTileHtml(item, '', tileTimerHtml(timer));
+        return sheetTileHtml(item, '', tileTimerParts(itemTimerAt(item, states, clock)));
     }).join('');
 
     const maxActive = build.maxActiveSlots === 5 ? 5 : 4;
@@ -463,8 +467,7 @@ function sheetItemsHtml(build, states, clock) {
     const activeHtml = Array.from({ length: maxActive }, (_, i) => {
         const item = actives[i];
         if (!item) return emptySheetTile('is-active');
-        const timer = itemTimerAt(item, states, clock);
-        return sheetTileHtml(item, 'is-active', tileTimerHtml(timer));
+        return sheetTileHtml(item, 'is-active', tileTimerParts(itemTimerAt(item, states, clock)));
     }).join('');
 
     let holiday = '';
@@ -473,15 +476,14 @@ function sheetItemsHtml(build, states, clock) {
         const giftHtml = Array.from({ length: 4 }, (_, i) => {
             const item = gifts[i];
             if (!item) return emptySheetTile('is-holiday');
-            const timer = itemTimerAt(item, states, clock);
-            return sheetTileHtml(item, 'is-holiday', tileTimerHtml(timer));
+            return sheetTileHtml(item, 'is-holiday', tileTimerParts(itemTimerAt(item, states, clock)));
         }).join('');
         holiday = `<div class="sheet-holiday"><span>Holiday</span><ul class="sheet-holiday-row">${giftHtml}</ul></div>`;
     }
 
-    return `<div class="sheet-items"><ul class="sheet-main">${mainHtml}</ul>`
+    return `<div class="ps-items"><div class="sheet-items"><ul class="sheet-main">${mainHtml}</ul>`
         + `<div class="sheet-items-rule" aria-hidden="true"></div>`
-        + `<ul class="${activeClass}">${activeHtml}</ul></div>${holiday}`;
+        + `<ul class="${activeClass}">${activeHtml}</ul></div>${holiday}</div>`;
 }
 
 /**
@@ -512,12 +514,13 @@ function sheetAbilitiesHtml(build, states, clock, ultFallback) {
         const meta = locked
             ? '<span class="sheet-ability-locked">Locked</span>'
             : `<span class="sheet-pips" data-tier="${ab.tier}" aria-label="Tier ${ab.tier}"><i></i><i></i><i></i></span>`;
+        const cd = tileTimerParts(timer);
         return `<div class="sheet-ability${locked ? ' is-locked' : ''}" title="${ui.escape(ab.name)}">`
-            + `<span class="sheet-tile">${icon}${tileTimerHtml(timer)}</span>`
+            + `<span class="sheet-tile${cd.hasCd ? ' has-cd' : ''}">${icon}${cd.html}</span>`
             + `<span class="sheet-ability-meta">${meta}</span></div>`;
     }).join('');
-    return `<div class="sheet-abilities">${slots}</div>`
-        + `<div class="sheet-ap">AP <b>${ui.escape(String(build.totalApSpent ?? 0))}</b></div>`;
+    return `<div class="ps-abilities"><div class="sheet-abilities">${slots}</div>`
+        + `<div class="sheet-ap">AP <b>${ui.escape(String(build.totalApSpent ?? 0))}</b></div></div>`;
 }
 
 /**
@@ -552,19 +555,20 @@ function renderPlayerCard(player, clock) {
         : `<span class="sheet-hero-fallback" aria-hidden="true">${ui.escape(heroLabel.charAt(0).toUpperCase())}</span>`;
 
     return `<li>`
-        + `<button type="button" class="sheet-player team-${team}${health.dead ? ' is-dead' : ''}${selected ? ' is-selected' : ''}"`
+        + `<button type="button" class="ps-card sheet-player team-${team}${health.dead ? ' is-dead' : ''}${selected ? ' is-selected' : ''}"`
         + ` data-player-id="${playerId}" aria-pressed="${selected ? 'true' : 'false'}">`
-        + `<div class="sheet-id">${headIcon}<div class="sheet-names"><strong>${ui.escape(name)}</strong>`
+        + `<div class="ps-top">`
+        + `<div class="ps-id">${headIcon}<div class="sheet-names"><strong>${ui.escape(name)}</strong>`
         + `<span>${ui.escape(heroLabel)}</span></div>`
         + `${health.dead ? '<span class="sheet-dead-badge">DEAD</span>' : ''}</div>`
-        + `<div class="sheet-health"><progress value="${health.dead ? 0 : health.health}" max="${Math.max(1, health.maxHealth)}" aria-label="Health"></progress>`
-        + `<span class="sheet-health-num">${ui.escape(hpText)}</span></div>`
-        + `<div class="sheet-souls">`
-        + `<div class="sheet-soul"><span>Total</span><b>${ui.escape(formatSouls(souls.total) ?? dash)}</b></div>`
-        + `<div class="sheet-soul"><span>Unspent</span><b>${ui.escape(formatSouls(souls.unspent) ?? dash)}</b></div>`
-        + `<div class="sheet-soul"><span>Unsecured</span><b>${ui.escape(formatSouls(souls.unsecured) ?? dash)}</b></div>`
-        + `</div>`
-        + `<div class="sheet-build">${sheetAbilitiesHtml(build, states, clock, ultFallback)}${sheetItemsHtml(build, states, clock)}</div>`
+        + `<div class="ps-souls">`
+        + `<div class="ps-soul"><span>Total</span><b>${ui.escape(formatSouls(souls.total) ?? dash)}</b></div>`
+        + `<div class="ps-soul"><span>Unspent</span><b>${ui.escape(formatSouls(souls.unspent) ?? dash)}</b></div>`
+        + `<div class="ps-soul"><span>Unsecured</span><b>${ui.escape(formatSouls(souls.unsecured) ?? dash)}</b></div>`
+        + `</div></div>`
+        + `<div class="ps-health"><progress value="${health.dead ? 0 : health.health}" max="${Math.max(1, health.maxHealth)}" aria-label="Health"></progress>`
+        + `<span class="ps-health-num">${ui.escape(hpText)}</span></div>`
+        + `<div class="ps-bottom">${sheetAbilitiesHtml(build, states, clock, ultFallback)}${sheetItemsHtml(build, states, clock)}</div>`
         + `</button></li>`;
 }
 
