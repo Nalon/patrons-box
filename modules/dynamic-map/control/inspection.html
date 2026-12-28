@@ -75,6 +75,26 @@
                 <button type="button" id="clear" hidden>Whole match</button>
             </div>
         </section>
+        <section class="panel match-timeline" id="matchTimeline" aria-label="Match timeline">
+            <header class="timeline-head">
+                <div class="timeline-title">
+                    <h2>Match timeline</h2>
+                    <p class="muted">Kills, objectives and urn milestones. Click a row to jump the map clock.</p>
+                </div>
+                <div class="timeline-filters">
+                    <div class="segmented timeline-cats" id="timelineCats" role="group" aria-label="Timeline category">
+                        <button type="button" data-tl-cat="all" aria-pressed="true">All</button>
+                        <button type="button" data-tl-cat="kill" aria-pressed="false">Kills</button>
+                        <button type="button" data-tl-cat="objective" aria-pressed="false">Objectives</button>
+                    </div>
+                    <div class="timeline-chip-slot" id="timelineChipSlot" hidden></div>
+                </div>
+            </header>
+            <div class="timeline-scroll" id="timelineScroll">
+                <ol class="timeline-list" id="timelineList"></ol>
+                <p class="timeline-empty muted" id="timelineEmpty" hidden>No events match this filter.</p>
+            </div>
+        </section>
         <section class="panel player-sheets" id="playerSheets" aria-label="Player sheets">
             <header class="sheets-head">
                 <h2>Player sheets</h2>

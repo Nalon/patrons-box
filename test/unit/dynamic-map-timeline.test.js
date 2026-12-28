@@ -1,0 +1,481 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+    GENERIC_OBJECTIVE_LABEL,
+    OBJECTIVE_LABELS,
+    URN_TYPES,
+    activeTimelineEvent,
+    buildMatchTimeline,
+    buildPlayerIndex,
+    filterTimelineEvents,
+    handleToEntityIndex,
+    killEventsFromGameEvents,
+    killEventsFromKills,
+    objectiveEventsFromObjectives,
+    resolveBossKilledLabel,
+    slotToPlayer,
+} from '../../modules/dynamic-map/sources/timeline.js';
+
+const roster = [
+    { player: 1, name: 'Alpha', hero: 'hero_inferno', team: 2 },
+    { player: 2, name: 'Bravo', hero: 'hero_orion', team: 2 },
+    { player: 3, name: 'Charlie', hero: 'hero_viscous', team: 3 },
+    { player: 4, name: 'Delta', hero: 'hero_haze', team: 3 },
+];
+
+const heroName = (hero) => ({
+    hero_inferno: 'Infernus',
+    hero_orion: 'Ivy',
+    hero_viscous: 'Viscous',
+    hero_haze: 'Haze',
+}[hero] ?? null);
+
+test('slotToPlayer maps 0–11 slots to controllers 1–12', () => {
+    assert.equal(slotToPlayer(0), 1);
+    assert.equal(slotToPlayer(11), 12);
+    assert.equal(slotToPlayer(12), 12);
+    assert.equal(slotToPlayer(-1), null);
+    assert.equal(slotToPlayer(null), null);
+});
+
+test('kills stream: who killed whom with ability, souls, assisters, teams', () => {
+    const events = killEventsFromKills([
+        {
+            type: 'kill', tick: 6400, clock: 100,
+            killer: 1, victim: 3, assisters: [2], victimTeam: 3,
+            killerAbility: 'Flame Dash', souls: 420,
+        },
+        {
+            type: 'kill', tick: 12800, clock: 200,
+            killer: null, victim: 1, assisters: [], victimTeam: 2,
+            souls: 100,
+        },
+    ], buildPlayerIndex(null, roster), { heroName });
+
+    assert.equal(events.length, 2);
+    assert.equal(events[0].kind, 'kill');
+    assert.equal(events[0].killer, 1);
+    assert.equal(events[0].victim, 3);
+    assert.deepEqual(events[0].assisters, [2]);
+    assert.deepEqual(events[0].playerIds, [1, 3, 2]);
+    assert.equal(events[0].team, 2);
+    assert.equal(events[0].victimTeam, 3);
+    assert.equal(events[0].killerAbility, 'Flame Dash');
+    assert.equal(events[0].souls, 420);
+    assert.match(events[0].summary, /Infernus killed Viscous/);
+    assert.match(events[0].summary, /Flame Dash/);
+    assert.match(events[0].summary, /420 souls/);
+
+    assert.equal(events[1].killer, null);
+    assert.equal(events[1].team, 3); // opposing of victimTeam 2
+    assert.match(events[1].summary, /Environment killed Infernus/);
+});
+
+test('game_events player_death fallback when kills stream is absent', () => {
+    const gameEvents = [
+        {
+            type: 'game_event', name: 'player_death', tick: 100, clock: 50,
+            data: {
+                userid: 2, // slot → player 3
+                attacker: 0, // slot → player 1
+                assister1controller: 1, // slot → player 2
+                assister2controller: -1,
+                bounty: 200,
+            },
+        },
+        { type: 'game_event', name: 'match_clock', tick: 101, clock: 51, data: {} },
+    ];
+
+    const withFallback = buildMatchTimeline({
+        kills: null,
+        gameEvents,
+        objectives: [],
+        roster,
+        heroName,
+    });
+    assert.equal(withFallback.length, 1);
+    assert.equal(withFallback[0].kind, 'kill');
+    assert.equal(withFallback[0].source, 'game_events');
+    assert.equal(withFallback[0].victim, 3);
+    assert.equal(withFallback[0].killer, 1);
+    assert.deepEqual(withFallback[0].assisters, [2]);
+    assert.deepEqual(withFallback[0].playerIds, [1, 3, 2]);
+
+    // Present (even empty) kills stream must NOT fall back.
+    const emptyKills = buildMatchTimeline({
+        kills: [],
+        gameEvents,
+        objectives: [],
+        roster,
+        heroName,
+    });
+    assert.equal(emptyKills.length, 0);
+
+    // Direct helper.
+    const deaths = killEventsFromGameEvents(gameEvents, buildPlayerIndex(null, roster), { heroName });
+    assert.equal(deaths.length, 1);
+    assert.equal(deaths[0].subtype, 'player_death');
+});
+
+test('BossKilled / MidBossSpawned / deduped objective_state destruction / Urn milestones', () => {
+    const objectives = [
+        // Track entity identity before destroy.
+        {
+            type: 'objective_state', name: 'CNPC_TrooperBoss', entity: 101,
+            clock: 10, tick: 10, m_iTeamNum: 3, m_iHealth: 5000, m_lifeState: 0, m_bDestroyed: false,
+        },
+        {
+            type: 'objective', name: 'BossKilled', clock: 100, tick: 100,
+            data: {
+                entityKilled: 101,
+                entityKilledClassName: 'CNPC_TrooperBoss',
+                objectiveTeam: 3,
+            },
+        },
+        // Same entity objective_state destroy must not double-count.
+        {
+            type: 'objective_state', name: 'CNPC_TrooperBoss', entity: 101,
+            clock: 100.1, tick: 101, m_bDestroyed: true, m_lifeState: 2, m_iHealth: 0,
+        },
+        // objective_state-only Walker (no BossKilled).
+        {
+            type: 'objective_state', name: 'CNPC_Boss_Tier2', entity: 202,
+            clock: 50, tick: 50, m_iTeamNum: 2, m_iHealth: 8000,
+        },
+        {
+            type: 'objective_state', name: 'CNPC_Boss_Tier2', entity: 202,
+            clock: 150, tick: 150, m_bDestroyed: true, m_lifeState: 2,
+        },
+        // Mid Boss spawn + kill.
+        {
+            type: 'objective', name: 'MidBossSpawned', clock: 200, tick: 200, data: {},
+        },
+        {
+            type: 'objective', name: 'BossKilled', clock: 260, tick: 260,
+            data: {
+                entityKilled: 303,
+                entityKilledClassName: 'CNPC_MidBoss',
+                killingTeam: 2,
+            },
+        },
+        // Urn milestones.
+        { type: 'urn_spawn', clock: 300, tick: 300, carrier: null, carrierTeam: null, currencyValue: 1500 },
+        { type: 'urn_pickup', clock: 310, tick: 310, carrier: 1, carrierTeam: 2, currencyValue: 1500 },
+        { type: 'urn_drop', clock: 320, tick: 320, carrier: 1, carrierTeam: 2, carrierDied: true, previousCarrier: 1 },
+        { type: 'urn_steal', clock: 330, tick: 330, carrier: 3, carrierTeam: 3, previousCarrier: 1, previousTeam: 2 },
+        { type: 'urn_deliver', clock: 340, tick: 340, carrier: 3, carrierTeam: 3, currencyValue: 1500 },
+        { type: 'urn_expire', clock: 400, tick: 400, carrier: 2, carrierTeam: 2, currencyValue: 900 },
+        // Noise: BossDamaged must be ignored.
+        { type: 'objective', name: 'BossDamaged', clock: 120, tick: 120, data: { objectiveTeam: 3 } },
+    ];
+
+    const events = objectiveEventsFromObjectives(objectives, buildPlayerIndex(null, roster), { heroName });
+    const subtypes = events.map((e) => e.subtype);
+    assert.ok(subtypes.includes('BossKilled'));
+    assert.ok(subtypes.includes('objective_state'));
+    assert.ok(subtypes.includes('MidBossSpawned'));
+    assert.ok(subtypes.includes('urn_spawn'));
+    assert.ok(subtypes.includes('urn_pickup'));
+    assert.ok(subtypes.includes('urn_drop'));
+    assert.ok(subtypes.includes('urn_steal'));
+    assert.ok(subtypes.includes('urn_deliver'));
+    assert.ok(subtypes.includes('urn_expire'));
+
+    const guardian = events.find((e) => e.entityClass === 'CNPC_TrooperBoss');
+    assert.ok(guardian);
+    assert.equal(guardian.objectiveLabel, 'Guardian');
+    assert.equal(guardian.ownerTeam, 3);
+    assert.equal(guardian.team, 2); // taking team
+    assert.equal(guardian.subtype, 'BossKilled');
+    // Only one Guardian destroy (BossKilled wins; state ignored).
+    assert.equal(events.filter((e) => e.entityClass === 'CNPC_TrooperBoss').length, 1);
+
+    const walker = events.find((e) => e.entityClass === 'CNPC_Boss_Tier2');
+    assert.ok(walker);
+    assert.equal(walker.subtype, 'objective_state');
+    assert.equal(walker.objectiveLabel, 'Walker');
+    assert.equal(walker.ownerTeam, 2);
+    assert.equal(walker.team, 3);
+
+    const midSpawn = events.find((e) => e.subtype === 'MidBossSpawned');
+    assert.equal(midSpawn.summary, 'Mid Boss spawned');
+
+    const midKill = events.find((e) => e.entityClass === 'CNPC_MidBoss' && e.subtype === 'BossKilled');
+    assert.equal(midKill.team, 2);
+
+    const pickup = events.find((e) => e.subtype === 'urn_pickup');
+    assert.deepEqual(pickup.playerIds, [1]);
+    assert.equal(pickup.carrier, 1);
+    assert.equal(pickup.carrierTeam, 2);
+    assert.equal(pickup.team, 2);
+
+    const drop = events.find((e) => e.subtype === 'urn_drop');
+    assert.match(drop.summary, /carrier died/);
+
+    assert.equal(OBJECTIVE_LABELS.CNPC_BarrackBoss, 'Base Guardian');
+    assert.equal(OBJECTIVE_LABELS.CCitadel_Destroyable_Building, 'Shrine');
+    assert.equal(OBJECTIVE_LABELS.CNPC_Boss_Tier3, 'Patron');
+    assert.ok(URN_TYPES.urn_expire);
+});
+
+test('category + player filtering (killer / victim / assister / carrier)', () => {
+    const events = buildMatchTimeline({
+        kills: [
+            {
+                type: 'kill', tick: 1, clock: 10,
+                killer: 1, victim: 3, assisters: [2], victimTeam: 3, souls: 100,
+            },
+            {
+                type: 'kill', tick: 2, clock: 20,
+                killer: 4, victim: 2, assisters: [], victimTeam: 2, souls: 80,
+            },
+        ],
+        objectives: [
+            { type: 'urn_pickup', clock: 30, tick: 3, carrier: 1, carrierTeam: 2 },
+            {
+                type: 'objective', name: 'BossKilled', clock: 40, tick: 4,
+                data: { entityKilled: 9, entityKilledClassName: 'CNPC_TrooperBoss', objectiveTeam: 3 },
+            },
+        ],
+        roster,
+        heroName,
+    });
+
+    assert.equal(filterTimelineEvents(events, { category: 'all' }).length, 4);
+    assert.equal(filterTimelineEvents(events, { category: 'kill' }).length, 2);
+    assert.equal(filterTimelineEvents(events, { category: 'objective' }).length, 2);
+
+    // Killer.
+    assert.equal(filterTimelineEvents(events, { selectedPlayerId: 1 }).length, 2); // kill + urn
+    // Victim.
+    assert.equal(filterTimelineEvents(events, { category: 'kill', selectedPlayerId: 3 }).length, 1);
+    // Assister.
+    assert.equal(filterTimelineEvents(events, { selectedPlayerId: 2 }).length, 2); // assist on first + death on second
+    // Carrier.
+    const urnOnly = filterTimelineEvents(events, { category: 'objective', selectedPlayerId: 1 });
+    assert.equal(urnOnly.length, 1);
+    assert.equal(urnOnly[0].subtype, 'urn_pickup');
+
+    // Structure destroy has no playerIds → excluded by player filter.
+    assert.equal(filterTimelineEvents(events, { selectedPlayerId: 99 }).length, 0);
+});
+
+test('activeTimelineEvent finds latest at or before clock', () => {
+    const events = [
+        { id: 'a', clock: 10, tick: 1, kind: 'kill', title: 'A', summary: 'A', playerIds: [], team: 2, subtype: 'kill' },
+        { id: 'b', clock: 20, tick: 2, kind: 'objective', title: 'B', summary: 'B', playerIds: [], team: 3, subtype: 'BossKilled' },
+        { id: 'c', clock: 30, tick: 3, kind: 'kill', title: 'C', summary: 'C', playerIds: [], team: 2, subtype: 'kill' },
+    ];
+    assert.equal(activeTimelineEvent(events, 0), null);
+    assert.equal(activeTimelineEvent(events, 10)?.id, 'a');
+    assert.equal(activeTimelineEvent(events, 25)?.id, 'b');
+    assert.equal(activeTimelineEvent(events, 30)?.id, 'c');
+    assert.equal(activeTimelineEvent(events, 999)?.id, 'c');
+    assert.equal(activeTimelineEvent(events, null)?.id, 'c');
+    assert.equal(activeTimelineEvent([], 10), null);
+});
+
+test('activeTimelineEvent includes fractional events for integer scrubber seeks', () => {
+    // Real BossKilled clocks: 9:45 = 585.265625, 10:09 = 609.40625.
+    const events = [
+        {
+            id: 'obj-933', clock: 573.0, tick: 1, kind: 'objective', title: 'Objective',
+            summary: 'Objective destroyed', playerIds: [], team: 2, subtype: 'BossKilled',
+        },
+        {
+            id: 'obj-945', clock: 585.265625, tick: 2, kind: 'objective', title: 'Objective',
+            summary: 'Objective destroyed', playerIds: [], team: 2, subtype: 'BossKilled',
+        },
+        {
+            id: 'urn-1000', clock: 600.0, tick: 3, kind: 'objective', title: 'Urn spawn',
+            summary: 'Urn spawn', playerIds: [], team: null, subtype: 'urn_spawn',
+        },
+        {
+            id: 'obj-1009', clock: 609.40625, tick: 4, kind: 'objective', title: 'Objective',
+            summary: 'Objective destroyed', playerIds: [], team: 3, subtype: 'BossKilled',
+        },
+    ];
+
+    // Exact fractional seek (row click pin) → that row, not the prior one.
+    assert.equal(activeTimelineEvent(events, 585.265625)?.id, 'obj-945');
+    assert.equal(activeTimelineEvent(events, 609.40625)?.id, 'obj-1009');
+
+    // Integer scrubber / floored view.at second → same displayed second's event.
+    assert.equal(activeTimelineEvent(events, 585)?.id, 'obj-945');
+    assert.equal(activeTimelineEvent(events, 609)?.id, 'obj-1009');
+
+    // Just before the fractional event (fractional seek) still prefers the prior row.
+    assert.equal(activeTimelineEvent(events, 585.0)?.id, 'obj-945'); // integer 585 inclusive
+    assert.equal(activeTimelineEvent(events, 585.265624)?.id, 'obj-933');
+
+    // Two fractional events in the same second: exact ordering when clock is fractional.
+    const sameSecond = [
+        {
+            id: 'early', clock: 585.1, tick: 1, kind: 'objective', title: 'Objective',
+            summary: 'Objective destroyed', playerIds: [], team: 2, subtype: 'BossKilled',
+        },
+        {
+            id: 'late', clock: 585.9, tick: 2, kind: 'objective', title: 'Shrine',
+            summary: 'Shrine destroyed', playerIds: [], team: 2, subtype: 'objective_state',
+        },
+    ];
+    assert.equal(activeTimelineEvent(sameSecond, 585.1)?.id, 'early');
+    assert.equal(activeTimelineEvent(sameSecond, 585.5)?.id, 'early');
+    assert.equal(activeTimelineEvent(sameSecond, 585.9)?.id, 'late');
+    // Integer scrubber second highlights the latest event in that second.
+    assert.equal(activeTimelineEvent(sameSecond, 585)?.id, 'late');
+});
+
+test('empty / partial-match soft-fail', () => {
+    assert.deepEqual(buildMatchTimeline({}), []);
+    assert.deepEqual(buildMatchTimeline({ kills: null, objectives: null, gameEvents: null }), []);
+    assert.deepEqual(buildMatchTimeline({ kills: [], objectives: [], gameEvents: [] }), []);
+    // Rows without clock are skipped.
+    assert.deepEqual(buildMatchTimeline({
+        kills: [{ type: 'kill', tick: 1, victim: 1, killer: 2, assisters: [] }],
+        objectives: [{ type: 'urn_spawn', tick: 2 }],
+    }), []);
+    // Unknown objective noise ignored.
+    assert.deepEqual(buildMatchTimeline({
+        objectives: [
+            { type: 'objective', name: 'BossDamaged', clock: 1, tick: 1, data: {} },
+            { type: 'objective_state', name: 'CNPC_Trooper', entity: 1, clock: 2, tick: 2, m_bDestroyed: true },
+        ],
+    }), []);
+});
+
+test('buildMatchTimeline merges kills + objectives chronologically', () => {
+    const events = buildMatchTimeline({
+        kills: [
+            { type: 'kill', tick: 200, clock: 20, killer: 1, victim: 3, assisters: [], victimTeam: 3 },
+        ],
+        objectives: [
+            { type: 'urn_spawn', tick: 100, clock: 10, carrier: null, carrierTeam: null },
+            {
+                type: 'objective', name: 'BossKilled', tick: 300, clock: 30,
+                data: { entityKilled: 1, entityKilledClassName: 'CNPC_Boss_Tier3', objectiveTeam: 3 },
+            },
+        ],
+        roster,
+        heroName,
+    });
+    assert.deepEqual(events.map((e) => e.kind), ['objective', 'kill', 'objective']);
+    assert.deepEqual(events.map((e) => e.clock), [10, 20, 30]);
+    assert.equal(events[2].objectiveLabel, 'Patron');
+});
+
+test('real-shaped BossKilled with numeric entityKilledClass is never dropped', () => {
+    // Mirrors unmodified extract/standard/objectives.jsonl.zst rows: numeric class, no className,
+    // entityKilled handles that often have no matching objective_state row.
+    const objectives = [
+        {
+            type: 'objective', name: 'BossKilled', clock: 120, tick: 7680,
+            data: { entityKilled: 8210176, entityKilledClass: 30, objectiveTeam: 3, killingTeam: 2 },
+        },
+        {
+            type: 'objective', name: 'BossKilled', clock: 340, tick: 21760,
+            data: { entityKilled: 4523775, entityKilledClass: 5, objectiveTeam: 2, killingTeam: 3 },
+        },
+        {
+            type: 'objective', name: 'BossKilled', clock: 500, tick: 32000,
+            data: { entityKilled: 6261501, entityKilledClass: 28, objectiveTeam: 3, killingTeam: 2 },
+        },
+        {
+            // Unknown numeric class id — still must render with the generic fallback.
+            type: 'objective', name: 'BossKilled', clock: 677, tick: 43328,
+            data: { entityKilled: 13518657, entityKilledClass: 999, objectiveTeam: 2, killingTeam: 3 },
+        },
+    ];
+
+    const events = objectiveEventsFromObjectives(objectives, buildPlayerIndex(null, roster), { heroName });
+    assert.equal(events.length, 4, 'every numeric BossKilled row must render');
+    for (const event of events) {
+        assert.equal(event.kind, 'objective');
+        assert.equal(event.subtype, 'BossKilled');
+        assert.equal(event.objectiveLabel, GENERIC_OBJECTIVE_LABEL);
+        assert.equal(event.title, GENERIC_OBJECTIVE_LABEL);
+        assert.equal(event.summary, `${GENERIC_OBJECTIVE_LABEL} destroyed`);
+        assert.equal(event.entityClass, null);
+        assert.ok(event.ownerTeam === 2 || event.ownerTeam === 3);
+        assert.ok(event.team === 2 || event.team === 3);
+    }
+    assert.equal(events[0].ownerTeam, 3);
+    assert.equal(events[0].team, 2);
+    assert.equal(events[1].ownerTeam, 2);
+    assert.equal(events[1].team, 3);
+
+    // Helper itself never returns null for numeric-only class.
+    assert.equal(
+        resolveBossKilledLabel({ name: 'BossKilled', data: { entityKilledClass: 30 } }),
+        GENERIC_OBJECTIVE_LABEL,
+    );
+    assert.ok(Number.isInteger(handleToEntityIndex(8210176)));
+});
+
+test('numeric BossKilled + objective_state at same clock collapses to specific Shrine label', () => {
+    // 11:17 = 677s — real-shaped BossKilled (numeric class, orphan handle) coincides with
+    // a Shrine objective_state destruction for the same owner team.
+    const clock = 677;
+    const objectives = [
+        {
+            type: 'objective_state', name: 'CCitadel_Destroyable_Building', entity: 42,
+            clock: clock - 30, tick: 100, m_iTeamNum: 3, m_bDestroyed: false, m_lifeState: 0,
+        },
+        {
+            type: 'objective', name: 'BossKilled', clock, tick: 43328,
+            data: {
+                entityKilled: 8210176, // handle with no matching objective_state entity index
+                entityKilledClass: 30,
+                objectiveTeam: 3,
+                killingTeam: 2,
+            },
+        },
+        {
+            type: 'objective_state', name: 'CCitadel_Destroyable_Building', entity: 42,
+            clock: clock + 0.2, tick: 43340, m_iTeamNum: 3, m_bDestroyed: true, m_lifeState: 2,
+        },
+    ];
+
+    const events = objectiveEventsFromObjectives(objectives, buildPlayerIndex(null, roster), { heroName });
+    const destroys = events.filter((e) => e.summary?.includes('destroyed'));
+    assert.equal(destroys.length, 1, 'BossKilled + state must collapse to one row');
+    assert.equal(destroys[0].objectiveLabel, 'Shrine');
+    assert.equal(destroys[0].title, 'Shrine');
+    assert.equal(destroys[0].summary, 'Shrine destroyed');
+    assert.equal(destroys[0].entityClass, 'CCitadel_Destroyable_Building');
+    assert.equal(destroys[0].ownerTeam, 3);
+    assert.equal(destroys[0].source, 'objective_state');
+});
+
+test('numeric BossKilled resolves specific label when entityKilled maps onto objective_state', () => {
+    // When the handle low bits match a tracked entity index, prefer that class label.
+    const entityIndex = 55;
+    // Reconstruct a handle whose low 14 bits equal entityIndex (serial bits arbitrary).
+    const handle = (12 << 14) | entityIndex;
+    assert.equal(handleToEntityIndex(handle), entityIndex);
+
+    const events = objectiveEventsFromObjectives([
+        {
+            type: 'objective_state', name: 'CNPC_TrooperBoss', entity: entityIndex,
+            clock: 10, tick: 10, m_iTeamNum: 2, m_bDestroyed: false,
+        },
+        {
+            type: 'objective', name: 'BossKilled', clock: 90, tick: 900,
+            data: {
+                entityKilled: handle,
+                entityKilledClass: 5,
+                objectiveTeam: 2,
+                killingTeam: 3,
+            },
+        },
+        {
+            type: 'objective_state', name: 'CNPC_TrooperBoss', entity: entityIndex,
+            clock: 90.5, tick: 910, m_iTeamNum: 2, m_bDestroyed: true, m_lifeState: 2,
+        },
+    ], buildPlayerIndex(null, roster), { heroName });
+
+    const destroys = events.filter((e) => e.summary?.includes('destroyed'));
+    assert.equal(destroys.length, 1);
+    assert.equal(destroys[0].objectiveLabel, 'Guardian');
+    assert.equal(destroys[0].entityClass, 'CNPC_TrooperBoss');
+});
