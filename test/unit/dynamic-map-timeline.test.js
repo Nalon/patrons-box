@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+    GENERIC_OBJECTIVE_LABEL,
     OBJECTIVE_LABELS,
     URN_TYPES,
     activeTimelineEvent,
     buildMatchTimeline,
     buildPlayerIndex,
     filterTimelineEvents,
+    handleToEntityIndex,
     killEventsFromGameEvents,
     killEventsFromKills,
     objectiveEventsFromObjectives,
+    resolveBossKilledLabel,
     slotToPlayer,
 } from '../../modules/dynamic-map/sources/timeline.js';
 
@@ -308,4 +311,120 @@ test('buildMatchTimeline merges kills + objectives chronologically', () => {
     assert.deepEqual(events.map((e) => e.kind), ['objective', 'kill', 'objective']);
     assert.deepEqual(events.map((e) => e.clock), [10, 20, 30]);
     assert.equal(events[2].objectiveLabel, 'Patron');
+});
+
+test('real-shaped BossKilled with numeric entityKilledClass is never dropped', () => {
+    // Mirrors unmodified extract/standard/objectives.jsonl.zst rows: numeric class, no className,
+    // entityKilled handles that often have no matching objective_state row.
+    const objectives = [
+        {
+            type: 'objective', name: 'BossKilled', clock: 120, tick: 7680,
+            data: { entityKilled: 8210176, entityKilledClass: 30, objectiveTeam: 3, killingTeam: 2 },
+        },
+        {
+            type: 'objective', name: 'BossKilled', clock: 340, tick: 21760,
+            data: { entityKilled: 4523775, entityKilledClass: 5, objectiveTeam: 2, killingTeam: 3 },
+        },
+        {
+            type: 'objective', name: 'BossKilled', clock: 500, tick: 32000,
+            data: { entityKilled: 6261501, entityKilledClass: 28, objectiveTeam: 3, killingTeam: 2 },
+        },
+        {
+            // Unknown numeric class id — still must render with the generic fallback.
+            type: 'objective', name: 'BossKilled', clock: 677, tick: 43328,
+            data: { entityKilled: 13518657, entityKilledClass: 999, objectiveTeam: 2, killingTeam: 3 },
+        },
+    ];
+
+    const events = objectiveEventsFromObjectives(objectives, buildPlayerIndex(null, roster), { heroName });
+    assert.equal(events.length, 4, 'every numeric BossKilled row must render');
+    for (const event of events) {
+        assert.equal(event.kind, 'objective');
+        assert.equal(event.subtype, 'BossKilled');
+        assert.equal(event.objectiveLabel, GENERIC_OBJECTIVE_LABEL);
+        assert.equal(event.title, GENERIC_OBJECTIVE_LABEL);
+        assert.equal(event.summary, `${GENERIC_OBJECTIVE_LABEL} destroyed`);
+        assert.equal(event.entityClass, null);
+        assert.ok(event.ownerTeam === 2 || event.ownerTeam === 3);
+        assert.ok(event.team === 2 || event.team === 3);
+    }
+    assert.equal(events[0].ownerTeam, 3);
+    assert.equal(events[0].team, 2);
+    assert.equal(events[1].ownerTeam, 2);
+    assert.equal(events[1].team, 3);
+
+    // Helper itself never returns null for numeric-only class.
+    assert.equal(
+        resolveBossKilledLabel({ name: 'BossKilled', data: { entityKilledClass: 30 } }),
+        GENERIC_OBJECTIVE_LABEL,
+    );
+    assert.ok(Number.isInteger(handleToEntityIndex(8210176)));
+});
+
+test('numeric BossKilled + objective_state at same clock collapses to specific Shrine label', () => {
+    // 11:17 = 677s — real-shaped BossKilled (numeric class, orphan handle) coincides with
+    // a Shrine objective_state destruction for the same owner team.
+    const clock = 677;
+    const objectives = [
+        {
+            type: 'objective_state', name: 'CCitadel_Destroyable_Building', entity: 42,
+            clock: clock - 30, tick: 100, m_iTeamNum: 3, m_bDestroyed: false, m_lifeState: 0,
+        },
+        {
+            type: 'objective', name: 'BossKilled', clock, tick: 43328,
+            data: {
+                entityKilled: 8210176, // handle with no matching objective_state entity index
+                entityKilledClass: 30,
+                objectiveTeam: 3,
+                killingTeam: 2,
+            },
+        },
+        {
+            type: 'objective_state', name: 'CCitadel_Destroyable_Building', entity: 42,
+            clock: clock + 0.2, tick: 43340, m_iTeamNum: 3, m_bDestroyed: true, m_lifeState: 2,
+        },
+    ];
+
+    const events = objectiveEventsFromObjectives(objectives, buildPlayerIndex(null, roster), { heroName });
+    const destroys = events.filter((e) => e.summary?.includes('destroyed'));
+    assert.equal(destroys.length, 1, 'BossKilled + state must collapse to one row');
+    assert.equal(destroys[0].objectiveLabel, 'Shrine');
+    assert.equal(destroys[0].title, 'Shrine');
+    assert.equal(destroys[0].summary, 'Shrine destroyed');
+    assert.equal(destroys[0].entityClass, 'CCitadel_Destroyable_Building');
+    assert.equal(destroys[0].ownerTeam, 3);
+    assert.equal(destroys[0].source, 'objective_state');
+});
+
+test('numeric BossKilled resolves specific label when entityKilled maps onto objective_state', () => {
+    // When the handle low bits match a tracked entity index, prefer that class label.
+    const entityIndex = 55;
+    // Reconstruct a handle whose low 14 bits equal entityIndex (serial bits arbitrary).
+    const handle = (12 << 14) | entityIndex;
+    assert.equal(handleToEntityIndex(handle), entityIndex);
+
+    const events = objectiveEventsFromObjectives([
+        {
+            type: 'objective_state', name: 'CNPC_TrooperBoss', entity: entityIndex,
+            clock: 10, tick: 10, m_iTeamNum: 2, m_bDestroyed: false,
+        },
+        {
+            type: 'objective', name: 'BossKilled', clock: 90, tick: 900,
+            data: {
+                entityKilled: handle,
+                entityKilledClass: 5,
+                objectiveTeam: 2,
+                killingTeam: 3,
+            },
+        },
+        {
+            type: 'objective_state', name: 'CNPC_TrooperBoss', entity: entityIndex,
+            clock: 90.5, tick: 910, m_iTeamNum: 2, m_bDestroyed: true, m_lifeState: 2,
+        },
+    ], buildPlayerIndex(null, roster), { heroName });
+
+    const destroys = events.filter((e) => e.summary?.includes('destroyed'));
+    assert.equal(destroys.length, 1);
+    assert.equal(destroys[0].objectiveLabel, 'Guardian');
+    assert.equal(destroys[0].entityClass, 'CNPC_TrooperBoss');
 });

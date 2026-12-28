@@ -57,6 +57,15 @@ export const STRUCTURE_CLASSES = new Set(Object.keys(OBJECTIVE_LABELS).filter((n
 
 export const MID_BOSS_CLASS = 'CNPC_MidBoss';
 
+/**
+ * Fallback label when `BossKilled` has only a numeric `entityKilledClass`
+ * (no verified class-id table in-repo; see `packages/sdk/build.js`).
+ */
+export const GENERIC_OBJECTIVE_LABEL = 'Objective';
+
+/** Soft dedupe window (seconds) for BossKilled ↔ objective_state at the same moment. */
+export const OBJECTIVE_DEDUP_SECONDS = 1;
+
 /** Urn lifecycle rows on the `objectives` stream. */
 export const URN_TYPES = Object.freeze({
     urn_spawn: 'Urn spawn',
@@ -66,6 +75,24 @@ export const URN_TYPES = Object.freeze({
     urn_deliver: 'Urn deliver',
     urn_expire: 'Urn expire',
 });
+
+/** Low 14 bits of a Source 2 handle → entity index (same as core extractors). */
+export function handleToEntityIndex(handle) {
+    const n = asInt(handle);
+    if (n == null || n < 0) return null;
+    return n & 0x3fff;
+}
+
+/** @param {string|null|undefined} className */
+export function labelFromClassName(className) {
+    if (!className) return null;
+    return OBJECTIVE_LABELS[className] ?? null;
+}
+
+/** Specific structure / Mid Boss labels beat the generic fallback. */
+export function isSpecificObjectiveLabel(label) {
+    return !!label && label !== GENERIC_OBJECTIVE_LABEL;
+}
 
 /** @param {unknown} value */
 function asNumber(value) {
@@ -175,9 +202,13 @@ export function sortByClock(records) {
 }
 
 /**
+ * String class name from a BossKilled / objective_state row.
+ * Numeric `entityKilledClass` alone is not mapped (no verified class-id table in-repo).
  * @param {Record<string, unknown>} row
+ * @param {Map<number, { className: string, team: number | null, destroyed: boolean }>|null} [entities]
+ * @returns {string | null}
  */
-function objectiveClassName(row) {
+export function objectiveClassName(row, entities = null) {
     if (typeof row.name === 'string' && (STRUCTURE_CLASSES.has(row.name) || row.name === MID_BOSS_CLASS)) {
         return row.name;
     }
@@ -187,8 +218,30 @@ function objectiveClassName(row) {
             const cls = data[key];
             if (typeof cls === 'string' && cls) return cls;
         }
+        // Correlate with a tracked objective_state entity (raw index or handle low bits).
+        if (entities) {
+            const raw = asInt(data.entityKilled ?? row.entity);
+            for (const key of [raw, handleToEntityIndex(raw)].filter((v) => v != null)) {
+                const known = entities.get(/** @type {number} */ (key));
+                if (known?.className && (STRUCTURE_CLASSES.has(known.className) || known.className === MID_BOSS_CLASS)) {
+                    return known.className;
+                }
+            }
+        }
+        return null;
     }
-    return typeof row.name === 'string' ? row.name : '';
+    return typeof row.name === 'string' ? row.name : null;
+}
+
+/**
+ * Resolve display label for a BossKilled row. Never returns null — falls back to
+ * {@link GENERIC_OBJECTIVE_LABEL} when class is unknown (numeric-only entityKilledClass).
+ * @param {Record<string, unknown>} row
+ * @param {Map<number, { className: string, team: number | null, destroyed: boolean }>|null} [entities]
+ */
+export function resolveBossKilledLabel(row, entities = null) {
+    const className = objectiveClassName(row, entities);
+    return labelFromClassName(className) ?? GENERIC_OBJECTIVE_LABEL;
 }
 
 /** @param {Record<string, unknown>} row */
@@ -319,8 +372,21 @@ export function killEventsFromGameEvents(gameEvents, index, opts = {}) {
 }
 
 /**
+ * Soft key for collapsing BossKilled + objective_state at the same clock/team.
+ * @param {number} clock
+ * @param {number|null|undefined} ownerTeam
+ */
+function softDestroyKey(clock, ownerTeam) {
+    const bucket = Math.floor((Number(clock) || 0) / OBJECTIVE_DEDUP_SECONDS);
+    return `soft:${bucket}:${ownerTeam ?? 'x'}`;
+}
+
+/**
  * Objective / Mid Boss / Urn milestones from the `objectives` stream.
  * Prefers `BossKilled`; falls back to first `objective_state` destruction per entity.
+ * Real extracts often emit `BossKilled` with numeric `data.entityKilledClass` and no
+ * `entityKilledClassName` — those rows are labeled via `objective_state` correlation
+ * when possible, otherwise {@link GENERIC_OBJECTIVE_LABEL} (never silently dropped).
  * @param {Iterable<object>|null|undefined} objectives
  * @param {ReturnType<typeof buildPlayerIndex>} index
  * @param {{ heroName?: (hero: unknown) => string|null|undefined }} [opts]
@@ -331,20 +397,76 @@ export function objectiveEventsFromObjectives(objectives, index, opts = {}) {
     const out = [];
     if (objectives == null) return out;
 
+    const sorted = sortByClock(objectives);
+
     /** @type {Map<number, { className: string, team: number | null, destroyed: boolean }>} */
     const entities = new Map();
-    /** entity|class → already emitted destroy */
+    /** Hard entity / BossKilled keys → already emitted. */
     const seenDestroy = new Set();
+    /**
+     * Soft clock+ownerTeam → index in `out` so a specific label can replace a generic
+     * one (or a later generic can be skipped) when BossKilled and objective_state coincide.
+     * @type {Map<string, number>}
+     */
+    const softDestroyed = new Map();
     const seenUrn = new Set();
     const seenSpawn = new Set();
 
-    const markDestroyed = (/** @type {string} */ key) => {
-        if (seenDestroy.has(key)) return false;
-        seenDestroy.add(key);
+    // Index every objective_state entity first so BossKilled can resolve by handle / index.
+    for (const row of sorted) {
+        if (!row || row.type !== 'objective_state') continue;
+        const className = String(row.name ?? '');
+        if (!(STRUCTURE_CLASSES.has(className) || className === MID_BOSS_CLASS)) continue;
+        const entity = asInt(row.entity);
+        if (entity == null) continue;
+        const team = asInt(row.m_iTeamNum);
+        const prev = entities.get(entity);
+        entities.set(entity, {
+            className,
+            team: team ?? prev?.team ?? null,
+            destroyed: false,
+        });
+    }
+
+    /**
+     * Soft-collapse only generic ↔ specific at the same clock/ownerTeam.
+     * Two distinct specific objectives in the same second stay as separate rows.
+     * @param {TimelineEvent} event
+     * @param {string} hardKey
+     * @param {number|null|undefined} ownerForSoft
+     * @returns {boolean}
+     */
+    const pushDestroy = (event, hardKey, ownerForSoft) => {
+        if (seenDestroy.has(hardKey)) return false;
+        seenDestroy.add(hardKey);
+        const soft = softDestroyKey(event.clock, ownerForSoft);
+        const existingIdx = softDestroyed.get(soft);
+        if (existingIdx != null) {
+            const prev = out[existingIdx];
+            const prevSpecific = isSpecificObjectiveLabel(prev?.objectiveLabel);
+            const nextSpecific = isSpecificObjectiveLabel(event.objectiveLabel);
+            if (prevSpecific && !nextSpecific) {
+                // Keep Shrine / Guardian / …; drop generic Objective.
+                return false;
+            }
+            if (!prevSpecific && nextSpecific) {
+                // Upgrade generic Objective → specific label in place.
+                out[existingIdx] = event;
+                softDestroyed.set(soft, existingIdx);
+                return true;
+            }
+            if (!prevSpecific && !nextSpecific) {
+                // Duplicate generic at the same clock/team.
+                return false;
+            }
+            // Both specific: distinct objectives in the same second — keep both.
+        }
+        softDestroyed.set(soft, out.length);
+        out.push(event);
         return true;
     };
 
-    for (const row of sortByClock(objectives)) {
+    for (const row of sorted) {
         if (!row) continue;
         const clock = asNumber(row.clock);
         if (clock == null) continue;
@@ -409,11 +531,10 @@ export function objectiveEventsFromObjectives(objectives, index, opts = {}) {
             if (!destroyed) continue;
             if (!STRUCTURE_CLASSES.has(className) && className !== MID_BOSS_CLASS) continue;
             const destroyKey = entity != null ? `e:${entity}` : `c:${className}:${Math.floor(clock)}`;
-            if (!markDestroyed(destroyKey)) continue;
             const owner = team ?? (entity != null ? entities.get(entity)?.team ?? null : null);
-            const label = OBJECTIVE_LABELS[className] ?? className;
+            const label = labelFromClassName(className) ?? className;
             const taking = className === MID_BOSS_CLASS ? owner : opposingTeam(owner);
-            out.push({
+            pushDestroy({
                 id: `obj-state:${destroyKey}:${tick}`,
                 clock,
                 tick,
@@ -428,7 +549,7 @@ export function objectiveEventsFromObjectives(objectives, index, opts = {}) {
                 ownerTeam: owner === TEAM_AMBER || owner === TEAM_SAPPHIRE ? owner : null,
                 entity,
                 source: 'objective_state',
-            });
+            }, destroyKey, owner);
             continue;
         }
 
@@ -458,21 +579,36 @@ export function objectiveEventsFromObjectives(objectives, index, opts = {}) {
         }
 
         if (name === 'BossKilled') {
-            const className = objectiveClassName(row);
-            const label = OBJECTIVE_LABELS[className];
-            if (!label) continue;
-            const entity = asInt(data.entityKilled ?? row.entity);
-            const destroyKey = entity != null ? `e:${entity}` : `boss:${className}:${Math.floor(clock)}`;
-            if (!markDestroyed(destroyKey)) continue;
+            const className = objectiveClassName(row, entities);
+            const label = resolveBossKilledLabel(row, entities);
+            const entityRaw = asInt(data.entityKilled ?? row.entity);
+            const entityIndex = handleToEntityIndex(entityRaw);
+            // Prefer the tracked objective_state entity index when the handle maps onto one.
+            let destroyKey;
+            let entity = entityRaw;
+            if (entityIndex != null && entities.has(entityIndex)) {
+                destroyKey = `e:${entityIndex}`;
+                entity = entityIndex;
+                entities.get(entityIndex).destroyed = true;
+            } else if (entityRaw != null && entities.has(entityRaw)) {
+                destroyKey = `e:${entityRaw}`;
+                entities.get(entityRaw).destroyed = true;
+            } else if (entityRaw != null) {
+                destroyKey = `e:${entityRaw}`;
+            } else {
+                destroyKey = `boss:${label}:${Math.floor(clock)}`;
+            }
 
             let owner = asInt(data.objectiveTeam ?? data.entityKilledTeam);
             if (owner == null && entity != null) owner = entities.get(entity)?.team ?? null;
-            const killing = asInt(data.killingTeam);
-            const teamRaw = className === MID_BOSS_CLASS
+            if (owner == null && entityIndex != null) owner = entities.get(entityIndex)?.team ?? null;
+            const killing = asInt(data.killingTeam ?? data.killerTeam);
+            const isMid = className === MID_BOSS_CLASS || label === 'Mid Boss';
+            const teamRaw = isMid
                 ? (killing ?? (owner === TEAM_AMBER || owner === TEAM_SAPPHIRE ? owner : null))
                 : (opposingTeam(owner) ?? killing);
 
-            out.push({
+            pushDestroy({
                 id: `boss:${destroyKey}:${tick}`,
                 clock,
                 tick,
@@ -487,7 +623,7 @@ export function objectiveEventsFromObjectives(objectives, index, opts = {}) {
                 ownerTeam: owner === TEAM_AMBER || owner === TEAM_SAPPHIRE ? owner : null,
                 entity,
                 source: 'BossKilled',
-            });
+            }, destroyKey, owner);
         }
     }
 
