@@ -2,39 +2,53 @@
 // Elevation, tunnel-layer detection, and portrait opacity for the dynamic map.
 // Shared by render.js (browser) and unit tests (Node). Kept free of DOM imports.
 //
-// Calibrated against Midtown world positions from test/fixtures/soultest.dem
-// (`positions` extract) and docs/data-reference heroes / urn drop-offs, with
-// tunnel footprints from research/interactive-map/render_tunnels.py overlays
-// (midtown_mid_tunnels / midtown_rat_tunnels on the same 1037×1147 canvas at
-// offset (8, 61)):
+// Calibrated against Midtown world positions from:
+//   • test/fixtures/soultest.dem + livetest_partial.dem (`positions`, `shops`)
+//   • Valve replay match 160036352 (`positions`, `shops`, `sinners`) — the
+//     reported false down-arrow at 1:04 (player 1, west side lane, z ≈ 128)
+//   • research/interactive-map tunnel overlays (midtown_mid_tunnels /
+//     midtown_rat_tunnels on the same 1037×1147 canvas at offset (8, 61))
 //
-//   • Street / plaza floor clusters around z ≈ 192–350 (urn drop-off example
-//     z = 192; soultest surface p50 ≈ 250). Heroes below that sit underground.
-//   • Mid / subway tunnels (minimap_midtown_mid_tunnels) are the deeper band:
-//     soultest samples that hit the mid overlay at low alpha sit at z ≈ 122–167.
-//   • Rat / vent tunnels (minimap_midtown_rat_tunnels) run higher in the
-//     underground — station / vent floor — overlapping ≈ 200–320 before street.
-//   • Elevated platforms, zip approaches and team bases sit well above street
-//     (soultest / data-ref bases ≈ 1200–1700). 640 cleanly separates rooftops
-//     from the street cluster (surface p75 ≈ 310).
+// Measured Midtown landmark Z (game-world units):
+//   • Secret shops (Curiosity):           z = -144
+//   • Purple-pit Sinner's Sacrifices:     z = -32
+//   • Deep subway / rat interiors:        z ≈ -896 … 111 (p50 ≈ -12 … -112)
+//   • Off-tunnel deep rooms (west edge):  z ≈ 32 … 109
+//   • Depressed side-lane floors (York /
+//     Sapphire regular ground):           z ≈ 112 … 180 (mode ≈ 128)
+//   • Upper street / lane shops / camps:  z ≈ 230 … 400 (mode ≈ 248 … 256;
+//     lane shops at 248 / 376; camps ≈ 256)
+//   • Urn drop-off (data-reference):      z = 192 (transition / plaza, not a
+//     reliable street floor — do not use as the underground ceiling)
+//   • Highground / bases / rooftops:      z ≥ 640 (bases ≈ 1200 … 1700)
 //
 // Soft fog on the tunnel PNGs also paints the surface above passages, so a
-// hero only counts as subway/rat when z is below the street ceiling *and*
-// (x, y) hits the overlay footprint (or the pure-JS AABB fallback).
+// hero only counts as subway/rat (layer *or* down-arrow in the 112–200 band)
+// when z is below the street ceiling *and* (x, y) hits the overlay footprint
+// (or the pure-JS AABB fallback).
 
 import { BOUNDS, IMAGE } from './map-state.js';
 
-/** z < this → underground (down-arrow). Street floor / urn-dropoff ≈ 192. */
-export const Z_UNDERGROUND_MAX = 192;
+/**
+ * z < this → always underground (down-arrow): secret shop, purple pit, deep
+ * tunnel interiors and off-tunnel deep rooms. Exclusive upper bound sits in
+ * the measured gap below depressed side-lane floors (mode ≈ 128, band ≥ 112).
+ */
+export const Z_UNDERGROUND_MAX = 112;
 /** z >= this → highground (up-arrow). Street fights sit below; bases/roofs above. */
 export const Z_HIGHGROUND_MIN = 640;
 /**
- * Soft-fog tunnel overlays still paint street-level tiles. A hero only counts
- * as subway/rat when z is strictly below this street ceiling.
+ * Soft-fog tunnel overlays still paint street-level tiles (~248+). A hero only
+ * counts as subway/rat (layer, or down-arrow in the ambiguous band) when z is
+ * strictly below this street ceiling — above the depressed-lane band and below
+ * the upper-street mode.
  */
-export const Z_TUNNEL_CEILING = 320;
-/** Within underground, mid/subway passages prefer z below this when footprints overlap. */
-export const Z_SUBWAY_MAX = 200;
+export const Z_TUNNEL_CEILING = 200;
+/**
+ * Within underground / overlapping footprints, mid/subway passages prefer z
+ * below this (deep band); higher tunnel-band z prefers rat.
+ */
+export const Z_SUBWAY_MAX = 112;
 
 /** Portrait opacity when the hero is on the active Map Layer. */
 export const LAYER_OPACITY_ACTIVE = 1;
@@ -65,13 +79,32 @@ export function toImage(x, y) {
 
 /**
  * Classify vertical elevation for the centered portrait arrow.
+ * Deep rooms / tunnels (`z < {@link Z_UNDERGROUND_MAX}`) always read underground.
+ * Depressed side lanes share ≈ 112–180 with some tunnel passages, so in that
+ * band a down-arrow also requires a subway/rat footprint hit below
+ * {@link Z_TUNNEL_CEILING}. Pass `x`/`y`/`masks` from render; tests may omit
+ * them to assert the pure-Z deep band only.
+ *
  * @param {number | null | undefined} z
+ * @param {number | null | undefined} [x]
+ * @param {number | null | undefined} [y]
+ * @param {TunnelMasks | null | undefined} [masks]
  * @returns {ElevationClass} null when z is missing/non-finite
  */
-export function classifyElevation(z) {
+export function classifyElevation(z, x = null, y = null, masks = null) {
     if (!Number.isFinite(z)) return null;
-    if (/** @type {number} */ (z) < Z_UNDERGROUND_MAX) return 'underground';
-    if (/** @type {number} */ (z) >= Z_HIGHGROUND_MIN) return 'highground';
+    const wz = /** @type {number} */ (z);
+    if (wz < Z_UNDERGROUND_MAX) return 'underground';
+    if (wz >= Z_HIGHGROUND_MIN) return 'highground';
+    if (
+        wz < Z_TUNNEL_CEILING
+        && Number.isFinite(x)
+        && Number.isFinite(y)
+        && (hitsTunnelFootprint('subway', /** @type {number} */ (x), /** @type {number} */ (y), masks)
+            || hitsTunnelFootprint('rat', /** @type {number} */ (x), /** @type {number} */ (y), masks))
+    ) {
+        return 'underground';
+    }
     return 'base';
 }
 
