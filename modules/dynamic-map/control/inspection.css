@@ -460,7 +460,10 @@ button.timeline-row {
 
 .timeline-cols {
     margin: 0 0 4px;
+    /* Match #timelineScroll (1px) + .timeline-row left inset (2px) so header
+       tracks share the same inner grid origin/width as every row. */
     border: 1px solid transparent;
+    border-left-width: 3px;
     border-radius: var(--radius);
     color: var(--muted);
     font-family: var(--label);
@@ -655,11 +658,11 @@ button.timeline-row.team-3 {
 }
 
 .timeline-detail-kill {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 6px;
+    width: 100%;
     min-width: 0;
-    max-width: 100%;
     overflow: hidden;
 }
 
@@ -671,9 +674,8 @@ button.timeline-row.team-3 {
 }
 
 .timeline-ability {
-    flex: none;
+    flex: 0 1 auto;
     min-width: 0;
-    max-width: 42%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
