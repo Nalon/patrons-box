@@ -14,6 +14,18 @@ export const TEAM_SAPPHIRE = 3;
 /** @typedef {'all' | 'kill' | 'objective'} TimelineCategory */
 
 /**
+ * Structured player ref on a timeline row (killer / victim / urn carrier).
+ * `name` never empty: roster name → hero name → `Player <id>`.
+ * @typedef {{
+ *   id: number,
+ *   name: string,
+ *   heroId: number | string | null,
+ *   heroName: string | null,
+ *   team: number | null,
+ * }} TimelineParticipant
+ */
+
+/**
  * @typedef {{
  *   id: string,
  *   clock: number,
@@ -24,12 +36,16 @@ export const TEAM_SAPPHIRE = 3;
  *   playerIds: number[],
  *   team: number | null,
  *   subtype: string,
+ *   actor: TimelineParticipant | null,
+ *   target: TimelineParticipant | null,
+ *   ability: string | null,
+ *   action: string,
+ *   souls: number | null,
  *   killer?: number | null,
  *   victim?: number | null,
  *   assisters?: number[],
  *   victimTeam?: number | null,
  *   killerAbility?: string | null,
- *   souls?: number | null,
  *   objectiveLabel?: string | null,
  *   entityClass?: string | null,
  *   ownerTeam?: number | null,
@@ -164,7 +180,7 @@ export function buildPlayerIndex(players, rosterSeed = null) {
 }
 
 /**
- * Prefer hero label, then player name, then Player N.
+ * Prefer hero label, then player name, then Player N (summary / killfeed style).
  * @param {number | null | undefined} playerId
  * @param {ReturnType<typeof buildPlayerIndex>} index
  * @param {{ heroName?: (hero: unknown) => string|null|undefined }} [opts]
@@ -181,6 +197,78 @@ export function displayName(playerId, index, opts = {}) {
     const name = index.names.get(id);
     if (name) return name;
     return `Player ${id}`;
+}
+
+/**
+ * Resolve a readable hero label for a roster hero id / class name.
+ * @param {unknown} hero
+ * @param {{ heroName?: (hero: unknown) => string|null|undefined }} [opts]
+ * @returns {string | null}
+ */
+export function resolveHeroName(hero, opts = {}) {
+    if (hero == null || hero === '') return null;
+    if (opts.heroName) {
+        const label = opts.heroName(hero);
+        if (label) return label;
+    }
+    if (typeof hero === 'string' && hero && !/^\d+$/.test(hero)) return hero;
+    return null;
+}
+
+/**
+ * Player-facing name for actor/target columns: roster name → hero → `Player N`.
+ * Never returns empty / `"undefined"`.
+ * @param {number | null | undefined} playerId
+ * @param {ReturnType<typeof buildPlayerIndex>} index
+ * @param {{ heroName?: (hero: unknown) => string|null|undefined }} [opts]
+ */
+export function participantName(playerId, index, opts = {}) {
+    const id = asInt(playerId);
+    if (id == null) return 'Unknown';
+    const name = index.names.get(id);
+    if (name) return name;
+    const heroLabel = resolveHeroName(index.heroes.get(id), opts);
+    if (heroLabel) return heroLabel;
+    return `Player ${id}`;
+}
+
+/**
+ * Structured actor / target / carrier for a timeline row.
+ * @param {number | null | undefined} playerId
+ * @param {ReturnType<typeof buildPlayerIndex>} index
+ * @param {{ heroName?: (hero: unknown) => string|null|undefined, team?: number|null }} [opts]
+ * @returns {TimelineParticipant | null}
+ */
+export function playerParticipant(playerId, index, opts = {}) {
+    const id = asInt(playerId);
+    if (id == null || id < 1) return null;
+    const hero = index.heroes.has(id) ? (index.heroes.get(id) ?? null) : null;
+    const teamRaw = opts.team != null ? asInt(opts.team) : (index.teams.get(id) ?? null);
+    const team = teamRaw === TEAM_AMBER || teamRaw === TEAM_SAPPHIRE ? teamRaw : null;
+    return {
+        id,
+        name: participantName(id, index, opts),
+        heroId: hero ?? null,
+        heroName: resolveHeroName(hero, opts),
+        team,
+    };
+}
+
+/**
+ * Compact uppercase-ready badge label for the Event column.
+ * @param {Pick<TimelineEvent, 'kind' | 'subtype' | 'objectiveLabel' | 'title' | 'urnType'>} event
+ */
+export function timelineBadge(event) {
+    if (!event) return 'Objective';
+    if (event.kind === 'kill') return 'Kill';
+    const subtype = event.subtype || '';
+    if (event.urnType || subtype.startsWith('urn_') || event.objectiveLabel === 'Soul Urn') return 'Soul Urn';
+    const label = event.objectiveLabel || event.title || '';
+    if (label === 'Walker') return 'Walker';
+    if (label === 'Mid Boss') return 'Mid Boss';
+    if (label === 'Shrine') return 'Shrine';
+    if (label === 'Guardian' || label === 'Base Guardian' || label === 'Patron') return label;
+    return label || 'Objective';
 }
 
 /**
@@ -296,6 +384,10 @@ export function killEventsFromKills(kills, index, opts = {}) {
             playerIds,
             team,
             subtype: 'kill',
+            actor: killer != null ? playerParticipant(killer, index, opts) : null,
+            target: playerParticipant(victim, index, { ...opts, team: victimTeam }),
+            ability,
+            action: 'Kill',
             killer,
             victim,
             assisters: /** @type {number[]} */ (assisters),
@@ -349,6 +441,7 @@ export function killEventsFromGameEvents(gameEvents, index, opts = {}) {
         playerIds.push(victim);
         for (const id of assisters) if (!playerIds.includes(id)) playerIds.push(id);
 
+        const souls = asNumber(data.bounty) ?? asNumber(data.dropped_gold);
         out.push({
             id: `death:${asNumber(row.tick) ?? 0}:${victim}:${killer ?? 'x'}`,
             clock,
@@ -359,12 +452,16 @@ export function killEventsFromGameEvents(gameEvents, index, opts = {}) {
             playerIds,
             team,
             subtype: 'player_death',
+            actor: killer != null ? playerParticipant(killer, index, opts) : null,
+            target: playerParticipant(victim, index, { ...opts, team: victimTeam }),
+            ability: null,
+            action: 'Kill',
             killer,
             victim,
             assisters,
             victimTeam,
             killerAbility: null,
-            souls: asNumber(data.bounty) ?? asNumber(data.dropped_gold),
+            souls,
             source: 'game_events',
         });
     }
@@ -494,6 +591,7 @@ export function objectiveEventsFromObjectives(objectives, index, opts = {}) {
             if (carrier != null) playerIds.push(carrier);
             const prev = row.previousCarrier == null ? null : asInt(row.previousCarrier);
             if (prev != null && !playerIds.includes(prev)) playerIds.push(prev);
+            const team = carrierTeam === TEAM_AMBER || carrierTeam === TEAM_SAPPHIRE ? carrierTeam : null;
 
             out.push({
                 id: `urn:${urnKey}`,
@@ -503,10 +601,17 @@ export function objectiveEventsFromObjectives(objectives, index, opts = {}) {
                 title: label,
                 summary,
                 playerIds,
-                team: carrierTeam === TEAM_AMBER || carrierTeam === TEAM_SAPPHIRE ? carrierTeam : null,
+                team,
                 subtype: type,
+                actor: carrier != null
+                    ? playerParticipant(carrier, index, { ...opts, team })
+                    : null,
+                target: null,
+                ability: null,
+                action: label,
+                souls: value,
                 carrier,
-                carrierTeam: carrierTeam === TEAM_AMBER || carrierTeam === TEAM_SAPPHIRE ? carrierTeam : null,
+                carrierTeam: team,
                 urnType: type,
                 objectiveLabel: 'Soul Urn',
                 source: type,
@@ -544,6 +649,11 @@ export function objectiveEventsFromObjectives(objectives, index, opts = {}) {
                 playerIds: [],
                 team: taking === TEAM_AMBER || taking === TEAM_SAPPHIRE ? taking : null,
                 subtype: 'objective_state',
+                actor: null,
+                target: null,
+                ability: null,
+                action: `${label} destroyed`,
+                souls: null,
                 objectiveLabel: label,
                 entityClass: className,
                 ownerTeam: owner === TEAM_AMBER || owner === TEAM_SAPPHIRE ? owner : null,
@@ -571,6 +681,11 @@ export function objectiveEventsFromObjectives(objectives, index, opts = {}) {
                 playerIds: [],
                 team: null,
                 subtype: 'MidBossSpawned',
+                actor: null,
+                target: null,
+                ability: null,
+                action: 'Mid Boss spawned',
+                souls: null,
                 objectiveLabel: 'Mid Boss',
                 entityClass: MID_BOSS_CLASS,
                 source: 'MidBossSpawned',
@@ -618,6 +733,11 @@ export function objectiveEventsFromObjectives(objectives, index, opts = {}) {
                 playerIds: [],
                 team: teamRaw === TEAM_AMBER || teamRaw === TEAM_SAPPHIRE ? teamRaw : null,
                 subtype: 'BossKilled',
+                actor: null,
+                target: null,
+                ability: null,
+                action: `${label} destroyed`,
+                souls: null,
                 objectiveLabel: label,
                 entityClass: className,
                 ownerTeam: owner === TEAM_AMBER || owner === TEAM_SAPPHIRE ? owner : null,

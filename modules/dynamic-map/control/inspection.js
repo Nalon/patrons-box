@@ -29,6 +29,7 @@ import {
     activeTimelineEvent,
     buildMatchTimeline,
     filterTimelineEvents,
+    timelineBadge,
 } from '../sources/timeline.js';
 import {
     canReset,
@@ -455,6 +456,50 @@ function syncTimelineChip() {
 }
 
 /**
+ * Compact hero portrait + name cell (reuses sheet heroIcon + monogram fallback).
+ * @param {import('../sources/timeline.js').TimelineParticipant | null | undefined} person
+ * @param {{ empty?: string }} [opts]
+ */
+function timelinePersonHtml(person, opts = {}) {
+    const empty = opts.empty ?? '—';
+    if (!person) {
+        return `<span class="timeline-person is-empty"><span class="timeline-person-empty">${ui.escape(empty)}</span></span>`;
+    }
+    const name = person.name || `Player ${person.id}`;
+    const heroLabel = person.heroName || '';
+    const title = heroLabel ? `${name} (${heroLabel})` : name;
+    const team = person.team === 2 || person.team === 3 ? person.team : 0;
+    const monogram = ui.escape((heroLabel || name).trim().charAt(0).toUpperCase() || '?');
+    const portrait = ui.heroIcon(/** @type {any} */ (person.heroId));
+    const avatar = portrait
+        ? `<img class="timeline-avatar" src="${portrait}" alt="" decoding="async"><span class="timeline-avatar-fallback" hidden aria-hidden="true">${monogram}</span>`
+        : `<span class="timeline-avatar-fallback" aria-hidden="true">${monogram}</span>`;
+    return `<span class="timeline-person team-${team}" title="${ui.escape(title)}">`
+        + `<span class="timeline-avatar-wrap">${avatar}</span>`
+        + `<span class="timeline-person-name">${ui.escape(name)}</span>`
+        + `</span>`;
+}
+
+/**
+ * Detail column: kill victim (+ ability) or objective / urn action label.
+ * @param {ReturnType<typeof buildMatchTimeline>[number]} event
+ */
+function timelineDetailHtml(event) {
+    if (event.kind === 'kill' && event.target) {
+        const ability = event.ability
+            ? `<span class="timeline-ability">· ${ui.escape(event.ability)}</span>`
+            : '';
+        return `<span class="timeline-detail-kill">`
+            + `<span class="timeline-arrow" aria-hidden="true">→</span>`
+            + timelinePersonHtml(event.target)
+            + ability
+            + `</span>`;
+    }
+    const label = event.action || event.summary || event.title || 'Objective';
+    return `<span class="timeline-detail-action">${ui.escape(label)}</span>`;
+}
+
+/**
  * @param {number|null|undefined} clock
  * @param {{ rebuild?: boolean }} [opts]
  */
@@ -484,15 +529,25 @@ function paintTimeline(clock, opts = {}) {
         timelineEmpty.hidden = true;
         timelineList.innerHTML = filtered.map((event) => {
             const team = event.team === 2 || event.team === 3 ? event.team : 0;
-            const kindLabel = event.kind === 'kill' ? 'Kill' : (event.objectiveLabel || event.title || 'Objective');
+            const badge = timelineBadge(event);
             const activeClass = event.id === timelineActiveId ? ' is-active' : '';
+            const soulsLabel = formatSouls(event.souls);
+            const soulsHtml = soulsLabel != null
+                ? `<span class="timeline-souls-value">${ui.escape(soulsLabel)}</span><span class="timeline-souls-unit" aria-hidden="true"> souls</span>`
+                : `<span class="timeline-souls-empty">—</span>`;
             return `<li>`
                 + `<button type="button" class="timeline-row team-${team}${activeClass}" data-tl-id="${ui.escape(event.id)}" data-tl-clock="${event.clock}" aria-current="${event.id === timelineActiveId ? 'true' : 'false'}">`
                 + `<span class="timeline-clock">${ui.escape(ui.clock(event.clock))}</span>`
-                + `<span class="timeline-kind">${ui.escape(kindLabel)}</span>`
-                + `<span class="timeline-summary">${ui.escape(event.summary)}</span>`
+                + `<span class="timeline-kind">${ui.escape(badge)}</span>`
+                + `<span class="timeline-actor">${timelinePersonHtml(event.actor)}</span>`
+                + `<span class="timeline-detail">${timelineDetailHtml(event)}</span>`
+                + `<span class="timeline-souls">${soulsHtml}</span>`
                 + `</button></li>`;
         }).join('');
+
+        for (const img of timelineList.querySelectorAll('.timeline-avatar')) {
+            wireSheetIconFallback(/** @type {HTMLImageElement} */ (img));
+        }
 
         // Keep the active row in view without yanking during scrub.
         const activeRow = timelineList.querySelector('.timeline-row.is-active');
