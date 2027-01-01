@@ -525,8 +525,10 @@ function syncTimelineChip() {
 
 /**
  * Compact hero portrait + name cell (reuses sheet heroIcon + monogram fallback).
+ * Hover targets carry `data-player-id` (+ optional `data-clock`) so the shared
+ * `ui.buildHover` popover opens on avatar/name without swallowing mark click-to-jump.
  * @param {import('../sources/timeline.js').TimelineParticipant | null | undefined} person
- * @param {{ empty?: string }} [opts]
+ * @param {{ empty?: string, clock?: number|null }} [opts]
  */
 function timelinePersonHtml(person, opts = {}) {
     const empty = opts.empty ?? '—';
@@ -542,7 +544,10 @@ function timelinePersonHtml(person, opts = {}) {
     const avatar = portrait
         ? `<img class="timeline-avatar" src="${portrait}" alt="" decoding="async"><span class="timeline-avatar-fallback" hidden aria-hidden="true">${monogram}</span>`
         : `<span class="timeline-avatar-fallback" aria-hidden="true">${monogram}</span>`;
-    return `<span class="timeline-person team-${team}" title="${ui.escape(title)}">`
+    const clockAttr = opts.clock != null && Number.isFinite(Number(opts.clock))
+        ? ` data-clock="${Number(opts.clock)}"`
+        : '';
+    return `<span class="timeline-person team-${team}" data-player-id="${person.id}"${clockAttr} title="${ui.escape(title)}">`
         + `<span class="timeline-avatar-wrap">${avatar}</span>`
         + `<span class="timeline-person-name">${ui.escape(name)}</span>`
         + `</span>`;
@@ -559,7 +564,7 @@ function timelineDetailHtml(event) {
             : '';
         return `<span class="timeline-detail-kill">`
             + `<span class="timeline-arrow" aria-hidden="true">→</span>`
-            + timelinePersonHtml(event.target)
+            + timelinePersonHtml(event.target, { clock: event.clock })
             + ability
             + `</span>`;
     }
@@ -633,7 +638,7 @@ function paintTimelineDetail(event, mode) {
     if (timelineDetailMode) timelineDetailMode.textContent = mode === 'preview' ? 'Preview' : 'Active';
     if (timelineDetailClock) timelineDetailClock.textContent = ui.clock(event.clock);
     if (timelineDetailKind) timelineDetailKind.textContent = timelineBadge(event);
-    if (timelineDetailActor) timelineDetailActor.innerHTML = timelinePersonHtml(event.actor);
+    if (timelineDetailActor) timelineDetailActor.innerHTML = timelinePersonHtml(event.actor, { clock: event.clock });
     if (timelineDetailBody) timelineDetailBody.innerHTML = timelineDetailHtml(event);
     if (timelineDetailSouls) timelineDetailSouls.innerHTML = timelineSoulsHtml(event);
     for (const img of timelineDetail.querySelectorAll('.timeline-avatar')) {
@@ -704,7 +709,11 @@ function paintTimeline(clock, opts = {}) {
             const team = event.team === 2 || event.team === 3 ? event.team : 0;
             const activeClass = event.id === timelineActiveId ? ' is-active' : '';
             const label = `${ui.clock(event.clock)} ${timelineBadge(event)}`;
-            const html = `<g class="timeline-mark team-${team}${activeClass}" data-tl-id="${ui.escape(event.id)}" data-tl-clock="${event.clock}" data-track="${track ?? ''}" role="button" tabindex="-1" aria-label="${ui.escape(label)}" aria-current="${event.id === timelineActiveId ? 'true' : 'false'}">`
+            const actorId = event.actor?.id;
+            const playerAttr = Number.isInteger(actorId) && actorId >= 1
+                ? ` data-player-id="${actorId}"`
+                : '';
+            const html = `<g class="timeline-mark team-${team}${activeClass}" data-tl-id="${ui.escape(event.id)}" data-tl-clock="${event.clock}" data-track="${track ?? ''}"${playerAttr} role="button" tabindex="-1" aria-label="${ui.escape(label)}" aria-current="${event.id === timelineActiveId ? 'true' : 'false'}">`
                 + timelineMarkShapeSvg(shape, x, y, TIMELINE_MARK_R)
                 + `</g>`;
             if (track === 'kills') killHtml.push(html);
@@ -733,6 +742,8 @@ function paintTimeline(clock, opts = {}) {
             return;
         }
         timelineEmpty.hidden = true;
+        // Never call scrollIntoView / focus here — that pulls the page down to the
+        // timeline whenever playback advances the active mark / playhead.
         if (hoverEvent) paintTimelineDetail(hoverEvent, 'preview');
         else paintTimelineDetail(active, 'active');
     };
@@ -948,6 +959,7 @@ function renderPlayerCard(player, clock) {
         objectives: sheetData.objectives,
         gameEvents: sheetData.gameEvents,
         team: stats.team ?? player.team ?? null,
+        hero: stats.hero ?? player.hero ?? null,
     });
     const states = itemAbilityStatesAt(sheetData.items, playerId, clock);
     const ultFallback = ultimateFallbackFromPlayer(stats, sheetData.gameStart);
@@ -1034,6 +1046,24 @@ timelineChipSlot?.addEventListener('click', (event) => {
     setSelectedPlayer(null);
 });
 
+// Map Replay only: hover an alive hero portrait → build + abilities/AP at the drawn scrub clock.
+// Timeline detail-bar actor/victim avatar+name reuse the same popover at that event's clock.
+// Mark hover opens the actor's build via hover.show (SVG marks are not HTMLElement).
+// OBS source (`sources/main.html`) never loads this page and never gets a popover.
+const hover = ui.buildHover(m);
+hover.ready();
+if (timelineDetail) {
+    hover.bind(timelineDetail, {
+        selector: '.timeline-person[data-player-id]',
+        clock: (el) => {
+            const raw = el.getAttribute('data-clock');
+            if (raw == null || raw === '') return null;
+            const value = Number(raw);
+            return Number.isFinite(value) ? value : null;
+        },
+    });
+}
+
 timelineSvg?.addEventListener('pointermove', (event) => {
     const mark = /** @type {Element | null} */ (
         /** @type {Element} */ (event.target).closest?.('.timeline-mark')
@@ -1044,8 +1074,17 @@ timelineSvg?.addEventListener('pointermove', (event) => {
     const hoverEvent = nextId ? (timelineById.get(nextId) ?? null) : null;
     if (hoverEvent) {
         paintTimelineDetail(hoverEvent, 'preview');
+        // Player marks also open the shared build popover at the mark clock (SVG is not
+        // HTMLElement, so this is wired beside hover.bind on the detail bar).
+        const actorId = hoverEvent.actor?.id;
+        if (Number.isInteger(actorId) && actorId >= 1) {
+            hover.show(actorId, { clock: hoverEvent.clock, anchor: mark });
+        } else {
+            hover.hide();
+        }
         return;
     }
+    hover.hide();
     const active = timelineActiveId ? (timelineById.get(timelineActiveId) ?? null) : null;
     paintTimelineDetail(active, 'active');
 });
@@ -1053,6 +1092,7 @@ timelineSvg?.addEventListener('pointermove', (event) => {
 timelineSvg?.addEventListener('pointerleave', () => {
     if (timelineHoverId == null) return;
     timelineHoverId = null;
+    hover.hide();
     const active = timelineActiveId ? (timelineById.get(timelineActiveId) ?? null) : null;
     paintTimelineDetail(active, 'active');
 });
@@ -1085,11 +1125,6 @@ timelineHit?.addEventListener('keydown', (event) => {
     else next = end;
     seekTimelineRatio(clockToRatio(next, first, end));
 });
-
-// Map Replay only: hover an alive hero portrait → build + abilities/AP at the drawn scrub clock.
-// OBS source (`sources/main.html`) never loads this page and never gets a popover.
-const hover = ui.buildHover(m);
-hover.ready();
 
 /** Convert a pointer event into canvas buffer space (before the zoom/pan transform). */
 const canvasPoint = (/** @type {Pick<MouseEvent, 'clientX' | 'clientY'>} */ event) => {

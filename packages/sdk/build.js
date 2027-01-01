@@ -11,7 +11,7 @@
  * Owned shop items are keyed by unsigned item id (never duplicated by entity). Ability unlock
  * state prefers `upgradeInfo` bits 16–19 so locked vs unlocked T0 stay distinct.
  */
-import { abilityKind, shopMeta } from './item-lookup.js';
+import { abilityKind, heroBuildAbilityIds, shopMeta } from './item-lookup.js';
 import { ITEMS } from './name-table.js';
 
 /** Ability point cost by upgrade tier (0 = unlocked/locked base, 1–3 = T1/T2/T3). */
@@ -606,11 +606,14 @@ function removeShopEntity(entity, ownedItems, entityToItemId) {
  *   objectives?: Iterable<object>|null,
  *   gameEvents?: Iterable<object>|null,
  *   team?: number|null,
+ *   hero?: number|string|null,
  * }} [options]
  *   Optional `objectives` / `game_events` history + player `team` for flex-slot unlocks.
  *   Prefer `objectives` (enemy `CNPC_Boss_Tier2` destroys). When `objectives` and `team`
  *   are set, `gameEvents` is ignored for unlocks. When both streams (or `team`) are
  *   omitted/`null`, `unlockedFlexSlots` defaults to `3` (all flex slots open).
+ *   Optional `hero` fills the 4-slot ability bar from `HERO_BUILD_ABILITIES` when the
+ *   extract has no signature/ultimate rows yet; extract rows win on matching ids.
  * @returns {{
  *   items: { weapon: object[], vitality: object[], spirit: object[], other: object[] },
  *   orderedItems: object[],
@@ -786,17 +789,41 @@ export function buildAt(records, player, clock, options) {
     const holidayItems = orderedItems.filter((item) => item.holiday);
     const activeItems = orderedItems.filter((item) => item.active);
 
-    const abilityList = [...abilities.values()].map((row) => {
+    /** @type {Map<number, { id: number, name: string, unlocked: boolean, tier: 0|1|2|3, apSpent: number }>} */
+    const fromExtract = new Map();
+    for (const row of abilities.values()) {
         const tier = normalizeAbilityTier(row.tier) ?? 0;
         const unlocked = row.unlocked !== false;
-        return {
+        fromExtract.set(row.id, {
             id: row.id,
             name: row.name,
             unlocked,
             tier,
             apSpent: unlocked ? apSpentForTier(tier) : 0,
-        };
-    });
+        });
+    }
+
+    // When the extract has not yet emitted signature/ultimate ability_added rows (CDN
+    // mid-join, short demos, pre-first-unlock), fill the 4-slot bar from the static
+    // hero catalog (signature1…signature4). Extract rows win on matching ids.
+    const catalogIds = heroBuildAbilityIds(options?.hero);
+    /** @type {Array<{ id: number, name: string, unlocked: boolean, tier: 0|1|2|3, apSpent: number }>} */
+    let abilityList;
+    if (catalogIds?.length) {
+        abilityList = catalogIds.map((id) => {
+            const existing = fromExtract.get(id);
+            if (existing) return existing;
+            return {
+                id,
+                name: names().get(id) ?? String(id),
+                unlocked: false,
+                tier: /** @type {0} */ (0),
+                apSpent: 0,
+            };
+        });
+    } else {
+        abilityList = [...fromExtract.values()];
+    }
 
     const totalItems = orderedItems.length;
     const totalApSpent = abilityList.reduce((sum, row) => sum + row.apSpent, 0);

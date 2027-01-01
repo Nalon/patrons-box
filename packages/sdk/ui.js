@@ -270,18 +270,11 @@ export function buildBodyHtml(build) {
         isHolidayEvent, mainItems, holidayItems, activeItems, maxActiveSlots, unlockedFlexSlots,
     } = resolveHudBuild(build);
     const abilities = Array.isArray(build.abilities) ? build.abilities : [];
-    const orderedFallback = Array.isArray(build.orderedItems) ? build.orderedItems : [];
 
-    if (
-        mainItems.length === 0
-        && holidayItems.length === 0
-        && activeItems.length === 0
-        && orderedFallback.length === 0
-        && abilities.length === 0
-    ) {
-        return `<p class="build-empty">No items bought yet</p>`;
-    }
-
+    // Always render the Deadlock HUD (empty 12-slot main + active recesses) and a 4-slot
+    // abilities block — never the old "No items bought yet" short-circuit. Zero-item players
+    // still see locked flex hatches, empty active slots, and ability rows (dimmed when locked
+    // or missing). Holiday row only on holiday matches.
     const hudClass = isHolidayEvent ? 'build-hud is-holiday' : 'build-hud';
     const activeClass = isHolidayEvent ? 'build-hud-actives is-holiday' : 'build-hud-actives';
     const parts = [];
@@ -301,16 +294,25 @@ export function buildBodyHtml(build) {
         );
     }
 
-    if (abilities.length) {
-        parts.push(`<section class="build-abilities"><h3>Abilities <span class="build-ap">${escape(String(build.totalApSpent))} AP</span></h3><ul>${abilities.map((ab) => {
-            // `unlocked === false` → dimmed Locked row (no pips). Omitted/true → full contrast + 0–3 pips.
-            const locked = ab.unlocked === false;
-            const trailing = locked
-                ? '<span class="build-popover-locked">Locked</span>'
-                : `<span class="build-pips" data-tier="${ab.tier}" title="T${ab.tier}" aria-label="Upgrade tier ${ab.tier}"><i></i><i></i><i></i></span>`;
-            return `<li${locked ? ' class="is-locked"' : ''}>${buildIconHtml(ab.id, ab.name)}<span class="build-item-name">${escape(ab.name)}</span>${trailing}</li>`;
-        }).join('')}</ul></section>`);
-    }
+    const abilityRows = Array.from({ length: 4 }, (_, i) => {
+        const ab = abilities[i];
+        if (!ab) {
+            return '<li class="is-locked" aria-hidden="true">'
+                + '<span class="build-icon build-icon-fallback" aria-hidden="true">—</span>'
+                + '<span class="build-item-name">—</span>'
+                + '<span class="build-popover-locked">Locked</span></li>';
+        }
+        // `unlocked === false` → dimmed Locked row (no pips). Omitted/true → full contrast + 0–3 pips.
+        const locked = ab.unlocked === false;
+        const trailing = locked
+            ? '<span class="build-popover-locked">Locked</span>'
+            : `<span class="build-pips" data-tier="${ab.tier}" title="T${ab.tier}" aria-label="Upgrade tier ${ab.tier}"><i></i><i></i><i></i></span>`;
+        return `<li${locked ? ' class="is-locked"' : ''}>${buildIconHtml(ab.id, ab.name)}<span class="build-item-name">${escape(ab.name)}</span>${trailing}</li>`;
+    }).join('');
+    parts.push(
+        `<section class="build-abilities"><h3>Abilities <span class="build-ap">${escape(String(build.totalApSpent ?? 0))} AP</span></h3>`
+        + `<ul>${abilityRows}</ul></section>`,
+    );
 
     return parts.join('');
 }
@@ -494,6 +496,7 @@ export function buildHover(client) {
                 objectives,
                 gameEvents,
                 team: info?.team ?? null,
+                hero: info?.hero ?? null,
             });
             const hero = info?.hero;
             const name = info?.name || `Player ${playerId}`;
@@ -540,7 +543,8 @@ export function buildHover(client) {
         const onOver = (event) => {
             const target = /** @type {Element|null} */ (event.target)?.closest?.(selector);
             if (!(target instanceof HTMLElement) || !root.contains(target)) return;
-            const player = Number(target.getAttribute('data-player'));
+            // Prefer data-player; also accept data-player-id (Map Replay timeline / sheets).
+            const player = Number(target.getAttribute('data-player') || target.getAttribute('data-player-id'));
             if (!Number.isInteger(player) || player < 1) return;
             show(player, { clock: clockFor(target), anchor: target });
         };

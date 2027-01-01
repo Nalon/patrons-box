@@ -33,19 +33,26 @@ export function writeNameTable() {
 
 /**
  * Ability kinds + shop meta (slot / tier / cost / active / holiday) for `ui.buildAt` / `shopMeta`.
+ * Also hero → 4 build-ability ids in signature1…signature4 bar order (from hero-names.json).
  * Omits `active` / `holiday` when falsy so SHOP_META stays compact.
  * @param {{ items: object[], built?: string, source?: string, count?: number }} [table]
+ * @param {{ heroes?: object[] }} [heroTable]
  */
-export function itemLookup(table = read('item-names.json')) {
+export function itemLookup(table = read('item-names.json'), heroTable = read('hero-names.json')) {
     const { items, built = '', source = '', count = items.length } = table;
+    const heroes = Array.isArray(heroTable?.heroes) ? heroTable.heroes : [];
     /** @type {Record<string, string>} */
     const kinds = {};
     /** @type {Record<string, { slot?: string, tier?: number, cost?: number, active?: true, holiday?: true }>} */
     const shop = {};
+    /** className → ability id (abilities only). */
+    /** @type {Map<string, number>} */
+    const abilityIdByClass = new Map();
 
     for (const row of items) {
         if (row.type === 'ability' && typeof row.kind === 'string' && row.kind) {
             kinds[String(row.id)] = row.kind;
+            if (typeof row.className === 'string' && row.className) abilityIdByClass.set(row.className, row.id);
         }
         if (row.type !== 'upgrade') continue;
         /** @type {{ slot?: string, tier?: number, cost?: number, active?: true, holiday?: true }} */
@@ -58,12 +65,30 @@ export function itemLookup(table = read('item-names.json')) {
         if (Object.keys(meta).length) shop[String(row.id)] = meta;
     }
 
+    /** @type {Record<string, number[]>} */
+    const heroAbilities = {};
+    for (const hero of heroes) {
+        if (!Number.isInteger(hero?.id) || !Array.isArray(hero.abilities) || hero.abilities.length !== 4) continue;
+        /** @type {number[]} */
+        const ids = [];
+        for (const className of hero.abilities) {
+            if (typeof className !== 'string' || !className) { ids.length = 0; break; }
+            const id = abilityIdByClass.get(className);
+            if (id == null) { ids.length = 0; break; }
+            ids.push(id);
+        }
+        if (ids.length === 4) heroAbilities[String(hero.id)] = ids;
+    }
+
     const byId = ([a], [b]) => Number(a) - Number(b);
     const ABILITY_KINDS = Object.fromEntries(Object.entries(kinds).sort(byId));
     const SHOP_META = Object.fromEntries(Object.entries(shop).sort(byId));
+    const HERO_BUILD_ABILITIES = Object.fromEntries(
+        Object.entries(heroAbilities).sort(([a], [b]) => Number(a) - Number(b)),
+    );
 
-    return `// Generated from packages/core/src/extract/item-names.json (built=${built}).
-// Ability kinds + shop meta for ui.buildAt. Names come from name-table.js / ui.itemName.
+    return `// Generated from packages/core/src/extract/item-names.json (built=${built}) + hero-names.json.
+// Ability kinds + shop meta + hero signature1–4 ability ids for ui.buildAt. Names from name-table.js / ui.itemName.
 // source=${source} count=${count}
 
 /** Ability kind by id: signature | ultimate | innate | melee | … */
@@ -73,6 +98,13 @@ export const ABILITY_KINDS = ${JSON.stringify(ABILITY_KINDS)};
 /** Shop upgrade meta by id (slot / tier / cost; active/holiday only when true). */
 /** @type {Record<string, { slot?: string, tier?: number, cost?: number, active?: boolean, holiday?: boolean }>} */
 export const SHOP_META = ${JSON.stringify(SHOP_META)};
+
+/**
+ * Hero id → four build-ability ids in in-game bar order (\`signature1\`…\`signature4\`
+ * from the Deadlock heroes API via hero-names.json).
+ * @type {Readonly<Record<string, readonly number[]>>}
+ */
+export const HERO_BUILD_ABILITIES = Object.freeze(${JSON.stringify(HERO_BUILD_ABILITIES)});
 
 /** @param {number|string|null|undefined} id */
 export function abilityKind(id) {
@@ -88,6 +120,19 @@ export function shopMeta(id) {
     const n = Number(id);
     const key = Number.isFinite(n) && n !== 0 ? String(n < 0 ? n >>> 0 : n) : String(id);
     return SHOP_META[key] ?? null;
+}
+
+/**
+ * Static build-ability ids for a hero (signature1…signature4), or null when unknown.
+ * @param {number|string|null|undefined} hero
+ * @returns {readonly number[] | null}
+ */
+export function heroBuildAbilityIds(hero) {
+    if (hero == null || hero === '') return null;
+    const n = Number(hero);
+    if (!Number.isInteger(n) || n < 1) return null;
+    const ids = HERO_BUILD_ABILITIES[String(n)];
+    return ids?.length ? ids : null;
 }
 
 /** Hero-build abilities spend AP: signature + ultimate only. */
