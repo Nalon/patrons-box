@@ -68,7 +68,7 @@ else hover.hide();
   - Normal matches (`!isHolidayEvent`): 2×2 active grid from `activeItems.slice(0, 4)`.
   - Holiday-event matches (`isHolidayEvent`): **5** active slots in a 3×2 grid (3 on top, 2 on bottom — no 6th cell), plus a `Holiday` micro-header and 4-slot row from `holidayItems.slice(0, 4)` between the item HUD and abilities.
 - Abilities underneath with official icons and `{totalApSpent} AP`. Unlocked abilities show 0–3 upgrade pips; locked (`unlocked === false`) abilities stay in the 2×2 grid but render dimmed with a `Locked` label instead of pips.
-- Empty: `No item data for this match` when `!hasData`; `No items bought yet` when `hasData` and there are no items or abilities.
+- Empty: `No item data for this match` when `!hasData`. When `hasData` with zero purchases, the popover still renders the empty 12-slot main grid (locked flex hatches + empty active recesses) and a 4-slot abilities block (known abilities with pips / Locked, padded with Locked placeholders) — never a "No items bought yet" short-circuit. Holiday row only when `isHolidayEvent`.
 - Viewport-clamped via CSSOM `left`/`top` (no static inline `style` attributes; `pointer-events: none` so leaving the trigger dismisses immediately).
 
 `ui.hitTestHero(hits, x, y)` picks the closest drawn portrait circle in canvas / IMAGE space (used by Map Replay).

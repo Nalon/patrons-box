@@ -395,8 +395,8 @@ export interface BuildHover {
     hide(): void;
     /**
      * Event-delegate hover on `root` for elements matching `selector` (default `[data-player]`).
-     * Optional `data-clock` or `options.clock` selects a point-in-time build.
-     * Returns an unbind function.
+     * Player id is read from `data-player` or `data-player-id`. Optional `data-clock` or
+     * `options.clock` selects a point-in-time build. Returns an unbind function.
      */
     bind(
         root: ParentNode,

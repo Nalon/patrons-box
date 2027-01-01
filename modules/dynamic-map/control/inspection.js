@@ -118,7 +118,6 @@ const timelineList = /** @type {HTMLOListElement} */ (document.querySelector('#t
 const timelineEmpty = /** @type {HTMLElement} */ (document.querySelector('#timelineEmpty'));
 const timelineCats = /** @type {HTMLElement} */ (document.querySelector('#timelineCats'));
 const timelineChipSlot = /** @type {HTMLElement} */ (document.querySelector('#timelineChipSlot'));
-const timelineScroll = /** @type {HTMLElement} */ (document.querySelector('#timelineScroll'));
 /** @type {number|null} */
 let selectedPlayer = null;
 /** @type {'all' | 'kill' | 'objective'} */
@@ -457,8 +456,10 @@ function syncTimelineChip() {
 
 /**
  * Compact hero portrait + name cell (reuses sheet heroIcon + monogram fallback).
+ * Hover targets carry `data-player-id` (+ optional `data-clock`) so the shared
+ * `ui.buildHover` popover opens on avatar/name without swallowing row click-to-jump.
  * @param {import('../sources/timeline.js').TimelineParticipant | null | undefined} person
- * @param {{ empty?: string }} [opts]
+ * @param {{ empty?: string, clock?: number|null }} [opts]
  */
 function timelinePersonHtml(person, opts = {}) {
     const empty = opts.empty ?? '—';
@@ -474,7 +475,10 @@ function timelinePersonHtml(person, opts = {}) {
     const avatar = portrait
         ? `<img class="timeline-avatar" src="${portrait}" alt="" decoding="async"><span class="timeline-avatar-fallback" hidden aria-hidden="true">${monogram}</span>`
         : `<span class="timeline-avatar-fallback" aria-hidden="true">${monogram}</span>`;
-    return `<span class="timeline-person team-${team}" title="${ui.escape(title)}">`
+    const clockAttr = opts.clock != null && Number.isFinite(Number(opts.clock))
+        ? ` data-clock="${Number(opts.clock)}"`
+        : '';
+    return `<span class="timeline-person team-${team}" data-player-id="${person.id}"${clockAttr} title="${ui.escape(title)}">`
         + `<span class="timeline-avatar-wrap">${avatar}</span>`
         + `<span class="timeline-person-name">${ui.escape(name)}</span>`
         + `</span>`;
@@ -491,7 +495,7 @@ function timelineDetailHtml(event) {
             : '';
         return `<span class="timeline-detail-kill">`
             + `<span class="timeline-arrow" aria-hidden="true">→</span>`
-            + timelinePersonHtml(event.target)
+            + timelinePersonHtml(event.target, { clock: event.clock })
             + ability
             + `</span>`;
     }
@@ -539,7 +543,7 @@ function paintTimeline(clock, opts = {}) {
                 + `<button type="button" class="timeline-row team-${team}${activeClass}" data-tl-id="${ui.escape(event.id)}" data-tl-clock="${event.clock}" aria-current="${event.id === timelineActiveId ? 'true' : 'false'}">`
                 + `<span class="timeline-clock">${ui.escape(ui.clock(event.clock))}</span>`
                 + `<span class="timeline-kind">${ui.escape(badge)}</span>`
-                + `<span class="timeline-actor">${timelinePersonHtml(event.actor)}</span>`
+                + `<span class="timeline-actor">${timelinePersonHtml(event.actor, { clock: event.clock })}</span>`
                 + `<span class="timeline-detail">${timelineDetailHtml(event)}</span>`
                 + `<span class="timeline-souls">${soulsHtml}</span>`
                 + `</button></li>`;
@@ -548,18 +552,8 @@ function paintTimeline(clock, opts = {}) {
         for (const img of timelineList.querySelectorAll('.timeline-avatar')) {
             wireSheetIconFallback(/** @type {HTMLImageElement} */ (img));
         }
-
-        // Keep the active row in view without yanking during scrub.
-        const activeRow = timelineList.querySelector('.timeline-row.is-active');
-        if (activeRow instanceof HTMLElement && timelineScroll) {
-            const rowTop = activeRow.offsetTop;
-            const rowBottom = rowTop + activeRow.offsetHeight;
-            const viewTop = timelineScroll.scrollTop;
-            const viewBottom = viewTop + timelineScroll.clientHeight;
-            if (rowTop < viewTop || rowBottom > viewBottom) {
-                activeRow.scrollIntoView({ block: 'nearest' });
-            }
-        }
+        // Never call scrollIntoView / focus here — that pulls the page down to the
+        // timeline whenever playback advances the active row.
     };
     if (sheetData.key === sheetCacheKey() && sheetData.players) paint();
     else ensureSheetData().then(paint);
@@ -846,9 +840,19 @@ timelineList?.addEventListener('click', (event) => {
 });
 
 // Map Replay only: hover an alive hero portrait → build + abilities/AP at the drawn scrub clock.
+// Timeline actor/victim avatar+name reuse the same popover at that event's clock.
 // OBS source (`sources/main.html`) never loads this page and never gets a popover.
 const hover = ui.buildHover(m);
 hover.ready();
+hover.bind(timelineList, {
+    selector: '.timeline-person[data-player-id]',
+    clock: (el) => {
+        const raw = el.getAttribute('data-clock');
+        if (raw == null || raw === '') return null;
+        const value = Number(raw);
+        return Number.isFinite(value) ? value : null;
+    },
+});
 
 /** Convert a pointer event into canvas buffer space (before the zoom/pan transform). */
 const canvasPoint = (/** @type {Pick<MouseEvent, 'clientX' | 'clientY'>} */ event) => {
