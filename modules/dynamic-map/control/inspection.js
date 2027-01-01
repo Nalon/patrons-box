@@ -35,6 +35,7 @@ import {
     svgXToRatio,
     TIMELINE_PAD_X,
     timelineBadge,
+    timelineDetailStableKey,
     timelineMarkShape,
     timelineTicks,
     timelineTrack,
@@ -190,6 +191,9 @@ let timelinePinnedId = null;
 /** Hovered mark id for detail-bar PREVIEW (null when not hovering). */
 /** @type {string|null} */
 let timelineHoverId = null;
+/** Stable key for detail-bar actor/body/souls — skip DOM replace when unchanged. */
+/** @type {string|null} */
+let timelineDetailBodyKey = null;
 /** @type {Map<string, ReturnType<typeof buildMatchTimeline>[number]>} */
 let timelineById = new Map();
 /** Cached streams for the player sheet + timeline (soft-fail individually). */
@@ -442,6 +446,7 @@ function invalidateSheetData() {
     timelineFocusClock = null;
     timelinePinnedId = null;
     timelineHoverId = null;
+    timelineDetailBodyKey = null;
     timelineById = new Map();
 }
 
@@ -628,6 +633,7 @@ function paintTimelineDetail(event, mode) {
     if (!event) {
         timelineDetail.hidden = true;
         timelineDetail.classList.remove('is-preview', 'team-2', 'team-3');
+        timelineDetailBodyKey = null;
         return;
     }
     const team = event.team === 2 || event.team === 3 ? event.team : 0;
@@ -638,12 +644,43 @@ function paintTimelineDetail(event, mode) {
     if (timelineDetailMode) timelineDetailMode.textContent = mode === 'preview' ? 'Preview' : 'Active';
     if (timelineDetailClock) timelineDetailClock.textContent = ui.clock(event.clock);
     if (timelineDetailKind) timelineDetailKind.textContent = timelineBadge(event);
-    if (timelineDetailActor) timelineDetailActor.innerHTML = timelinePersonHtml(event.actor, { clock: event.clock });
-    if (timelineDetailBody) timelineDetailBody.innerHTML = timelineDetailHtml(event);
-    if (timelineDetailSouls) timelineDetailSouls.innerHTML = timelineSoulsHtml(event);
-    for (const img of timelineDetail.querySelectorAll('.timeline-avatar')) {
-        wireSheetIconFallback(/** @type {HTMLImageElement} */ (img));
+
+    // Keep actor/victim nodes stable when only Preview ↔ Active flips for the same
+    // event. Replacing them under the pointer (Kill mark → detail actor) drops the
+    // actor's pointerover so the build popover never opens.
+    const bodyKey = timelineDetailStableKey(event);
+    if (bodyKey !== timelineDetailBodyKey) {
+        timelineDetailBodyKey = bodyKey;
+        if (timelineDetailActor) timelineDetailActor.innerHTML = timelinePersonHtml(event.actor, { clock: event.clock });
+        if (timelineDetailBody) timelineDetailBody.innerHTML = timelineDetailHtml(event);
+        if (timelineDetailSouls) timelineDetailSouls.innerHTML = timelineSoulsHtml(event);
+        for (const img of timelineDetail.querySelectorAll('.timeline-avatar')) {
+            wireSheetIconFallback(/** @type {HTMLImageElement} */ (img));
+        }
     }
+}
+
+/**
+ * After a mark leave re-paints the detail bar, open build hover for whatever
+ * `.timeline-person` is now under the pointer (DOM may have been replaced).
+ * @param {number} clientX
+ * @param {number} clientY
+ */
+function syncTimelineDetailHoverFromPoint(clientX, clientY) {
+    if (!timelineDetail || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
+    const under = document.elementFromPoint(clientX, clientY);
+    const person = under instanceof Element
+        ? under.closest('.timeline-person[data-player-id]')
+        : null;
+    if (!(person instanceof HTMLElement) || !timelineDetail.contains(person)) return;
+    const player = Number(person.getAttribute('data-player-id'));
+    if (!Number.isInteger(player) || player < 1) return;
+    const raw = person.getAttribute('data-clock');
+    const clock = raw == null || raw === '' ? null : Number(raw);
+    hover.show(player, {
+        clock: clock != null && Number.isFinite(clock) ? clock : null,
+        anchor: person,
+    });
 }
 
 /**
@@ -1089,12 +1126,16 @@ timelineSvg?.addEventListener('pointermove', (event) => {
     paintTimelineDetail(active, 'active');
 });
 
-timelineSvg?.addEventListener('pointerleave', () => {
-    if (timelineHoverId == null) return;
-    timelineHoverId = null;
-    hover.hide();
-    const active = timelineActiveId ? (timelineById.get(timelineActiveId) ?? null) : null;
-    paintTimelineDetail(active, 'active');
+timelineSvg?.addEventListener('pointerleave', (event) => {
+    if (timelineHoverId != null) {
+        timelineHoverId = null;
+        hover.hide();
+        const active = timelineActiveId ? (timelineById.get(timelineActiveId) ?? null) : null;
+        paintTimelineDetail(active, 'active');
+    }
+    // Mark leave may have replaced detail-bar persons (or Preview→Active flipped
+    // under the pointer); re-hit-test so the actor popover still opens.
+    syncTimelineDetailHoverFromPoint(event.clientX, event.clientY);
 });
 
 timelineSvg?.addEventListener('click', (event) => {

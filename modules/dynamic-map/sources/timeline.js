@@ -1052,6 +1052,20 @@ export function timelineMarkShape(event) {
 }
 
 /**
+ * Stable key for the detail-bar body (actor / victim / souls). Preview vs Active
+ * share this key for the same event so swapping mode does not replace person
+ * nodes under the pointer (mark → actor hover race).
+ *
+ * @param {TimelineEvent | null | undefined} event
+ * @returns {string|null}
+ */
+export function timelineDetailStableKey(event) {
+    if (!event || event.id == null || event.id === '') return null;
+    const clock = asNumber(event.clock);
+    return `${event.id}|${clock ?? ''}`;
+}
+
+/**
  * Active mark at `clock` — same fractional-clock rules as {@link activeTimelineEvent}.
  * Prefer a clicked `pinnedId` (exact mark, including same-clock objective over kill),
  * then an exact `focusClock` pin, then the latest at-or-before `clock`.

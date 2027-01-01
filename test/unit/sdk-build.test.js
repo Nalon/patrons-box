@@ -1370,3 +1370,84 @@ test('ui.buildHover fetches/caches objectives + game_events and soft-fails to nu
     hoverFail.show(1, { clock: null });
     assert.doesNotMatch(body.children[0].innerHTML, /Locked flex slot/);
 });
+
+test('ui.buildHover: hide then show same player/clock reopens the popover', async (t) => {
+    function el() {
+        const node = {
+            className: '',
+            hidden: false,
+            style: {},
+            children: [],
+            parent: null,
+            attributes: new Map(),
+            setAttribute(k, v) { this.attributes.set(k, v); },
+            removeAttribute(k) {
+                if (k === 'style') this.style = {};
+                this.attributes.delete(k);
+            },
+            appendChild(child) {
+                child.parent = this;
+                this.children.push(child);
+                return child;
+            },
+            remove() {
+                if (!this.parent) return;
+                this.parent.children = this.parent.children.filter((c) => c !== this);
+                this.parent = null;
+            },
+            replaceChildren() { this.children = []; this.innerHTML = ''; },
+            querySelectorAll() { return []; },
+            getBoundingClientRect() {
+                return { width: 200, height: 100, left: 0, top: 0, right: 200, bottom: 100 };
+            },
+        };
+        Object.defineProperty(node, 'innerHTML', {
+            get() { return this._html || ''; },
+            set(v) { this._html = String(v); },
+        });
+        return node;
+    }
+
+    const prevDoc = globalThis.document;
+    const prevLoc = globalThis.location;
+    const body = el();
+    globalThis.document = {
+        createElement: () => el(),
+        body,
+        documentElement: { clientWidth: 1280, clientHeight: 800 },
+    };
+    globalThis.location = { search: '' };
+    t.after(() => {
+        if (prevDoc === undefined) delete globalThis.document;
+        else globalThis.document = prevDoc;
+        if (prevLoc === undefined) delete globalThis.location;
+        else globalThis.location = prevLoc;
+    });
+
+    const hover = buildHover({
+        match: { id: 'hide-show', folder: 'hide-show', saved: '1' },
+        players: new Map([[1, { name: 'Alpha', hero: 1, team: 2 }]]),
+        on() {},
+        async historyAll(item) {
+            if (item === 'items') return [];
+            if (item === 'objectives') return [];
+            if (item === 'game_events') return [];
+            throw new Error(`unexpected ${item}`);
+        },
+    });
+    t.after(() => hover.destroy());
+    await hover.ready();
+
+    hover.show(1, { clock: 528 });
+    const pop = body.children[0];
+    assert.equal(pop.hidden, false);
+    assert.match(pop.innerHTML, /Build at 8:48|Alpha/i);
+
+    // Mark leave hides, then detail-bar actor show must reopen (same player + clock).
+    hover.hide();
+    assert.equal(pop.hidden, true);
+
+    hover.show(1, { clock: 528 });
+    assert.equal(pop.hidden, false);
+    assert.match(pop.innerHTML, /Build at 8:48|Alpha/i);
+});

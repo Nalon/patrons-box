@@ -26,6 +26,7 @@ import {
     svgXToRatio,
     TIMELINE_PAD_X,
     timelineBadge,
+    timelineDetailStableKey,
     timelineMarkShape,
     timelineTickStep,
     TIMELINE_TICK_EDGE_CLEARANCE,
@@ -822,4 +823,23 @@ test('activeTimelineMark: pinnedId keeps same-clock objective over kill', () => 
     // null / empty pinnedId is a no-op.
     assert.equal(activeTimelineMark(sameClock, 528, { focusClock: 528, pinnedId: null })?.id, 'kill-528');
     assert.equal(activeTimelineMark(sameClock, 528, { focusClock: 528, pinnedId: '' })?.id, 'kill-528');
+});
+
+test('timelineDetailStableKey: Preview/Active share a key; different events differ', () => {
+    const kill = {
+        id: 'kill-528', clock: 528, tick: 2, kind: 'kill', title: 'Kill',
+        summary: 'A killed B', playerIds: [1, 3], team: 2, subtype: 'kill',
+    };
+    const sameKillLaterMode = { ...kill };
+    const other = {
+        id: 'obj-guardian-528', clock: 528, tick: 1, kind: 'objective', title: 'Guardian',
+        summary: 'Guardian destroyed', playerIds: [], team: 1, subtype: 'BossKilled',
+        objectiveLabel: 'Guardian',
+    };
+    assert.equal(timelineDetailStableKey(kill), 'kill-528|528');
+    // Mode is not part of the key — flipping Preview → Active must not rebuild persons.
+    assert.equal(timelineDetailStableKey(kill), timelineDetailStableKey(sameKillLaterMode));
+    assert.notEqual(timelineDetailStableKey(kill), timelineDetailStableKey(other));
+    assert.equal(timelineDetailStableKey(null), null);
+    assert.equal(timelineDetailStableKey({ id: '', clock: 1 }), null);
 });
