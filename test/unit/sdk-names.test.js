@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { itemLookup, nameTable } from '../../packages/cli/lib/sdk-names.mjs';
-import { shopMeta } from '../../packages/sdk/item-lookup.js';
+import { heroBuildAbilityIds, shopMeta } from '../../packages/sdk/item-lookup.js';
 import { heroName, itemName } from '../../packages/sdk/ui.js';
 
 const read = (file) => readFileSync(new URL(`../../packages/${file}`, import.meta.url), 'utf8');
@@ -19,9 +19,12 @@ test('the SDK name table is up to date with the tables in packages/core', () => 
 test('the SDK item lookup is up to date and marks active + holiday shop items', () => {
     assert.equal(
         read('sdk/item-lookup.js').replaceAll('\r\n', '\n'),
-        itemLookup(itemTable),
-        'run npm run data:items',
+        itemLookup(itemTable, { heroes }),
+        'run npm run data:items / data:heroes',
     );
+    // Seven: signature1…4 → Lightning Ball, Static Charge, Power Surge, Storm Cloud.
+    assert.deepEqual(heroBuildAbilityIds(2), [1065103387, 1074714947, 539192269, 2061574352]);
+    assert.equal(heroBuildAbilityIds(999), null);
     // Active items keep active:true in SHOP_META; passives omit the field.
     for (const name of ['Warp Stone', 'Majestic Leap', 'Cold Front', 'Echo Shard', 'Refresher', 'Cursed Relic']) {
         const row = items.find((item) => item.name === name);

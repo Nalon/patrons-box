@@ -307,7 +307,7 @@ export interface BuildAbility {
     apSpent: number;
 }
 
-/** Optional 4th argument to `ui.buildAt` for team flex-slot unlocks. */
+/** Optional 4th argument to `ui.buildAt` for team flex-slot unlocks + hero ability catalog. */
 export interface BuildAtOptions {
     /**
      * `m.history('objectives')` / `historyAll('objectives')` rows. Preferred source for
@@ -327,6 +327,13 @@ export interface BuildAtOptions {
      * fallback `FlexSlotUnlocked` messages.
      */
     team?: number | null;
+    /**
+     * Hero id (`m_nHeroID`). When the `items` stream has not yet emitted signature /
+     * ultimate `ability_added` rows, fill the 4-slot ability bar from the static
+     * `signature1`…`signature4` catalog (`HERO_BUILD_ABILITIES`). Extract rows win on
+     * matching ability ids.
+     */
+    hero?: number | string | null;
 }
 
 /** Result of `ui.buildAt(records, player, clock?, options?)`. */
@@ -395,8 +402,8 @@ export interface BuildHover {
     hide(): void;
     /**
      * Event-delegate hover on `root` for elements matching `selector` (default `[data-player]`).
-     * Optional `data-clock` or `options.clock` selects a point-in-time build.
-     * Returns an unbind function.
+     * Player id is read from `data-player` or `data-player-id`. Optional `data-clock` or
+     * `options.clock` selects a point-in-time build. Returns an unbind function.
      */
     bind(
         root: ParentNode,

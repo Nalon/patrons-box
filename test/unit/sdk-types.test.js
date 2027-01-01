@@ -64,6 +64,8 @@ const withObjectives = ui.buildAt([], 1, 121, { objectives: [], team: 2 });
 same<typeof withObjectives.unlockedFlexSlots, number>(true);
 const withBoth = ui.buildAt([], 1, 121, { objectives: [], gameEvents: [], team: 2 });
 same<typeof withBoth.unlockedMainSlots, number>(true);
+const withHero = ui.buildAt([], 1, 121, { hero: 2, team: 2 });
+same<typeof withHero.abilities, import('/sdk/module.js').BuildAbility[]>(true);
 same<typeof build.abilities, import('/sdk/module.js').BuildAbility[]>(true);
 const sampleItem: import('/sdk/module.js').BuildItem = {
     id: 1, name: 'Test', slot: 'weapon', tier: 1, cost: 800, active: false, holiday: false,

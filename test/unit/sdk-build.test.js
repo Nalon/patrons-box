@@ -20,6 +20,7 @@ import {
     itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml, hudCapCount,
     hudMainTilesHtml, buildHover, FLEX_SLOT_ORDER, MAIN_SLOT_ORDER, lockedFlexCells,
 } from '../../packages/sdk/ui.js';
+import { heroBuildAbilityIds } from '../../packages/sdk/item-lookup.js';
 
 const WEAPON = { id: 26002154, name: 'Melee Charge', slot: 'weapon', tier: 2, cost: 1600 };
 const VITALITY = { id: 112198670, name: 'Spirit Shielding', slot: 'vitality', tier: 2, cost: 1600 };
@@ -968,22 +969,112 @@ test('buildBodyHtml holiday match: 12 main + 5 actives + 4-slot Holiday row', ()
 
 test('buildBodyHtml empty / no-data fallbacks', () => {
     assert.equal(buildBodyHtml({ hasData: false }), '<p class="build-empty">No item data for this match</p>');
-    assert.equal(
-        buildBodyHtml({
-            hasData: true,
-            totalItems: 0,
-            items: { weapon: [], vitality: [], spirit: [], other: [] },
-            orderedItems: [],
-            mainItems: [],
-            holidayItems: [],
-            activeItems: [],
-            maxActiveSlots: 4,
-            isHolidayEvent: false,
-            abilities: [],
-            totalApSpent: 0,
-        }),
-        '<p class="build-empty">No items bought yet</p>',
-    );
+
+    // Zero-item player with hasData: always render empty HUD + 4 ability slots (no "No items" copy).
+    const empty = buildBodyHtml({
+        hasData: true,
+        totalItems: 0,
+        items: { weapon: [], vitality: [], spirit: [], other: [] },
+        orderedItems: [],
+        mainItems: [],
+        holidayItems: [],
+        activeItems: [],
+        maxActiveSlots: 4,
+        isHolidayEvent: false,
+        unlockedFlexSlots: 0,
+        unlockedMainSlots: 9,
+        abilities: [],
+        totalApSpent: 0,
+    });
+    assert.doesNotMatch(empty, /No items bought yet/);
+    assert.match(empty, /class="build-hud"/);
+    assert.match(empty, /class="build-abilities"/);
+    assert.match(empty, /0 AP/);
+    const mainBlock = empty.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)[1];
+    assert.equal((mainBlock.match(/<li\b/g) || []).length, 12);
+    assert.equal((mainBlock.match(/is-locked/g) || []).length, 3); // flex 10/5/11 locked
+    const activeBlock = empty.match(/<ul class="build-hud-actives">([\s\S]*?)<\/ul>/)[1];
+    assert.equal((activeBlock.match(/<li\b/g) || []).length, 4);
+    assert.equal((activeBlock.match(/is-empty/g) || []).length, 4);
+    const abilityLis = empty.match(/<section class="build-abilities">[\s\S]*?<ul>([\s\S]*?)<\/ul>/)[1];
+    assert.equal((abilityLis.match(/<li\b/g) || []).length, 4);
+    assert.equal((abilityLis.match(/build-popover-locked/g) || []).length, 4);
+    assert.doesNotMatch(empty, /class="build-holiday"/);
+});
+
+test('buildAt hero catalog fills locked abilities when extract has no signature rows', () => {
+    // Seven (hero 2): signature1…4 catalog. Empty extract → 4 named locked abilities, 0 AP.
+    const catalog = heroBuildAbilityIds(2);
+    assert.ok(catalog && catalog.length === 4, 'Seven catalog');
+    const empty = buildAt([{ type: 'item_changed', player: 2, clock: 0, changeName: 'added', item: WEAPON.id, itemType: 'upgrade' }], 1, 60, { hero: 2 });
+    // Player 1 has no rows but stream hasData; abilities come from catalog.
+    assert.equal(empty.hasData, true);
+    assert.equal(empty.totalItems, 0);
+    assert.deepEqual(empty.abilities.map((a) => a.id), [...catalog]);
+    assert.ok(empty.abilities.every((a) => a.unlocked === false && a.tier === 0 && a.apSpent === 0));
+    assert.ok(empty.abilities.every((a) => typeof a.name === 'string' && a.name.length > 0 && a.name !== String(a.id)));
+    assert.equal(empty.totalApSpent, 0);
+    assert.match(buildBodyHtml(empty), /Lightning Ball/);
+    assert.match(buildBodyHtml(empty), /Storm Cloud/);
+    assert.doesNotMatch(buildBodyHtml(empty), /No items bought yet/);
+
+    // Extract ability_added wins over the catalog for that id; others stay locked placeholders.
+    const lightning = catalog[0];
+    const withRow = buildAt([
+        {
+            type: 'ability_added', player: 1, clock: 10, item: lightning, itemType: 'ability',
+            className: 'citadel_ability_lightning_ball', name: 'Lightning Ball',
+            upgradeInfo: upgradeInfoBits(0b0011), // unlocked T1
+        },
+    ], 1, 60, { hero: 2 });
+    assert.equal(withRow.abilities.length, 4);
+    assert.deepEqual(withRow.abilities[0], {
+        id: lightning, name: 'Lightning Ball', unlocked: true, tier: 1, apSpent: 1,
+    });
+    assert.ok(withRow.abilities.slice(1).every((a) => a.unlocked === false && a.apSpent === 0));
+    assert.equal(withRow.totalApSpent, 1);
+
+    // Without hero option, empty extract abilities stay empty (no invented ids).
+    const noHero = buildAt([
+        { type: 'item_changed', player: 1, clock: 0, changeName: 'added', item: WEAPON.id, itemType: 'upgrade' },
+    ], 1, 60);
+    assert.equal(noHero.abilities.length, 0);
+    assert.equal(noHero.totalItems, 1);
+});
+
+test('buildBodyHtml zero items still shows abilities when present', () => {
+    const html = buildBodyHtml({
+        hasData: true,
+        totalItems: 0,
+        items: { weapon: [], vitality: [], spirit: [], other: [] },
+        orderedItems: [],
+        mainItems: [],
+        holidayItems: [],
+        activeItems: [],
+        maxActiveSlots: 4,
+        isHolidayEvent: false,
+        unlockedFlexSlots: 3,
+        unlockedMainSlots: 12,
+        totalApSpent: 1,
+        abilities: [
+            { id: SIGNATURE.id, name: SIGNATURE.name, unlocked: true, tier: 1, apSpent: 1 },
+            { id: 1, name: 'Ability 2', unlocked: true, tier: 0, apSpent: 0 },
+            { id: 2, name: 'Ability 3', unlocked: false, tier: 0, apSpent: 0 },
+        ],
+    });
+    assert.doesNotMatch(html, /No items bought yet/);
+    assert.match(html, /class="build-hud"/);
+    assert.match(html, new RegExp(SIGNATURE.name));
+    assert.match(html, /Ability 2/);
+    assert.match(html, /Ability 3/);
+    assert.match(html, /1 AP/);
+    const abilityLis = html.match(/<section class="build-abilities">[\s\S]*?<ul>([\s\S]*?)<\/ul>/)[1];
+    assert.equal((abilityLis.match(/<li\b/g) || []).length, 4); // pad to 4
+    assert.equal((abilityLis.match(/build-popover-locked/g) || []).length, 2); // locked ab + empty pad
+    assert.equal((abilityLis.match(/build-pips/g) || []).length, 2);
+    const mainBlock = html.match(/<ul class="build-hud-items">([\s\S]*?)<\/ul>/)[1];
+    assert.equal((mainBlock.match(/<li\b/g) || []).length, 12);
+    assert.equal((mainBlock.match(/is-empty/g) || []).length, 12);
 });
 
 /** Parse the 12 main-grid `<li>` tiles in DOM (row-major) order. */
