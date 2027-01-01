@@ -837,3 +837,252 @@ export function activeTimelineEvent(events, clock) {
     }
     return best;
 }
+
+/** @typedef {'objectives' | 'kills'} TimelineTrackId */
+/** @typedef {'circle' | 'diamond' | 'square'} TimelineMarkShape */
+
+/**
+ * Tabular `M:SS` for ruler labels (matches `/sdk` `ui.clock` for non-negative times).
+ * @param {number|null|undefined} seconds
+ * @returns {string}
+ */
+export function formatTimelineClock(seconds) {
+    const n = asNumber(seconds);
+    if (n == null) return '--:--';
+    const s = Math.max(0, Math.floor(n));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Adaptive major-tick step (seconds) for a recording span.
+ * Short clips get 15–30 s; typical matches 1–2 min; long games 5 min.
+ * @param {number} duration
+ * @returns {number}
+ */
+export function timelineTickStep(duration) {
+    const d = asNumber(duration) ?? 0;
+    if (d <= 0) return 30;
+    if (d <= 90) return 15;
+    if (d <= 180) return 30;
+    if (d <= 600) return 60;
+    if (d <= 1200) return 120;
+    if (d <= 2400) return 300;
+    return 600;
+}
+
+/**
+ * Intermediate ticks closer than this ratio to either endpoint are suppressed
+ * so their labels never collide with the always-shown start/end labels
+ * (e.g. `11:30` overlapping `11:35` on an 8:48 → 11:35 recording).
+ */
+export const TIMELINE_TICK_EDGE_CLEARANCE = 0.07;
+
+/**
+ * Clean adaptive ruler ticks from `startClock` → `endClock`.
+ * Always includes the span endpoints; majors land on step-aligned clocks
+ * (works for partial recordings that start mid-match, e.g. 8:48 → 11:35).
+ * Intermediate ticks within {@link TIMELINE_TICK_EDGE_CLEARANCE} of either
+ * endpoint are dropped so start/end labels never collide at typical widths.
+ *
+ * @param {number|null|undefined} startClock
+ * @param {number|null|undefined} endClock
+ * @returns {{ clock: number, label: string, major: boolean }[]}
+ */
+export function timelineTicks(startClock, endClock) {
+    const start = asNumber(startClock);
+    const end = asNumber(endClock);
+    if (start == null || end == null) return [];
+    if (end <= start) {
+        return [{ clock: start, label: formatTimelineClock(start), major: true }];
+    }
+    const duration = end - start;
+    const step = timelineTickStep(duration);
+    /** @type {{ clock: number, label: string, major: boolean }[]} */
+    const ticks = [{ clock: start, label: formatTimelineClock(start), major: true }];
+
+    // First clean boundary at or after start (skip duplicate of the endpoint).
+    let t = Math.ceil(start / step) * step;
+    if (Math.abs(t - start) < 1e-9) t += step;
+    for (; t < end - 1e-9; t += step) {
+        const ratio = (t - start) / duration;
+        // Leave clearance from both end labels (8:48 / 11:35 must stay alone).
+        if (ratio < TIMELINE_TICK_EDGE_CLEARANCE || ratio > 1 - TIMELINE_TICK_EDGE_CLEARANCE) continue;
+        ticks.push({ clock: t, label: formatTimelineClock(t), major: true });
+    }
+
+    const last = ticks[ticks.length - 1];
+    if (!last || Math.abs(last.clock - end) > 1e-9) {
+        ticks.push({ clock: end, label: formatTimelineClock(end), major: true });
+    }
+    return ticks;
+}
+
+/**
+ * Map a match clock onto the timeline span as a clamped `[0, 1]` ratio.
+ * Zero / inverted duration → `0`.
+ *
+ * @param {number|null|undefined} clock
+ * @param {number|null|undefined} startClock
+ * @param {number|null|undefined} endClock
+ * @returns {number}
+ */
+export function clockToRatio(clock, startClock, endClock) {
+    const at = asNumber(clock);
+    const start = asNumber(startClock);
+    const end = asNumber(endClock);
+    if (at == null || start == null || end == null) return 0;
+    if (end <= start) return 0;
+    return Math.max(0, Math.min(1, (at - start) / (end - start)));
+}
+
+/**
+ * Inverse of {@link clockToRatio}: ratio → clock within `[startClock, endClock]`.
+ * Zero / inverted duration → `startClock` (or `0` when start is missing).
+ *
+ * @param {number|null|undefined} ratio
+ * @param {number|null|undefined} startClock
+ * @param {number|null|undefined} endClock
+ * @returns {number}
+ */
+export function ratioToClock(ratio, startClock, endClock) {
+    const start = asNumber(startClock);
+    const end = asNumber(endClock);
+    const r = asNumber(ratio);
+    if (start == null) return 0;
+    if (end == null || end <= start) return start;
+    const clamped = Math.max(0, Math.min(1, r == null ? 0 : r));
+    return start + clamped * (end - start);
+}
+
+/**
+ * Horizontal inset (SVG units) so edge marks, playhead cap, and start/end
+ * ruler labels stay fully inside the viewBox (Broadcast Control Desk breathing room).
+ */
+export const TIMELINE_PAD_X = 16;
+
+/**
+ * Map a clamped `[0, 1]` time ratio onto the padded SVG x range
+ * `[padX, width - padX]`.
+ *
+ * @param {number|null|undefined} ratio
+ * @param {number|null|undefined} width
+ * @param {number|null|undefined} [padX]
+ * @returns {number}
+ */
+export function ratioToSvgX(ratio, width, padX = TIMELINE_PAD_X) {
+    const w = asNumber(width);
+    const pad = Math.max(0, asNumber(padX) ?? TIMELINE_PAD_X);
+    if (w == null || w <= 0) return pad;
+    const inner = Math.max(0, w - 2 * pad);
+    const r = asNumber(ratio);
+    const clamped = Math.max(0, Math.min(1, r == null ? 0 : r));
+    return pad + clamped * inner;
+}
+
+/**
+ * Inverse of {@link ratioToSvgX}: SVG x → clamped `[0, 1]` time ratio
+ * over the same padded range (ruler / track click-to-seek).
+ *
+ * @param {number|null|undefined} x
+ * @param {number|null|undefined} width
+ * @param {number|null|undefined} [padX]
+ * @returns {number}
+ */
+export function svgXToRatio(x, width, padX = TIMELINE_PAD_X) {
+    const w = asNumber(width);
+    const pad = Math.max(0, asNumber(padX) ?? TIMELINE_PAD_X);
+    if (w == null || w <= 0) return 0;
+    const inner = Math.max(0, w - 2 * pad);
+    if (inner <= 0) return 0;
+    const n = asNumber(x);
+    if (n == null) return 0;
+    return Math.max(0, Math.min(1, (n - pad) / inner));
+}
+
+/**
+ * Clock → padded SVG x (marks, ticks, playhead).
+ * @param {number|null|undefined} clock
+ * @param {number|null|undefined} startClock
+ * @param {number|null|undefined} endClock
+ * @param {number|null|undefined} width
+ * @param {number|null|undefined} [padX]
+ */
+export function clockToSvgX(clock, startClock, endClock, width, padX = TIMELINE_PAD_X) {
+    return ratioToSvgX(clockToRatio(clock, startClock, endClock), width, padX);
+}
+
+/**
+ * Padded SVG x → clock (same mapping as {@link clockToSvgX}).
+ * @param {number|null|undefined} x
+ * @param {number|null|undefined} startClock
+ * @param {number|null|undefined} endClock
+ * @param {number|null|undefined} width
+ * @param {number|null|undefined} [padX]
+ */
+export function svgXToClock(x, startClock, endClock, width, padX = TIMELINE_PAD_X) {
+    return ratioToClock(svgXToRatio(x, width, padX), startClock, endClock);
+}
+
+/**
+ * Horizontal NLE track for an event (`objective` → Objectives/Urn, `kill` → Kills).
+ * @param {Pick<TimelineEvent, 'kind'>|null|undefined} event
+ * @returns {TimelineTrackId | null}
+ */
+export function timelineTrack(event) {
+    if (!event) return null;
+    if (event.kind === 'kill') return 'kills';
+    if (event.kind === 'objective') return 'objectives';
+    return null;
+}
+
+/**
+ * Geometric mark shape on the Objectives / Kills tracks.
+ * Kills → circle; Soul Urn / Mid Boss → diamond; structures / generic → square.
+ * @param {Pick<TimelineEvent, 'kind' | 'subtype' | 'objectiveLabel' | 'urnType'>|null|undefined} event
+ * @returns {TimelineMarkShape | null}
+ */
+export function timelineMarkShape(event) {
+    if (!event) return null;
+    if (event.kind === 'kill') return 'circle';
+    if (event.kind !== 'objective') return null;
+    const subtype = event.subtype || '';
+    if (event.urnType || subtype.startsWith('urn_') || event.objectiveLabel === 'Soul Urn') return 'diamond';
+    if (event.objectiveLabel === 'Mid Boss' || subtype === 'MidBossSpawned') return 'diamond';
+    return 'square';
+}
+
+/**
+ * Stable key for the detail-bar body (actor / victim / souls). Preview vs Active
+ * share this key for the same event so swapping mode does not replace person
+ * nodes under the pointer (mark → actor hover race).
+ *
+ * @param {TimelineEvent | null | undefined} event
+ * @returns {string|null}
+ */
+export function timelineDetailStableKey(event) {
+    if (!event || event.id == null || event.id === '') return null;
+    const clock = asNumber(event.clock);
+    return `${event.id}|${clock ?? ''}`;
+}
+
+/**
+ * Active mark at `clock` — same fractional-clock rules as {@link activeTimelineEvent}.
+ * Prefer a clicked `pinnedId` (exact mark, including same-clock objective over kill),
+ * then an exact `focusClock` pin, then the latest at-or-before `clock`.
+ *
+ * @param {TimelineEvent[]} events  already filtered / chronological
+ * @param {number|null|undefined} clock
+ * @param {{ focusClock?: number|null, pinnedId?: string|null }} [opts]
+ * @returns {TimelineEvent | null}
+ */
+export function activeTimelineMark(events, clock, opts = {}) {
+    const pinnedId = typeof opts.pinnedId === 'string' && opts.pinnedId ? opts.pinnedId : null;
+    if (pinnedId && events?.length) {
+        const pinned = events.find((event) => event.id === pinnedId);
+        if (pinned) return pinned;
+        // Filtered out (category / player) — fall through to clock selection.
+    }
+    const focus = asNumber(opts.focusClock);
+    if (focus != null) return activeTimelineEvent(events, focus);
+    return activeTimelineEvent(events, clock);
+}

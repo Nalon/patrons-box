@@ -79,7 +79,7 @@
             <header class="timeline-head">
                 <div class="timeline-title">
                     <h2>Match timeline</h2>
-                    <p class="muted">Kills, objectives and urn milestones. Click a row to jump the map clock.</p>
+                    <p class="muted">Horizontal kills + objectives timeline. Click a mark or the ruler to jump the map clock.</p>
                 </div>
                 <div class="timeline-filters">
                     <div class="segmented timeline-cats" id="timelineCats" role="group" aria-label="Timeline category">
@@ -90,15 +90,42 @@
                     <div class="timeline-chip-slot" id="timelineChipSlot" hidden></div>
                 </div>
             </header>
-            <div class="timeline-cols" id="timelineCols" aria-hidden="true">
-                <span class="timeline-col-time">Time</span>
-                <span class="timeline-col-badge">Event</span>
-                <span class="timeline-col-actor">Player</span>
-                <span class="timeline-col-detail">Detail</span>
-                <span class="timeline-col-souls">Souls</span>
-            </div>
-            <div class="timeline-scroll" id="timelineScroll">
-                <ol class="timeline-list" id="timelineList"></ol>
+            <div class="timeline-nle" id="timelineNle" data-tl-cat="all">
+                <div class="timeline-nle-frame" id="timelineNleFrame">
+                    <div class="timeline-gutter" aria-hidden="true">
+                        <div class="timeline-gutter-cell timeline-gutter-ruler"></div>
+                        <div class="timeline-gutter-cell" data-track="objectives">Objectives</div>
+                        <div class="timeline-gutter-cell" data-track="kills">Kills</div>
+                    </div>
+                    <div class="timeline-surface" id="timelineSurface">
+                        <svg class="timeline-svg" id="timelineSvg" viewBox="0 0 1000 108" preserveAspectRatio="none" role="img" aria-label="Match timeline tracks">
+                            <defs>
+                                <clipPath id="timelineClip"><rect x="0" y="0" width="1000" height="108"></rect></clipPath>
+                            </defs>
+                            <g class="timeline-svg-body" clip-path="url(#timelineClip)">
+                                <rect class="timeline-well" x="0" y="22" width="1000" height="86"></rect>
+                                <line class="timeline-track-rule" x1="0" y1="65" x2="1000" y2="65"></line>
+                                <g class="timeline-ruler-layer" id="timelineRulerLayer"></g>
+                                <!-- Hit target under marks so empty-track / ruler clicks seek; marks stay on top for hover + click. -->
+                                <rect class="timeline-hit" id="timelineHit" x="0" y="0" width="1000" height="108" fill="transparent" tabindex="0" role="slider" aria-label="Match timeline scrubber" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></rect>
+                                <g class="timeline-marks" id="timelineMarks" data-track="objectives"></g>
+                                <g class="timeline-marks" id="timelineKillMarks" data-track="kills"></g>
+                                <g class="timeline-playhead" id="timelinePlayhead" aria-hidden="true">
+                                    <line class="timeline-playhead-line" x1="0" y1="0" x2="0" y2="108"></line>
+                                    <polygon class="timeline-playhead-cap" points="0,0 -5,8 5,8"></polygon>
+                                </g>
+                            </g>
+                        </svg>
+                    </div>
+                </div>
+                <div class="timeline-detail" id="timelineDetail" hidden>
+                    <span class="timeline-detail-mode" id="timelineDetailMode">Active</span>
+                    <span class="timeline-clock" id="timelineDetailClock">--:--</span>
+                    <span class="timeline-kind" id="timelineDetailKind"></span>
+                    <span class="timeline-actor" id="timelineDetailActor"></span>
+                    <span class="timeline-detail-body" id="timelineDetailBody"></span>
+                    <span class="timeline-souls" id="timelineDetailSouls"><span class="timeline-souls-empty">—</span></span>
+                </div>
                 <p class="timeline-empty muted" id="timelineEmpty" hidden>No events match this filter.</p>
             </div>
         </section>
