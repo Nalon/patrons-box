@@ -745,6 +745,7 @@ function renderPlayerCard(player, clock) {
         objectives: sheetData.objectives,
         gameEvents: sheetData.gameEvents,
         team: stats.team ?? player.team ?? null,
+        hero: stats.hero ?? player.hero ?? null,
     });
     const states = itemAbilityStatesAt(sheetData.items, playerId, clock);
     const ultFallback = ultimateFallbackFromPlayer(stats, sheetData.gameStart);

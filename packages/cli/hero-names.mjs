@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { writeNameTable } from './lib/sdk-names.mjs';
+import { writeItemLookup, writeNameTable } from './lib/sdk-names.mjs';
 
 const SOURCE = 'https://api.deadlock-api.com/v1/assets/heroes';
 const target = path.resolve(import.meta.dirname, '../core/src/extract/hero-names.json');
@@ -22,11 +22,38 @@ async function download() {
 const list = values.file ? JSON.parse(readFileSync(values.file, 'utf8')) : await download();
 if (!Array.isArray(list) || list.length < 20) throw new Error('Unexpected hero list format');
 
+/**
+ * In-game ability bar order from `items.signature1`…`signature4` (verified Deadlock API).
+ * @param {Record<string, unknown>|null|undefined} items
+ * @returns {string[]|undefined}
+ */
+function signatureAbilities(items) {
+    if (!items || typeof items !== 'object') return undefined;
+    /** @type {string[]} */
+    const out = [];
+    for (const key of ['signature1', 'signature2', 'signature3', 'signature4']) {
+        const value = items[key];
+        if (typeof value !== 'string' || !value) return undefined;
+        out.push(value);
+    }
+    return out;
+}
+
 const heroes = list
     .filter((entry) => Number.isInteger(entry.id) && entry.id > 0 && /^hero_[a-z0-9_]+$/.test(entry.class_name))
-    .map((entry) => ({ id: entry.id, className: entry.class_name, name: typeof entry.name === 'string' && entry.name !== entry.class_name ? entry.name : null }))
+    .map((entry) => {
+        const abilities = signatureAbilities(entry.items);
+        return {
+            id: entry.id,
+            className: entry.class_name,
+            name: typeof entry.name === 'string' && entry.name !== entry.class_name ? entry.name : null,
+            ...(abilities ? { abilities } : {}),
+        };
+    })
     .sort((a, b) => a.id - b.id);
 const table = { source: SOURCE, built: new Date().toISOString().slice(0, 10), count: heroes.length, heroes };
 writeFileSync(target, `${JSON.stringify(table).replace(/\},\{/g, '},\n{')}\n`);
 console.log(`Wrote ${heroes.length} names to ${path.relative(process.cwd(), target)}`);
 console.log(`Wrote ${path.relative(process.cwd(), writeNameTable())}`);
+// Ability-id map for build popovers lives in item-lookup (needs both hero + item tables).
+console.log(`Wrote ${path.relative(process.cwd(), writeItemLookup())}`);

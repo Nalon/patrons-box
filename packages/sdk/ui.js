@@ -496,6 +496,7 @@ export function buildHover(client) {
                 objectives,
                 gameEvents,
                 team: info?.team ?? null,
+                hero: info?.hero ?? null,
             });
             const hero = info?.hero;
             const name = info?.name || `Player ${playerId}`;

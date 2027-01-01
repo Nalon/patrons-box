@@ -20,6 +20,7 @@ import {
     itemName, itemIcon, buildAt as uiBuildAt, hitTestHero, buildBodyHtml, hudCapCount,
     hudMainTilesHtml, buildHover, FLEX_SLOT_ORDER, MAIN_SLOT_ORDER, lockedFlexCells,
 } from '../../packages/sdk/ui.js';
+import { heroBuildAbilityIds } from '../../packages/sdk/item-lookup.js';
 
 const WEAPON = { id: 26002154, name: 'Melee Charge', slot: 'weapon', tier: 2, cost: 1600 };
 const VITALITY = { id: 112198670, name: 'Spirit Shielding', slot: 'vitality', tier: 2, cost: 1600 };
@@ -999,6 +1000,46 @@ test('buildBodyHtml empty / no-data fallbacks', () => {
     assert.equal((abilityLis.match(/<li\b/g) || []).length, 4);
     assert.equal((abilityLis.match(/build-popover-locked/g) || []).length, 4);
     assert.doesNotMatch(empty, /class="build-holiday"/);
+});
+
+test('buildAt hero catalog fills locked abilities when extract has no signature rows', () => {
+    // Seven (hero 2): signature1…4 catalog. Empty extract → 4 named locked abilities, 0 AP.
+    const catalog = heroBuildAbilityIds(2);
+    assert.ok(catalog && catalog.length === 4, 'Seven catalog');
+    const empty = buildAt([{ type: 'item_changed', player: 2, clock: 0, changeName: 'added', item: WEAPON.id, itemType: 'upgrade' }], 1, 60, { hero: 2 });
+    // Player 1 has no rows but stream hasData; abilities come from catalog.
+    assert.equal(empty.hasData, true);
+    assert.equal(empty.totalItems, 0);
+    assert.deepEqual(empty.abilities.map((a) => a.id), [...catalog]);
+    assert.ok(empty.abilities.every((a) => a.unlocked === false && a.tier === 0 && a.apSpent === 0));
+    assert.ok(empty.abilities.every((a) => typeof a.name === 'string' && a.name.length > 0 && a.name !== String(a.id)));
+    assert.equal(empty.totalApSpent, 0);
+    assert.match(buildBodyHtml(empty), /Lightning Ball/);
+    assert.match(buildBodyHtml(empty), /Storm Cloud/);
+    assert.doesNotMatch(buildBodyHtml(empty), /No items bought yet/);
+
+    // Extract ability_added wins over the catalog for that id; others stay locked placeholders.
+    const lightning = catalog[0];
+    const withRow = buildAt([
+        {
+            type: 'ability_added', player: 1, clock: 10, item: lightning, itemType: 'ability',
+            className: 'citadel_ability_lightning_ball', name: 'Lightning Ball',
+            upgradeInfo: upgradeInfoBits(0b0011), // unlocked T1
+        },
+    ], 1, 60, { hero: 2 });
+    assert.equal(withRow.abilities.length, 4);
+    assert.deepEqual(withRow.abilities[0], {
+        id: lightning, name: 'Lightning Ball', unlocked: true, tier: 1, apSpent: 1,
+    });
+    assert.ok(withRow.abilities.slice(1).every((a) => a.unlocked === false && a.apSpent === 0));
+    assert.equal(withRow.totalApSpent, 1);
+
+    // Without hero option, empty extract abilities stay empty (no invented ids).
+    const noHero = buildAt([
+        { type: 'item_changed', player: 1, clock: 0, changeName: 'added', item: WEAPON.id, itemType: 'upgrade' },
+    ], 1, 60);
+    assert.equal(noHero.abilities.length, 0);
+    assert.equal(noHero.totalItems, 1);
 });
 
 test('buildBodyHtml zero items still shows abilities when present', () => {
