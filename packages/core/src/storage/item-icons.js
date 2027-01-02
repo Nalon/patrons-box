@@ -5,8 +5,8 @@
 // Nothing about the user or the match is sent: only the public item list and icon files are requested.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { deadlockApi } from '../input/deadlock-api.js';
 
-const ITEMS_URL = 'https://api.deadlock-api.com/v1/assets/items';
 const TIMEOUT_MS = 10000;
 const RETRY_MS = 5 * 60 * 1000; // after a failed lookup, try the network again at most this often
 
@@ -140,10 +140,9 @@ export class ItemIcons {
     }
 
     async _refresh() {
-        const res = await fetch(ITEMS_URL, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-        if (!res.ok) throw new Error(`item list ${res.status}`);
+        const items = await deadlockApi.assetsItems({ timeoutMs: TIMEOUT_MS });
         const index = {};
-        for (const entry of await res.json()) {
+        for (const entry of items) {
             const url = iconUrl(entry);
             if (Number.isInteger(entry?.id) && url) {
                 index[entry.id] = { name: entry.name ?? entry.class_name ?? null, url, type: entry.type ?? null };
