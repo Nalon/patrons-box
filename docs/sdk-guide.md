@@ -96,7 +96,8 @@ For inspection pages with `"matches": "many"`, import `multiMatch` (or the named
 | Helper | Role |
 |---|---|
 | `loadMatchReports(m, options?)` | Load each folder in `m.matches` **in selection order**. Per-match soft-fail: a missing summary/state becomes an `excluded` row with a `note`, and does not abort the rest |
-| `mergePlayers([{ folder, players }])` | One row per person across matches |
+| `mergePlayers([{ folder, players }])` | One row per person across matches (keeps each appearance in `in`; surfaces portrait `hero`) |
+| `pickMergedHero(appearances)` | Most-played hero across appearances; ties → most recent in selection order |
 | `sumFields(items, keys)` | Sum numeric fields (missing → 0) |
 | `rateFromTotals(part, whole, digits?)` | Percentage from **summed** totals (never average per-match percentages). `null` when `whole <= 0` |
 | `labelMatch(summary, folder?)` | Readable `id · teams · date\|tags` label |
@@ -104,6 +105,8 @@ For inspection pages with `"matches": "many"`, import `multiMatch` (or the named
 | `normalizePlayerName(name)` | Trim + lowercase; `null` for empty / `Player N` placeholders |
 
 **Player matching rule:** prefer Steam `accountId` when present; otherwise a normalized non-placeholder name. Two players from the same match never share a row. Placeholder names like `Player 4` do not merge across matches.
+
+**Portrait hero on a merged row:** `mergePlayers` keeps every per-match player object (including `hero`) in `row.in`. The row’s `hero` is the **most-played** hero across those appearances (most matches). Ties break to the **most recent** appearance in selection order. `heroes` lists every distinct hero under the same ranking; `extraHeroCount` is `heroes.length - 1` for a “+N” indicator when the player swapped heroes across the selection.
 
 ```js
 import { connect, multiMatch, ui } from '/sdk/module.js';

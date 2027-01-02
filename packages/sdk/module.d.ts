@@ -518,9 +518,25 @@ export interface MultiMatchReportBundle<State = unknown> {
  * Player matching: Steam `accountId` when present; otherwise a normalized non-placeholder name.
  * Ordering follows `client.matches` (producer selection / URL order).
  */
+/** Merged player row from `mergePlayers` (portrait hero + multi-hero extras). */
+export interface MergedPlayerRow {
+    name: string;
+    account: string | null;
+    in: Map<string, any>;
+    /** Most-played hero across appearances; ties → most recent in selection order. */
+    hero: number | null;
+    /** Distinct heroes ranked by the same rule (most-played first). */
+    heroes: number[];
+    /** `heroes.length - 1` when more than one hero was played; else 0. */
+    extraHeroCount: number;
+    team: number | null;
+    player: number | null;
+}
+
 export declare const multiMatch: {
     normalizePlayerName(name: unknown): string | null;
-    mergePlayers(matches: Array<{ folder: string; players: any[] }>): Array<{ name: string; account: string | null; in: Map<string, any> }>;
+    mergePlayers(matches: Array<{ folder: string; players: any[] }>): MergedPlayerRow[];
+    pickMergedHero(appearances: Iterable<[string, any]>): Pick<MergedPlayerRow, 'hero' | 'heroes' | 'extraHeroCount' | 'team' | 'player'>;
     sumFields(items: Array<Record<string, any> | null | undefined>, keys: string[]): Record<string, number>;
     rateFromTotals(part: number, whole: number, digits?: number): number | null;
     labelMatch(summary: Partial<MatchSummary> | null | undefined, folder?: string): string;
@@ -546,7 +562,8 @@ export declare const multiMatch: {
 };
 
 export declare function normalizePlayerName(name: unknown): string | null;
-export declare function mergePlayers(matches: Array<{ folder: string; players: any[] }>): Array<{ name: string; account: string | null; in: Map<string, any> }>;
+export declare function mergePlayers(matches: Array<{ folder: string; players: any[] }>): MergedPlayerRow[];
+export declare function pickMergedHero(appearances: Iterable<[string, any]>): Pick<MergedPlayerRow, 'hero' | 'heroes' | 'extraHeroCount' | 'team' | 'player'>;
 export declare function sumFields(items: Array<Record<string, any> | null | undefined>, keys: string[]): Record<string, number>;
 export declare function rateFromTotals(part: number, whole: number, digits?: number): number | null;
 export declare function labelMatch(summary: Partial<MatchSummary> | null | undefined, folder?: string): string;

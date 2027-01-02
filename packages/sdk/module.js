@@ -5,6 +5,7 @@ import {
     matchScopedClient,
     mergePlayers,
     normalizePlayerName,
+    pickMergedHero,
     rateFromTotals,
     sumFields,
 } from './multi-match.js';
@@ -17,6 +18,7 @@ export const ui = helpers;
 export const multiMatch = {
     normalizePlayerName,
     mergePlayers,
+    pickMergedHero,
     sumFields,
     rateFromTotals,
     labelMatch,
@@ -30,6 +32,7 @@ export {
     matchScopedClient,
     mergePlayers,
     normalizePlayerName,
+    pickMergedHero,
     rateFromTotals,
     sumFields,
 };

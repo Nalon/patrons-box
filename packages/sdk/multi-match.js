@@ -21,9 +21,56 @@ export function normalizePlayerName(name) {
 }
 
 /**
+ * Pick the portrait hero for a merged player.
+ * Rule: most matches (appearances) with that hero; ties go to the most recent appearance
+ * in selection order (`row.in` insertion order).
+ *
+ * @param {Iterable<[string, { hero?: number | null, team?: number, player?: number, [key: string]: any }]>} appearances
+ * @returns {{ hero: number | null, heroes: number[], extraHeroCount: number, team: number | null, player: number | null }}
+ */
+export function pickMergedHero(appearances) {
+    /** @type {Map<number, { hero: number, count: number, lastIndex: number }>} */
+    const byHero = new Map();
+    /** @type {number[]} */
+    const teamVotes = [];
+    let lastPlayer = /** @type {number | null} */ (null);
+    let index = 0;
+    for (const [, player] of appearances) {
+        const hero = Number(player?.hero);
+        if (Number.isInteger(hero) && hero > 0) {
+            const row = byHero.get(hero) ?? { hero, count: 0, lastIndex: -1 };
+            row.count += 1;
+            row.lastIndex = index;
+            byHero.set(hero, row);
+        }
+        if (player?.team === 2 || player?.team === 3) teamVotes.push(player.team);
+        if (Number.isInteger(Number(player?.player)) && Number(player.player) > 0) {
+            lastPlayer = Number(player.player);
+        }
+        index += 1;
+    }
+    const ranked = [...byHero.values()].sort((a, b) => b.count - a.count || b.lastIndex - a.lastIndex);
+    const heroes = ranked.map((row) => row.hero);
+    const team = teamVotes.length
+        ? teamVotes.sort((a, b) => teamVotes.filter((t) => t === b).length - teamVotes.filter((t) => t === a).length)[0]
+        : null;
+    return {
+        hero: heroes[0] ?? null,
+        heroes,
+        extraHeroCount: Math.max(0, heroes.length - 1),
+        team,
+        player: lastPlayer,
+    };
+}
+
+/**
  * One row per player across matches.
- * @param {{ folder: string, players: Array<{ player?: number, name?: string, accountId?: string | null, [key: string]: any }> }[]} matches
- * @returns {{ name: string, account: string | null, in: Map<string, any> }[]}
+ * Keeps every per-match player object in `in`, and surfaces a portrait hero:
+ * most-played across the merged appearances (ties → most recent in selection order),
+ * plus `heroes` / `extraHeroCount` for a "+N" multi-hero indicator.
+ *
+ * @param {{ folder: string, players: Array<{ player?: number, name?: string, accountId?: string | null, hero?: number | null, [key: string]: any }> }[]} matches
+ * @returns {{ name: string, account: string | null, in: Map<string, any>, hero: number | null, heroes: number[], extraHeroCount: number, team: number | null, player: number | null }[]}
  */
 export function mergePlayers(matches) {
     /** @type {{ name: string, account: string | null, names: Set<string>, in: Map<string, any> }[]} */
@@ -44,7 +91,19 @@ export function mergePlayers(matches) {
             row.in.set(folder, player);
         }
     }
-    return rows;
+    return rows.map((row) => {
+        const picked = pickMergedHero(row.in);
+        return {
+            name: row.name,
+            account: row.account,
+            in: row.in,
+            hero: picked.hero,
+            heroes: picked.heroes,
+            extraHeroCount: picked.extraHeroCount,
+            team: picked.team,
+            player: picked.player,
+        };
+    });
 }
 
 /**
