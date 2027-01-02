@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     DeadlockApi,
-    INTERACTIVE_MAX_BACKOFF_MS,
+    INTERACTIVE_DEADLINE_MS,
     accountIdToSteamId64,
+    createInteractiveDeadline,
     parseRetryAfter,
     resolveSteamVanity,
     steamId64ToAccountId,
@@ -25,7 +26,7 @@ test('parseRetryAfter reads delta-seconds and HTTP-date', () => {
     assert.equal(parseRetryAfter('Wed, 21 Oct 2015 07:28:05 GMT', now), 5000);
 });
 
-test('DeadlockApi retries 429/503/504 and honors Retry-After', async () => {
+test('DeadlockApi retries 429/503/504 and honors Retry-After in background mode', async () => {
     const waits = [];
     const statuses = [429, 503, 200];
     let attempt = 0;
@@ -39,7 +40,11 @@ test('DeadlockApi retries 429/503/504 and honors Retry-After', async () => {
             });
         },
     });
-    const body = await api.requestJson('/v1/players/steam-search', { query: { search_query: 'x' } });
+    // Background/default request may sleep through 429.
+    const body = await api.requestJson('/v1/players/steam-search', {
+        interactive: false,
+        query: { search_query: 'x' },
+    });
     assert.deepEqual(body, [{ ok: true }]);
     assert.deepEqual(waits, [1000, 0]);
     assert.equal(attempt, 3);
@@ -87,49 +92,77 @@ test('resolveSteamVanity maps Steam 429 to status 429 with retryAfterSeconds', a
     );
 });
 
-test('interactive requests fail fast when Retry-After exceeds the backoff cap', async () => {
+test('interactive 429 fails immediately with rate_limited and never sleeps', async () => {
     const waits = [];
     let calls = 0;
     const api = new DeadlockApi({
-        maxBackoffMs: INTERACTIVE_MAX_BACKOFF_MS,
         sleep: async (ms) => { waits.push(ms); },
         fetch: async () => {
             calls += 1;
-            return new Response('', { status: 429, headers: { 'retry-after': '60' } });
+            return new Response('', { status: 429, headers: { 'retry-after': '2' } });
         },
     });
     await assert.rejects(
         () => api.steamSearch('anyone'),
         (error) => error.status === 429
             && error.code === 'rate_limited'
-            && error.retryAfterSeconds === 60,
+            && error.retryAfterSeconds === 2,
     );
-    assert.equal(calls, 1, 'does not retry after a Retry-After longer than the cap');
-    assert.deepEqual(waits, [], 'does not sleep when failing fast');
+    assert.equal(calls, 1);
+    assert.deepEqual(waits, [], 'interactive mode does not sleep on 429');
 });
 
-test('interactive requests cap total backoff around 10 s then fail fast', async () => {
+test('interactive 429 on the second of several calls returns rate_limited with no sleep', async () => {
     const waits = [];
-    let calls = 0;
+    const paths = [];
     const api = new DeadlockApi({
-        maxBackoffMs: 1_000,
-        maxAttempts: 5,
         sleep: async (ms) => { waits.push(ms); },
-        fetch: async () => {
-            calls += 1;
-            return new Response('', { status: 429, headers: { 'retry-after': '1' } });
+        fetch: async (input) => {
+            const url = String(input);
+            paths.push(url);
+            if (url.includes('/players/steam?')) {
+                return Response.json([{ account_id: 1, personaname: 'A' }]);
+            }
+            if (url.includes('/match-history')) {
+                return new Response('', { status: 429, headers: { 'retry-after': '30' } });
+            }
+            throw new Error(`unexpected ${url}`);
         },
     });
+    const deadline = createInteractiveDeadline();
+    await api.steamProfiles([1], { deadline });
     await assert.rejects(
-        () => api.request('/v1/players/steam-search'),
-        (error) => error.status === 429 && error.code === 'rate_limited',
+        () => api.playerMatchHistory('1', { deadline }),
+        (error) => error.status === 429
+            && error.code === 'rate_limited'
+            && error.retryAfterSeconds === 30,
     );
-    assert.ok(waits.length >= 1);
-    assert.ok(waits.reduce((a, b) => a + b, 0) <= 1_000);
-    assert.ok(calls >= 2);
+    assert.deepEqual(waits, []);
+    assert.equal(paths.length, 2);
 });
 
-test('background matchSalts may wait longer than the interactive cap', async () => {
+test('interactive calls share one wall-clock deadline for 503/504 retries', async () => {
+    const waits = [];
+    let now = 1_000_000;
+    const deadline = createInteractiveDeadline(1_000, () => now);
+    const api = new DeadlockApi({
+        maxAttempts: 5,
+        sleep: async (ms) => {
+            waits.push(ms);
+            now += ms;
+        },
+        fetch: async () => new Response('', { status: 503, headers: { 'retry-after': '1' } }),
+    });
+    await assert.rejects(
+        () => api.request('/v1/matches/1/salts', { interactive: true, deadline }),
+        (error) => error.status === 502 && error.code === 'upstream_unavailable',
+    );
+    assert.ok(waits.length >= 1);
+    assert.ok(waits.reduce((a, b) => a + b, 0) <= INTERACTIVE_DEADLINE_MS);
+    assert.ok(deadline.remainingMs(now) === 0 || waits.reduce((a, b) => a + b, 0) <= 1_000);
+});
+
+test('background matchSalts may wait longer than the interactive deadline', async () => {
     const waits = [];
     let calls = 0;
     const api = new DeadlockApi({
@@ -153,7 +186,7 @@ test('exhausted 503 retries are upstream_unavailable, not rate_limited', async (
         fetch: async () => new Response('', { status: 503 }),
     });
     await assert.rejects(
-        () => api.request('/v1/matches/1/salts'),
+        () => api.request('/v1/matches/1/salts', { interactive: false }),
         (error) => error.status === 502
             && error.code === 'upstream_unavailable'
             && /HTTP 503/.test(error.message),

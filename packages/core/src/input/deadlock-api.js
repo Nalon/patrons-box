@@ -7,8 +7,13 @@ const DEFAULT_BASE = 'https://api.deadlock-api.com';
 const DEFAULT_TIMEOUT_MS = 30_000;
 const RETRY_STATUSES = new Set([429, 503, 504]);
 
-/** Interactive (resolve/preview) total sleep budget before failing fast. */
-export const INTERACTIVE_MAX_BACKOFF_MS = 10_000;
+/**
+ * Shared wall-clock budget for one producer-facing resolve/preview request.
+ * Several interactive API calls must share this — do not stack a per-call cap.
+ */
+export const INTERACTIVE_DEADLINE_MS = 5_000;
+/** @deprecated Prefer INTERACTIVE_DEADLINE_MS; kept for callers that still import the old name. */
+export const INTERACTIVE_MAX_BACKOFF_MS = INTERACTIVE_DEADLINE_MS;
 /** Background queue downloads may wait longer on 429/503/504. */
 export const BACKGROUND_MAX_BACKOFF_MS = 120_000;
 
@@ -24,6 +29,24 @@ const failed = (status, message, extras = {}) => Object.assign(new Error(message
 
 function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * One shared deadline for every interactive Deadlock API call in a resolve/preview.
+ * @param {number} [totalMs]
+ * @param {() => number} [now]
+ */
+export function createInteractiveDeadline(totalMs = INTERACTIVE_DEADLINE_MS, now = () => Date.now()) {
+    const startedAt = now();
+    const deadlineAt = startedAt + totalMs;
+    return {
+        interactive: true,
+        totalMs,
+        deadlineAt,
+        remainingMs(at = now()) {
+            return Math.max(0, deadlineAt - at);
+        },
+    };
 }
 
 /** Parse Retry-After as seconds or HTTP-date; returns milliseconds, or null when missing/invalid. */
@@ -72,6 +95,12 @@ function rateLimited(retryAfterMs, logDetail) {
     });
 }
 
+function remainingBudgetMs({ interactive, deadline, maxBackoffMs, slept }) {
+    if (deadline) return deadline.remainingMs();
+    if (interactive) return Math.max(0, INTERACTIVE_DEADLINE_MS - slept);
+    return Math.max(0, maxBackoffMs - slept);
+}
+
 /**
  * Deadlock API adapter. Inject `fetch` in tests; production uses globalThis.fetch.
  * Replacing this host later should only require changing this module's callers' wiring.
@@ -91,7 +120,7 @@ export class DeadlockApi {
         this.baseUrl = options.baseUrl ?? DEFAULT_BASE;
         this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
         this.maxAttempts = options.maxAttempts ?? 4;
-        this.maxBackoffMs = options.maxBackoffMs ?? INTERACTIVE_MAX_BACKOFF_MS;
+        this.maxBackoffMs = options.maxBackoffMs ?? BACKGROUND_MAX_BACKOFF_MS;
         this._fetch = options.fetch;
         this._sleep = options.sleep ?? sleep;
     }
@@ -103,8 +132,10 @@ export class DeadlockApi {
 
     /**
      * GET (or other method) against the Deadlock API with timeout and Retry-After backoff.
-     * Interactive calls (default) cap total sleep around 10 s and fail fast when Retry-After
-     * exceeds the remaining budget. Background downloads pass a larger `maxBackoffMs`.
+     * Interactive calls (`interactive: true` or a shared `deadline`) never sleep on 429 —
+     * they fail immediately with `rate_limited`. Short 503/504 retries share one wall-clock
+     * deadline (~5 s) across the whole resolve/preview. Background downloads pass a larger
+     * `maxBackoffMs` and may wait through 429s.
      */
     async request(path, {
         query,
@@ -113,8 +144,11 @@ export class DeadlockApi {
         timeoutMs = this.timeoutMs,
         maxAttempts = this.maxAttempts,
         maxBackoffMs = this.maxBackoffMs,
+        interactive = false,
+        deadline = null,
         signal,
     } = {}) {
+        const isInteractive = Boolean(interactive || deadline?.interactive);
         const url = buildUrl(this.baseUrl, path, query);
         let attempt = 0;
         let slept = 0;
@@ -132,8 +166,8 @@ export class DeadlockApi {
                     logDetail: error.message,
                 });
                 const wait = Math.min(250 * (2 ** (attempt - 1)), 8_000);
-                const remaining = maxBackoffMs - slept;
-                if (attempt >= maxAttempts || wait > remaining) throw lastError;
+                const remaining = remainingBudgetMs({ interactive: isInteractive, deadline, maxBackoffMs, slept });
+                if (attempt >= maxAttempts || wait > remaining || remaining <= 0) throw lastError;
                 await this._sleep(wait);
                 slept += wait;
                 continue;
@@ -141,12 +175,14 @@ export class DeadlockApi {
             if (RETRY_STATUSES.has(response.status)) {
                 const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'))
                     ?? Math.min(250 * (2 ** (attempt - 1)), 8_000);
-                const remaining = maxBackoffMs - slept;
+                // Interactive: never retry or sleep on 429 — fail the whole producer request.
+                if (isInteractive && response.status === 429) {
+                    throw rateLimited(retryAfterMs, `Deadlock API ${path} answered HTTP 429`);
+                }
+                const remaining = remainingBudgetMs({ interactive: isInteractive, deadline, maxBackoffMs, slept });
                 const failFast = attempt >= maxAttempts || retryAfterMs > remaining || remaining <= 0;
                 if (failFast) {
-                    // Real 429s (and fail-fast when Retry-After exceeds the budget) surface as
-                    // rate_limited. Exhausted 503/504 without a long Retry-After stay 502.
-                    if (response.status === 429 || retryAfterMs > remaining || remaining <= 0) {
+                    if (response.status === 429) {
                         throw rateLimited(retryAfterMs, `Deadlock API ${path} answered HTTP ${response.status}`);
                     }
                     throw failed(
@@ -198,17 +234,24 @@ export class DeadlockApi {
 
     /**
      * Match replay salts. Always passes disable_steam=true.
-     * Preview/interactive callers should pass `{ interactive: true }` for the 10 s backoff cap;
-     * background downloads omit it and may wait longer.
+     * Preview/interactive callers pass `{ interactive: true, deadline }` so 429 fails immediately
+     * and short 503/504 retries share the request deadline. Background downloads omit them.
      */
-    async matchSalts(matchId, { disableSteam = true, timeoutMs, interactive = false } = {}) {
+    async matchSalts(matchId, {
+        disableSteam = true,
+        timeoutMs,
+        interactive = false,
+        deadline = null,
+    } = {}) {
         const id = String(matchId ?? '').trim();
         if (!/^\d{1,12}$/.test(id)) throw failed(400, 'match ID must be a number, e.g. 151783842');
         const query = disableSteam ? { disable_steam: 'true' } : undefined;
         const response = await this.request(`/v1/matches/${id}/salts`, {
             query,
             timeoutMs,
-            maxBackoffMs: interactive ? INTERACTIVE_MAX_BACKOFF_MS : BACKGROUND_MAX_BACKOFF_MS,
+            interactive,
+            deadline,
+            maxBackoffMs: interactive || deadline ? INTERACTIVE_DEADLINE_MS : BACKGROUND_MAX_BACKOFF_MS,
         });
         if (response.status === 429) {
             throw rateLimited(
@@ -242,7 +285,7 @@ export class DeadlockApi {
         const id = String(accountId ?? '').trim();
         if (!/^\d{1,12}$/.test(id)) throw failed(400, 'account ID must be a number');
         const data = await this.requestJson(`/v1/players/${id}/match-history`, {
-            maxBackoffMs: INTERACTIVE_MAX_BACKOFF_MS,
+            interactive: true,
             ...options,
         });
         return Array.isArray(data) ? data : [];
@@ -255,7 +298,7 @@ export class DeadlockApi {
             .filter((value) => /^\d{1,12}$/.test(value)))];
         if (!ids.length) return [];
         const data = await this.requestJson('/v1/players/steam', {
-            maxBackoffMs: INTERACTIVE_MAX_BACKOFF_MS,
+            interactive: true,
             ...options,
             query: { account_ids: ids.join(',') },
         });
@@ -267,7 +310,7 @@ export class DeadlockApi {
         const q = String(searchQuery ?? '').trim();
         if (!q) return [];
         const data = await this.requestJson('/v1/players/steam-search', {
-            maxBackoffMs: INTERACTIVE_MAX_BACKOFF_MS,
+            interactive: true,
             ...options,
             query: {
                 search_query: q,

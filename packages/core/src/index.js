@@ -21,8 +21,9 @@ export { checkConsoleLog, consoleLogAt, locateConsoleLog } from './input/deadloc
 export { ObserverLog, parseBroadcastInput } from './input/observer-log.js';
 export { demoFormat, demoId, fetchReplay, openDemo, replayFile } from './input/replay.js';
 export {
-    BACKGROUND_MAX_BACKOFF_MS, DeadlockApi, INTERACTIVE_MAX_BACKOFF_MS, STEAM_ID64_OFFSET,
-    accountIdToSteamId64, deadlockApi, parseRetryAfter, resolveSteamVanity, steamId64ToAccountId,
+    BACKGROUND_MAX_BACKOFF_MS, DeadlockApi, INTERACTIVE_DEADLINE_MS, INTERACTIVE_MAX_BACKOFF_MS,
+    STEAM_ID64_OFFSET, accountIdToSteamId64, createInteractiveDeadline, deadlockApi, parseRetryAfter,
+    resolveSteamVanity, steamId64ToAccountId,
 } from './input/deadlock-api.js';
 export { parsePlayerQuery } from './input/player-identity.js';
 export {
