@@ -126,7 +126,7 @@ Soul report, Parry report, and **I Hate Supertf** use this pattern: combined blo
 
 ## Shared Logic helpers
 
-Trusted Logic scripts may import workspace SDK helpers with `@patrons-box/sdk/…` (the static checker allows that package only; still no other npm dependencies). The module loader links the app’s SDK package under each modules root’s `node_modules/@patrons-box/sdk`, so imports resolve for bundled folders, reviewed imports under `.logic/`, and temp copies used in tests. Browser pages load the same files under `/sdk/…`.
+Trusted Logic scripts may import workspace SDK helpers with `@patrons-box/sdk/…` (the static checker allows that package only; still no other npm dependencies). The server registers a Node resolve hook (`registerHooks`) so those imports resolve to `packages/sdk` for any modules root — bundled folders, `PATRONS_BOX_MODULES_DIR`, reviewed imports under `.logic/`, and temp copies used in tests — without writing `node_modules` symlinks (which fail without Developer Mode on Windows). Browser pages load the same files under `/sdk/…`.
 
 | Module | Role |
 |---|---|
