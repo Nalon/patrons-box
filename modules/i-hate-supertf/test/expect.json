@@ -1,0 +1,30 @@
+{
+  "replay": {
+    "records": {
+      "match": [0, null],
+      "players": [0, null],
+      "modifiers": [0, null],
+      "soul_bags": [0, null],
+      "abilities_used": [0, null],
+      "damage": [0, null],
+      "kills": [0, null],
+      "items": [0, null],
+      "objectives": [0, null],
+      "game_events": [0, null]
+    }
+  },
+  "cdn": {
+    "records": {
+      "match": [0, null],
+      "players": [0, null],
+      "modifiers": [0, null],
+      "soul_bags": [0, null],
+      "abilities_used": [0, null],
+      "damage": [0, null],
+      "kills": [0, null],
+      "items": [0, null],
+      "objectives": [0, null],
+      "game_events": [0, null]
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "match": {
+    "id": "demo-hate",
+    "displayClock": 1680,
+    "state": "finished",
+    "input": "replay",
+    "teamNames": { "2": "Hidden King", "3": "Archmother" }
+  },
+  "players": [
+    { "player": 1, "name": "Supertf", "accountId": "85809870", "team": 2, "hero": 31, "m_iGoldNetWorth": 12000, "m_iGold": 400, "m_iDeaths": 8, "m_iPlayerKills": 2, "m_iPlayerAssists": 3, "m_iLevel": 18, "m_bAlive": false },
+    { "player": 2, "name": "Ally", "accountId": "100", "team": 2, "hero": 1, "m_iGoldNetWorth": 22000, "m_iGold": 800, "m_iDeaths": 2, "m_iPlayerKills": 7, "m_iPlayerAssists": 8, "m_iLevel": 24, "m_bAlive": true },
+    { "player": 7, "name": "LashMain", "accountId": "200", "team": 3, "hero": 31, "m_iGoldNetWorth": 21000, "m_iGold": 600, "m_iDeaths": 3, "m_iPlayerKills": 9, "m_iPlayerAssists": 4, "m_iLevel": 23, "m_bAlive": true },
+    { "player": 8, "name": "Rival", "accountId": "201", "team": 3, "hero": 13, "m_iGoldNetWorth": 19000, "m_iGold": 500, "m_iDeaths": 4, "m_iPlayerKills": 5, "m_iPlayerAssists": 6, "m_iLevel": 21, "m_bAlive": true }
+  ],
+  "state": {
+    "accounts": {
+      "a:85809870": {
+        "accountId": "85809870",
+        "nameKey": null,
+        "name": "Supertf",
+        "player": 1,
+        "team": 2,
+        "hero": 31,
+        "matchedBy": "account",
+        "available": {
+          "modifiers": true,
+          "soul_bags": true,
+          "abilities_used": true,
+          "damage": true,
+          "kills": true,
+          "items": true,
+          "objectives": true,
+          "match": true,
+          "players": true
+        },
+        "trackingFrom": 0,
+        "timesParried": 6,
+        "soulBagsDropped": 4200,
+        "soulBagsDroppedCount": 5,
+        "biggestBag": { "amount": 1400, "clock": 812, "outcome": "stolen" },
+        "bagsStolenByEnemy": 2100,
+        "bagsStolenByEnemyCount": 3,
+        "whiffedUlts": 2,
+        "whiffs": [
+          { "clock": 540, "abilityId": 397010810, "name": "Death Slam", "windowSeconds": 5 },
+          { "clock": 1100, "abilityId": 397010810, "name": "Death Slam", "windowSeconds": 5 }
+        ],
+        "deathSlamCount": 4,
+        "counterspellAttempts": 3,
+        "counterspellSuccesses": 1,
+        "parriesWithoutCounter": 2,
+        "lost": true,
+        "winningTeam": 3,
+        "sscOpponents": [
+          { "accountId": "200", "name": "LashMain", "hero": 31, "player": 7, "missingAccountId": false },
+          { "accountId": "201", "name": "Rival", "hero": 13, "player": 8, "missingAccountId": false }
+        ],
+        "deaths": 8,
+        "soulsFed": 4200,
+        "deathUnspent": [{ "clock": 900, "gold": 1600, "killer": 7 }],
+        "worstUnspent": 1600,
+        "unspentOverThreshold": 2,
+        "unspentThreshold": 1000,
+        "firstBloodVictim": true,
+        "longestFeedStreak": 4,
+        "deathsToTroopers": 1,
+        "deathsToNeutrals": 0,
+        "deathsToObjectives": 0,
+        "urnDrops": 1,
+        "urnDropsCarrierDied": 1,
+        "urnStealsAgainst": 1,
+        "nemesis": { "accountId": "200", "name": "LashMain", "hero": 31, "player": 7, "kills": 5 },
+        "netWorth": 12000,
+        "netWorthRank": 2,
+        "lowestNetWorthOnTeam": true,
+        "teammates": 2
+      }
+    },
+    "streams": {
+      "modifiers": true,
+      "soul_bags": true,
+      "abilities_used": true,
+      "damage": true,
+      "kills": true,
+      "items": true,
+      "objectives": true,
+      "match": true,
+      "players": true
+    },
+    "trackingFrom": 0,
+    "winningTeam": 3,
+    "roster": [
+      { "player": 1, "name": "Supertf", "accountId": "85809870", "team": 2, "hero": 31 },
+      { "player": 2, "name": "Ally", "accountId": "100", "team": 2, "hero": 1 },
+      { "player": 7, "name": "LashMain", "accountId": "200", "team": 3, "hero": 31 },
+      { "player": 8, "name": "Rival", "accountId": "201", "team": 3, "hero": 13 }
+    ],
+    "unspentThreshold": 1000,
+    "version": 1
+  }
+}
