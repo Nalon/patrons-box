@@ -18,7 +18,23 @@ import { useLive } from '@/state/LiveStore';
 type Feedback = { tone: 'error' | 'success' | 'info'; title: string; message?: string; children?: ReactNode } | null;
 
 function feedbackFrom(error: unknown, fallbackTitle: string): Feedback {
-  if (error instanceof AddMatchError) return { tone: error.aborted ? 'info' : 'error', title: error.title, message: error.message };
+  if (error instanceof AddMatchError) {
+    const raw = error.message ?? '';
+    // Upstream sometimes returns a non-429 status with "HTTP 429" in the body (Steam vanity XML).
+    if (error.status === 429 || /HTTP 429|rate[- ]?limit/i.test(raw)) {
+      return {
+        tone: 'error',
+        title: 'Rate limited',
+        message: 'Steam or the Deadlock API asked us to slow down. Try again in a moment.',
+      };
+    }
+    if (error.aborted) return { tone: 'info', title: error.title, message: error.message };
+    // Prefer short producer copy when the server echoes a raw upstream path.
+    if (/answered HTTP 404/i.test(raw)) {
+      return { tone: 'error', title: error.title || 'Not found', message: 'No player matched that input. Try an account ID or Steam profile URL.' };
+    }
+    return { tone: 'error', title: error.title, message: error.message };
+  }
   return { tone: 'error', title: fallbackTitle, message: error instanceof Error ? error.message : 'Something went wrong.' };
 }
 
@@ -189,26 +205,35 @@ export function FromPlayerPanel({ onClose }: { onClose: () => void }) {
   if (phase === 'candidates') {
     return (
       <div className="dialog-form from-player-panel">
-        <p className="field-hint">Names are not unique. Pick the profile to import from.</p>
-        <ul className="player-candidate-list" role="list">
-          {candidates.map((candidate) => (
-            <li key={candidate.accountId}>
-              <button
-                type="button"
-                className="player-candidate"
-                disabled={busy}
-                onClick={() => void loadPreview(candidate)}
-              >
-                <img className="player-avatar" src={candidate.avatarUrl} alt="" width={32} height={32} />
-                <span className="player-candidate-meta">
-                  <strong>{candidate.personaName}</strong>
-                  <span className="muted mono">{candidate.accountId}</span>
-                  <span className="muted">{candidate.matchesPlayedLast30d} matches · 30d</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {candidates.length ? (
+          <p className="field-hint">Names are not unique. Pick the profile to import from.</p>
+        ) : null}
+        {candidates.length ? (
+          <ul className="player-candidate-list" role="listbox" aria-label="Matching players" aria-busy={busy || undefined}>
+            {candidates.map((candidate) => (
+              <li key={candidate.accountId} role="none">
+                <button
+                  type="button"
+                  role="option"
+                  className="player-candidate"
+                  disabled={busy}
+                  aria-label={`${candidate.personaName}, account ${candidate.accountId}, ${candidate.matchesPlayedLast30d} matches in 30 days`}
+                  onClick={() => void loadPreview(candidate)}
+                >
+                  <img className="player-avatar" src={candidate.avatarUrl} alt="" width={32} height={32} />
+                  <span className="player-candidate-meta">
+                    <strong>{candidate.personaName}</strong>
+                    <span className="muted mono">{candidate.accountId}</span>
+                    <span className="muted">{candidate.matchesPlayedLast30d} matches · 30d</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty-state muted" role="status">No matching players.</p>
+        )}
+        {busy ? <p className="field-hint" role="status">Loading match preview…</p> : null}
         <FeedbackPanel feedback={feedback} />
         <div className="actions add-match-actions">
           <button type="button" className="text-button" onClick={resetToQuery} disabled={busy}>Back</button>
@@ -221,7 +246,7 @@ export function FromPlayerPanel({ onClose }: { onClose: () => void }) {
     return (
       <div className="dialog-form from-player-panel">
         <div className="player-preview-head">
-          <img className="player-avatar" src={player.avatarUrl} alt="" width={36} height={36} />
+          <img className="player-avatar" src={player.avatarUrl} alt="" width={32} height={32} />
           <div>
             <strong>{player.personaName}</strong>
             <div className="muted mono">{player.accountId}</div>
@@ -236,7 +261,7 @@ export function FromPlayerPanel({ onClose }: { onClose: () => void }) {
           </span>
           <span className="actions">
             <button type="button" className="text-button" onClick={selectAllAvailable} disabled={!availableIds.length || busy}>
-              Select available
+              Select all
             </button>
             <button type="button" className="text-button" onClick={selectNone} disabled={!selected.size || busy}>
               Select none
@@ -354,5 +379,5 @@ function statusTone(status: string): string {
   if (status === 'available') return ' good';
   if (status === 'already') return '';
   if (status === 'expired' || status === 'no_link' || status === 'unavailable') return ' danger';
-  return ' warn';
+  return ' warning';
 }
