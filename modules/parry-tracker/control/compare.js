@@ -134,6 +134,121 @@ function parryTableHead(pc) {
     return `<thead><tr><th scope="col">Clock</th><th scope="col">Parried</th><th scope="col">By</th><th scope="col" class="num">Seconds</th><th scope="col" class="num">Hits taken</th><th scope="col" class="num">Damage taken</th><th scope="col" class="num">+${pc.parry}% part</th><th scope="col" class="num">${ui.escape(REBUTTAL)}</th><th scope="col">Death</th></tr></thead>`;
 }
 
+const MATCH_SUMMARY_PREVIEW = 6;
+
+/** Safe fragment id for a match folder (anchor target). */
+function matchAnchorId(folder) {
+    return `match-${encodeURIComponent(String(folder)).replace(/%/g, '_')}`;
+}
+
+/**
+ * Compact match index for the combined report (tokens/CSS classes only).
+ * @param {Array<{ folder: string, label: string, summary: any, note?: string | null, ok?: boolean }>} rows
+ * @param {Map<string, any>} coverageByFolder
+ */
+function matchesSummaryHtml(rows, coverageByFolder) {
+    if (!rows.length) {
+        return `<section class="panel matches-summary"><h2>Matches</h2><p class="muted">None</p></section>`;
+    }
+    const cells = (match) => {
+        const summary = match.summary;
+        const id = String(summary?.id ?? match.folder);
+        const teams = summary?.teamNames;
+        const vs = teams?.[2] && teams?.[3]
+            ? `${ui.escape(teams[2])} vs ${ui.escape(teams[3])}`
+            : '<span class="muted">—</span>';
+        const started = summary?.meta?.startedAt ?? summary?.startedAt ?? null;
+        const date = started != null && Number.isFinite(Number(started))
+            ? new Date(Number(started)).toISOString().slice(0, 10)
+            : '—';
+        const winning = Number(summary?.meta?.winningTeam ?? summary?.winningTeam);
+        const result = winning === 2 || winning === 3
+            ? ui.escape(teams?.[winning] || `Team ${winning}`)
+            : '—';
+        const coverage = coverageByFolder.get(match.folder);
+        const note = match.ok === false
+            ? (match.note ?? 'Excluded')
+            : coverage?.partial
+                ? 'Partial recording'
+                : (summary?.meta?.notes ? String(summary.meta.notes) : '');
+        const href = match.ok === false ? '' : `#${matchAnchorId(match.folder)}`;
+        const idCell = href
+            ? `<a class="match-jump" href="${href}">${ui.escape(id)}</a>`
+            : `<span class="muted">${ui.escape(id)}</span>`;
+        return `<tr data-match-row="${ui.escape(match.folder)}">
+          <th scope="row">${idCell}</th>
+          <td>${vs}</td>
+          <td class="muted">${ui.escape(date)}</td>
+          <td>${result}</td>
+          <td class="muted">${note ? ui.escape(note) : '—'}</td>
+        </tr>`;
+    };
+    const preview = rows.slice(0, MATCH_SUMMARY_PREVIEW).map(cells).join('');
+    const rest = rows.slice(MATCH_SUMMARY_PREVIEW);
+    const extraId = 'parry-match-index-extra';
+    const toggle = rest.length
+        ? `<button type="button" class="match-more" aria-expanded="false" aria-controls="${extraId}">+${rest.length} more</button>`
+        : '';
+    const extra = rest.length
+        ? `<tbody id="${extraId}" class="match-index-extra" hidden>${rest.map(cells).join('')}</tbody>`
+        : '';
+    return `<section class="panel matches-summary">
+      <h2>Matches</h2>
+      <div class="scroll"><table class="match-index">
+        <thead><tr><th scope="col">Match</th><th scope="col">Teams</th><th scope="col">Date</th><th scope="col">Result</th><th scope="col">Note</th></tr></thead>
+        <tbody>${preview || '<tr><td colspan="5" class="muted">None</td></tr>'}</tbody>
+        ${extra}
+      </table></div>
+      ${toggle}
+    </section>`;
+}
+
+/** Portrait chip for a merged player (most-played hero + optional +N). */
+function combinedWho(row, detail = '') {
+    const icon = row.hero ? ui.heroIcon(row.hero) : '';
+    const heroNames = (row.heroes ?? []).map((id) => ui.heroName(id)).filter(Boolean);
+    const primary = heroNames[0] || ui.heroName(row.hero);
+    const title = heroNames.length > 1
+        ? `${row.name}: ${heroNames.join(', ')}`
+        : (primary ? `${row.name} (${primary})` : row.name);
+    const extras = row.extraHeroCount > 0
+        ? `<span class="hero-extra" title="${ui.escape(heroNames.slice(1).join(', '))}" aria-label="${ui.escape(`also ${heroNames.slice(1).join(', ')}`)}">+${row.extraHeroCount}</span>`
+        : '';
+    const img = icon
+        ? `<span class="hero-stack">${extras}<img class="hero" src="${icon}" alt="${ui.escape(primary || row.name)}" title="${ui.escape(title)}"></span>`
+        : extras;
+    const team = row.team === 2 || row.team === 3 ? ` team-${row.team}` : '';
+    return `<span class="player${team}" title="${ui.escape(title)}">${img}<span>${ui.escape(row.name)}</span>${detail ? `<span class="detail">${detail}</span>` : ''}</span>`;
+}
+
+function nameChip(name, detail = '') {
+    return `<span class="player"><span>${ui.escape(name)}</span>${detail ? `<span class="detail">${detail}</span>` : ''}</span>`;
+}
+
+function bindMultiMatchChrome(root) {
+    root.addEventListener('click', (event) => {
+        const more = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (event.target).closest?.('.match-more'));
+        if (more && root.contains(more)) {
+            const extra = /** @type {HTMLElement | null} */ (root.querySelector(`#${CSS.escape(more.getAttribute('aria-controls') || '')}`));
+            const next = more.getAttribute('aria-expanded') !== 'true';
+            more.dataset.closedLabel ??= more.textContent || 'Show all';
+            more.setAttribute('aria-expanded', next ? 'true' : 'false');
+            if (extra) extra.toggleAttribute('hidden', !next);
+            more.textContent = next ? 'Show fewer' : more.dataset.closedLabel;
+            return;
+        }
+        const jump = /** @type {HTMLAnchorElement | null} */ (/** @type {HTMLElement} */ (event.target).closest?.('a.match-jump'));
+        if (!jump || !root.contains(jump)) return;
+        const id = jump.getAttribute('href')?.replace(/^#/, '');
+        if (!id) return;
+        const target = /** @type {HTMLElement | null} */ (root.querySelector(`#${CSS.escape(id)}`));
+        if (!target) return;
+        event.preventDefault();
+        target.scrollIntoView({ block: 'start' });
+        target.focus({ preventScroll: true });
+    });
+}
+
 /**
  * @param {import('/sdk/module.js').ModuleClient} m
  * @param {HTMLElement} root
@@ -148,6 +263,13 @@ export async function compareMatches(m, root) {
         ...row,
         players: playersOf(m, row.summary, row.state),
     }));
+
+    /** @type {Map<string, any>} */
+    let coverageByFolder = new Map();
+    try {
+        const listed = await m.listMatches?.() ?? [];
+        coverageByFolder = new Map(listed.map((row) => [row.folder, row.coverage]));
+    } catch { /* library coverage is optional */ }
 
     const identityByFolderPlayer = new Map();
     for (const match of included) {
@@ -176,9 +298,6 @@ export async function compareMatches(m, root) {
     const stat = (/** @type {string} */ label, /** @type {string} */ value, tone = '', note = '') =>
         `<div class="stat"><span class="label">${label}</span><b class="${tone}">${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
 
-    const combinedWho = (/** @type {string} */ name, detail = '') =>
-        `<span class="player"><span>${ui.escape(name)}</span>${detail ? `<span class="detail">${detail}</span>` : ''}</span>`;
-
     const sortedCombined = merged.map((row) => {
         const tallies = [...row.in.values()].map((player) => player.stats);
         const totals = multiMatch.sumFields(tallies, ['count', 'damage', 'reflect', 'buffed', 'deaths', 'landed', 'caused']);
@@ -186,27 +305,27 @@ export async function compareMatches(m, root) {
     }).sort((a, b) => b.totals.count - a.totals.count || b.totals.damage - a.totals.damage || a.row.name.localeCompare(b.row.name));
 
     const combinedRowsHtml = sortedCombined.map(({ row, totals, parts, by }) => {
-        const chips = by.map((entry) => combinedWho(entry.name, `×${entry.count} · ${n(entry.damage)}${entry.deaths ? ` · <span class="death">${entry.deaths} †</span>` : ''}`)).join('')
+        const chips = by.map((entry) => nameChip(entry.name, `×${entry.count} · ${n(entry.damage)}${entry.deaths ? ` · <span class="death">${entry.deaths} †</span>` : ''}`)).join('')
             || '<span class="zero">–</span>';
-        return `<tr><th scope="row">${combinedWho(row.name)}</th><td class="num">${n(totals.count)}</td><td class="num${totals.deaths ? ' death' : ''}">${n(totals.deaths)}</td>`
+        return `<tr><th scope="row">${combinedWho(row)}</th><td class="num">${n(totals.count)}</td><td class="num${totals.deaths ? ' death' : ''}">${n(totals.deaths)}</td>`
             + `<td><div class="by">${chips}</div></td>`
             + `<td class="num">${n(totals.damage)}</td><td class="num amp">${n(parts.parry)}</td><td class="num reb">${reb(parts.rebuttal)}</td>`
             + `<td class="num">${n(totals.landed)}</td><td class="num">${n(totals.caused)}</td></tr>`;
     }).join('');
 
-    const includedList = included.map((match) => `<li>${ui.escape(match.label)}</li>`).join('');
-    const excludedNotes = bundle.excluded.map((match) => `<li class="muted">${ui.escape(match.note ?? '')}</li>`).join('');
+    const indexRows = [
+        ...included.map((match) => ({ ...match, ok: true })),
+        ...bundle.excluded.map((match) => ({ ...match, ok: false })),
+    ];
+    const countLabel = `${included.length} match${included.length === 1 ? '' : 'es'}`;
 
     const combinedSection = `<section class="match-section combined" data-combined="1">
       <header class="report-head">
-        <div><h1>Parries · combined</h1>
-          <p>${included.length} match${included.length === 1 ? '' : 'es'} · rates from summed totals</p>
+        <div><h1>All ${included.length} matches</h1>
+          <p>Parries · ${countLabel} · rates from summed totals</p>
         </div>
       </header>
-      <section class="panel"><h2>Matches included</h2>
-        <ul class="match-list">${includedList || '<li class="muted">None</li>'}</ul>
-        ${excludedNotes ? `<ul class="match-list excluded">${excludedNotes}</ul>` : ''}
-      </section>
+      ${matchesSummaryHtml(indexRows, coverageByFolder)}
       <section class="stats" aria-label="Combined totals">${included.length
         ? stat('Parries', n(combinedTotals.count))
             + stat('Parry deaths', n(combinedTotals.deaths), 'death', deathRate != null ? `${deathRate}% of parries` : '')
@@ -218,7 +337,7 @@ export async function compareMatches(m, root) {
         ${tableHead(pc, 'Died while parried or soon after')}
         <tbody>${combinedRowsHtml || '<tr><td colspan="9" class="muted">No players</td></tr>'}</tbody>
       </table></div>
-      <p class="foot">Players matched by Steam account id, with normalized name fallback when account id is missing. Build hover is omitted here (a row spans several matches).</p>
+      <p class="foot">Players matched by Steam account id, with normalized name fallback when account id is missing. Portrait is the most-played hero across the selection (ties → most recent); +N lists the other heroes. Build hover is omitted here (a row spans several matches).</p>
       </section>
     </section>`;
 
@@ -230,9 +349,10 @@ export async function compareMatches(m, root) {
             ? `<span class="team-2 team-name">${ui.escape(teams[2] || 'Team 2')}</span> vs <span class="team-3 team-name">${ui.escape(teams[3] || 'Team 3')}</span>`
             : ui.escape(match.label);
         const clock = match.summary?.meta?.matchClock;
-        return `<section class="match-section" data-folder="${ui.escape(match.folder)}">
+        const anchor = matchAnchorId(match.folder);
+        return `<section class="match-section" id="${anchor}" data-folder="${ui.escape(match.folder)}" tabindex="-1">
           <header class="report-head">
-            <div><h1>Parries</h1><p>${teamsHtml}<span class="muted"> · ${ui.escape(String(match.summary?.id ?? match.folder))}</span></p></div>
+            <div><h2 class="match-title">Parries · ${ui.escape(String(match.summary?.id ?? match.folder))}</h2><p>${teamsHtml}</p></div>
             <div class="readout">${clock != null ? `<span class="label">As of</span><b>${ui.clock(clock)}</b>` : ''}</div>
           </header>
           <section class="stats" aria-label="Match totals">${body.summaryHtml}</section>
@@ -248,7 +368,10 @@ export async function compareMatches(m, root) {
     }).join('');
 
     root.classList.add('multi-match');
-    root.innerHTML = combinedSection + (perMatch || '<p class="empty">No matches with parry tallies.</p>');
+    root.innerHTML = combinedSection
+        + `<div class="match-break" role="separator"><h2>Individual matches</h2></div>`
+        + (perMatch || '<p class="empty">No matches with parry tallies.</p>');
+    bindMultiMatchChrome(root);
 
     // Build hover only inside per-match sections (combined spans several matches).
     for (const section of root.querySelectorAll('.match-section[data-folder]')) {
