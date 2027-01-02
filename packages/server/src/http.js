@@ -56,7 +56,9 @@ import {
 } from './modules/library-api.js';
 import { moduleManagement, routeManagement } from './modules/management-http.js';
 import { reextractMatch } from './modules/reextract.js';
-import { playerFromBody, previewPlayerMatches, resolvePlayerQuery, steamAvatarBytes } from './player-import.js';
+import {
+    playerErrorResponse, playerFromBody, previewPlayerMatches, resolvePlayerQuery, steamAvatarBytes,
+} from './player-import.js';
 import { replaceWithReplay } from './replace-with-replay.js';
 import { closeAfterReply, receiveReplay } from './replay-upload.js';
 
@@ -193,7 +195,15 @@ export function startServer(app, port, options = {}) {
         req.on('error', reject);
     });
 
-    const json = (res, code, obj) => { const body = stringify(obj); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(body); };
+    const json = (res, code, obj, extraHeaders = {}) => {
+        const body = stringify(obj);
+        res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', ...extraHeaders });
+        res.end(body);
+    };
+    const playerJsonError = (res, error) => {
+        const mapped = playerErrorResponse(error, (...args) => app.log?.(...args) ?? console.error(...args));
+        return json(res, mapped.status, mapped.body, mapped.headers);
+    };
 
     const server = http.createServer(async (req, res) => {
         const url = new URL(req.url, 'http://localhost');
@@ -372,7 +382,7 @@ export function startServer(app, port, options = {}) {
                         const result = await resolvePlayerQuery(body.query ?? body.q ?? '');
                         return json(res, 200, { ok: true, ...result });
                     } catch (error) {
-                        return json(res, error.status ?? 400, { error: error.message });
+                        return playerJsonError(res, error);
                     }
                 }
                 if (p === '/api/players/match-preview') {
@@ -380,7 +390,7 @@ export function startServer(app, port, options = {}) {
                         const result = await previewPlayerMatches(app, body.accountId ?? body.account_id);
                         return json(res, 200, { ok: true, ...result });
                     } catch (error) {
-                        return json(res, error.status ?? 400, { error: error.message });
+                        return playerJsonError(res, error);
                     }
                 }
                 const result = await app.command(p.slice('/api/'.length), body);

@@ -24,10 +24,75 @@ const HERO_NAMES_FILE = fileURLToPath(new URL('../../core/src/extract/hero-names
 const PREVIEW_CONCURRENCY = 3;
 const HEAD_TIMEOUT_MS = 20_000;
 
-function httpError(status, message) {
-    const error = new Error(message);
+const PRODUCER_MESSAGES = {
+    rate_limited: (seconds) => `Steam is rate limiting profile lookups. Try again in ${seconds ?? 30} s.`,
+    not_found: 'No player matched that input.',
+    vanity_not_found: 'No Steam profile matches that vanity URL.',
+    opted_out: 'That player has opted out of the Deadlock API.',
+    no_results: 'No players matched that name.',
+    upstream_unavailable: 'The player lookup service is unavailable. Try again in a moment.',
+    bad_request: 'Enter a player name, account ID, SteamID64, or Steam profile URL.',
+};
+
+/**
+ * Throw a structured player-API error. `logDetail` is for the server log only — never the HTTP body.
+ * @param {number} status
+ * @param {string} code
+ * @param {{ message?: string, retryAfterSeconds?: number, logDetail?: string, cause?: unknown }} [extras]
+ */
+export function playerError(status, code, extras = {}) {
+    const retryAfterSeconds = extras.retryAfterSeconds != null
+        ? Math.max(1, Math.ceil(Number(extras.retryAfterSeconds)))
+        : undefined;
+    const message = extras.message
+        ?? (code === 'rate_limited'
+            ? PRODUCER_MESSAGES.rate_limited(retryAfterSeconds)
+            : PRODUCER_MESSAGES[code] ?? 'Something went wrong looking up that player.');
+    const error = new Error(message, { cause: extras.cause });
     error.status = status;
+    error.code = code;
+    error.retryAfterSeconds = retryAfterSeconds;
+    error.logDetail = extras.logDetail;
     throw error;
+}
+
+/** Map any thrown error from resolve/preview into the stable player API JSON body. */
+export function playerErrorResponse(error, log = console.error) {
+    const status = Number(error?.status) || 502;
+    let code = error?.code;
+    if (!code) {
+        if (status === 429) code = 'rate_limited';
+        else if (status === 403) code = 'opted_out';
+        else if (status === 404) code = 'not_found';
+        else if (status === 400) code = 'bad_request';
+        else code = 'upstream_unavailable';
+    }
+    const retryAfterSeconds = error?.retryAfterSeconds != null
+        ? Math.max(1, Math.ceil(Number(error.retryAfterSeconds)))
+        : status === 429 ? 30 : undefined;
+    const message = PRODUCER_MESSAGES[code]
+        ? (code === 'rate_limited' ? PRODUCER_MESSAGES.rate_limited(retryAfterSeconds) : PRODUCER_MESSAGES[code])
+        : (typeof error?.message === 'string' && !/answered HTTP|Deadlock API|Steam Community/i.test(error.message)
+            ? error.message
+            : PRODUCER_MESSAGES.upstream_unavailable);
+
+    if (error?.logDetail || /answered HTTP|Deadlock API|Steam Community/i.test(String(error?.message ?? ''))) {
+        log(`player-api: ${code}${error?.logDetail ? ` — ${error.logDetail}` : ` — ${error?.message}`}`);
+    }
+
+    const headers = {};
+    if (status === 429 && retryAfterSeconds != null) headers['retry-after'] = String(retryAfterSeconds);
+    return {
+        status,
+        headers,
+        body: {
+            error: {
+                code,
+                message: code === 'rate_limited' ? PRODUCER_MESSAGES.rate_limited(retryAfterSeconds) : message,
+                ...(retryAfterSeconds != null ? { retryAfterSeconds } : {}),
+            },
+        },
+    };
 }
 
 function loadHeroNames() {
@@ -83,41 +148,58 @@ export async function resolvePlayerQuery(query, deps = {}) {
     const api = deps.api ?? deadlockApi;
     const vanity = deps.resolveVanity ?? resolveSteamVanity;
     const parsed = parsePlayerQuery(query);
-    if (parsed.kind === 'empty') httpError(400, 'Enter a player name, account ID, SteamID64, or Steam profile URL.');
-    if (parsed.kind === 'invalid') httpError(400, parsed.message);
+    if (parsed.kind === 'empty') playerError(400, 'bad_request');
+    if (parsed.kind === 'invalid') playerError(400, 'bad_request', { message: parsed.message });
 
-    if (parsed.kind === 'name') {
-        const rows = await api.steamSearch(parsed.name, { limit: 20, minMatchesPlayedLast30d: 0 });
-        if (!rows.length) httpError(404, 'No players matched that name.');
-        return { kind: 'candidates', query: parsed.name, candidates: rows.map(candidateFromSteam) };
+    try {
+        if (parsed.kind === 'name') {
+            const rows = await api.steamSearch(parsed.name, { limit: 20, minMatchesPlayedLast30d: 0 });
+            if (!rows.length) playerError(404, 'no_results');
+            return { kind: 'candidates', query: parsed.name, candidates: rows.map(candidateFromSteam) };
+        }
+
+        let accountId = parsed.accountId;
+        if (parsed.kind === 'vanity') {
+            const resolved = await vanity(parsed.vanity, { fetch: (...args) => api.fetchImpl(...args) });
+            if (resolved.error) {
+                playerError(404, resolved.code === 'bad_request' ? 'bad_request' : 'vanity_not_found', {
+                    message: resolved.error,
+                });
+            }
+            accountId = steamId64ToAccountId(resolved.steamId64);
+        }
+
+        const profiles = await api.steamProfiles([accountId]);
+        const profile = profiles[0];
+        const player = profile
+            ? candidateFromSteam(profile)
+            : {
+                accountId,
+                personaName: accountId,
+                avatarUrl: `/avatar/steam/${accountId}`,
+                profileUrl: `https://steamcommunity.com/profiles/${(BigInt(accountId) + 76561197960265728n).toString()}`,
+                matchesPlayedLast30d: 0,
+            };
+
+        // Confirm the account is not opted out before treating it as resolved.
+        const history = await api.playerMatchHistory(accountId);
+        if (isOptedOutHistory(history)) playerError(403, 'opted_out');
+
+        return { kind: 'player', player, matchCount: history.length };
+    } catch (error) {
+        if (error?.code && error?.status) throw error;
+        if (error?.status === 429 || error?.code === 'rate_limited') {
+            playerError(429, 'rate_limited', {
+                retryAfterSeconds: error.retryAfterSeconds,
+                logDetail: error.logDetail ?? error.message,
+                cause: error,
+            });
+        }
+        playerError(error?.status === 404 ? 404 : 502, error?.status === 404 ? 'not_found' : 'upstream_unavailable', {
+            logDetail: error?.logDetail ?? error?.message,
+            cause: error,
+        });
     }
-
-    let accountId = parsed.accountId;
-    if (parsed.kind === 'vanity') {
-        const resolved = await vanity(parsed.vanity, { fetch: (...args) => api.fetchImpl(...args) });
-        if (resolved.error) httpError(404, resolved.error);
-        accountId = steamId64ToAccountId(resolved.steamId64);
-    }
-
-    const profiles = await api.steamProfiles([accountId]);
-    const profile = profiles[0];
-    const player = profile
-        ? candidateFromSteam(profile)
-        : {
-            accountId,
-            personaName: accountId,
-            avatarUrl: `/avatar/steam/${accountId}`,
-            profileUrl: `https://steamcommunity.com/profiles/${(BigInt(accountId) + 76561197960265728n).toString()}`,
-            matchesPlayedLast30d: 0,
-        };
-
-    // Confirm the account is not opted out before treating it as resolved.
-    const history = await api.playerMatchHistory(accountId);
-    if (isOptedOutHistory(history)) {
-        httpError(403, 'That player has opted out of the Deadlock API.');
-    }
-
-    return { kind: 'player', player, matchCount: history.length };
 }
 
 async function mapPool(items, concurrency, worker) {
@@ -139,7 +221,8 @@ async function mapPool(items, concurrency, worker) {
 async function probeReplay(api, matchId, { fetchImpl } = {}) {
     let salts;
     try {
-        salts = await api.matchSalts(matchId, { disableSteam: true });
+        // Preview probes are interactive: fail fast on long Retry-After instead of sleeping ~60 s.
+        salts = await api.matchSalts(matchId, { disableSteam: true, interactive: true });
     } catch (error) {
         if (error.status === 429) return { demoUrl: null, headStatus: 429, contentLength: null };
         if (error.status === 404) return { demoUrl: null, headStatus: 404, contentLength: null };
@@ -171,15 +254,29 @@ async function probeReplay(api, matchId, { fetchImpl } = {}) {
 export async function previewPlayerMatches(app, accountId, deps = {}) {
     const api = deps.api ?? deadlockApi;
     const id = String(accountId ?? '').trim();
-    if (!/^\d{1,12}$/.test(id)) httpError(400, 'account ID must be a number');
+    if (!/^\d{1,12}$/.test(id)) playerError(400, 'bad_request', { message: 'account ID must be a number' });
 
-    const [history, profiles] = await Promise.all([
-        api.playerMatchHistory(id),
-        api.steamProfiles([id]),
-    ]);
-    if (isOptedOutHistory(history)) {
-        httpError(403, 'That player has opted out of the Deadlock API.');
+    let history;
+    let profiles;
+    try {
+        [history, profiles] = await Promise.all([
+            api.playerMatchHistory(id),
+            api.steamProfiles([id]),
+        ]);
+    } catch (error) {
+        if (error?.status === 429 || error?.code === 'rate_limited') {
+            playerError(429, 'rate_limited', {
+                retryAfterSeconds: error.retryAfterSeconds,
+                logDetail: error.logDetail ?? error.message,
+                cause: error,
+            });
+        }
+        playerError(502, 'upstream_unavailable', {
+            logDetail: error?.logDetail ?? error?.message,
+            cause: error,
+        });
     }
+    if (isOptedOutHistory(history)) playerError(403, 'opted_out');
 
     const profile = profiles[0];
     const player = profile
