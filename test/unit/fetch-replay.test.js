@@ -3,12 +3,20 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { fetchReplay, replayFile } from '@patrons-box/core';
+import { deadlockApi, fetchReplay, replayFile } from '@patrons-box/core';
 
 function prepare(t, answer) {
     const data = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-fetch-'));
     t.after(() => rmSync(data, { recursive: true, force: true }));
     const requests = [];
+    const previousAttempts = deadlockApi.maxAttempts;
+    const previousSleep = deadlockApi._sleep;
+    deadlockApi.maxAttempts = 1; // keep status-mapping checks snappy; backoff is covered in deadlock-api.test.js
+    deadlockApi._sleep = async () => {};
+    t.after(() => {
+        deadlockApi.maxAttempts = previousAttempts;
+        deadlockApi._sleep = previousSleep;
+    });
     t.mock.method(globalThis, 'fetch', async (url) => {
         requests.push(String(url));
         return answer(String(url).includes('deadlock-api') ? 'lookup' : 'replay');
@@ -42,6 +50,7 @@ test('two callers that want the same replay share one download', async (t) => {
     assert.deepEqual(files, [replayFile(data, 5), replayFile(data, 5)]);
     assert.equal(readFileSync(files[0], 'utf8'), 'replay');
     assert.equal(requests.length, 2, 'one lookup, one download');
+    assert.match(requests[0], /disable_steam=true/);
     for (const stages of seen) assert.deepEqual([stages[0], stages.at(-1)], ['lookup', 'ready']);
 
     await fetchReplay(data, 5);

@@ -5,8 +5,8 @@
 // Nothing about the user or the match is sent: only the public hero list and icon files are requested.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { deadlockApi } from '../input/deadlock-api.js';
 
-const HEROES_URL = 'https://api.deadlock-api.com/v1/assets/heroes';
 const TIMEOUT_MS = 10000;
 const RETRY_MS = 5 * 60 * 1000; // after a failed lookup, try the network again at most this often
 
@@ -58,10 +58,9 @@ export class HeroIcons {
     }
 
     async _refresh() {
-        const res = await fetch(HEROES_URL, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-        if (!res.ok) throw new Error(`hero list ${res.status}`);
+        const heroes = await deadlockApi.assetsHeroes({ timeoutMs: TIMEOUT_MS });
         const index = {};
-        for (const h of await res.json()) {
+        for (const h of heroes) {
             const url = h.images?.minimap_image ?? h.images?.icon_image_small;
             if (h.id && url) index[h.id] = { name: h.name, url };
         }

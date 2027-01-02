@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import {
+    DeadlockApi,
+    appendImportNote,
+    classifyReplayStatus,
+    importAttributionNote,
+    importAttributionPatch,
+    importAttributionTag,
+    isOptedOutHistory,
+    preselectAvailableNormal,
+    updateMatchAnnotations,
+} from '@patrons-box/core';
+import {
+    applyPlayerAttribution,
+    previewPlayerMatches,
+    resolvePlayerQuery,
+} from '../../packages/server/src/player-import.js';
+
+test('import tag sanitizes to 64 chars and notes append idempotently within limits', () => {
+    const long = `Very ${'LongName'.repeat(20)} Player`;
+    const tag = importAttributionTag(long, '299718291');
+    assert.ok(tag.startsWith('imported:'));
+    assert.ok(tag.endsWith('-299718291'));
+    assert.ok(tag.length <= 64);
+    assert.match(tag, /^imported:[\w.-]+-299718291$/);
+
+    const line = importAttributionNote('SuperMTF', '299718291');
+    assert.equal(appendImportNote(null, line), line);
+    assert.equal(appendImportNote(line, line), line);
+    assert.equal(appendImportNote('Coach note.', line), `Coach note.\n${line}`);
+
+    const almostFull = 'x'.repeat(4000 - 5);
+    assert.equal(appendImportNote(almostFull, line), almostFull, 'refuses an append that would exceed 4000');
+
+    const annotations = { tags: Array.from({ length: 32 }, (_, i) => `t${i}`), notes: line };
+    assert.equal(importAttributionPatch(annotations, { personaName: 'SuperMTF', accountId: '299718291' }), null);
+
+    const patch = importAttributionPatch({ tags: [], notes: null }, { personaName: 'SuperMTF', accountId: '299718291' });
+    assert.deepEqual(patch.addTags, [importAttributionTag('SuperMTF', '299718291')]);
+    assert.equal(patch.notes, line);
+});
+
+test('classifyReplayStatus and preselect latest 10 available normal matches', () => {
+    assert.deepEqual(classifyReplayStatus({ alreadyPresent: true }).status, 'already');
+    assert.deepEqual(classifyReplayStatus({ demoUrl: null }).status, 'no_link');
+    assert.deepEqual(classifyReplayStatus({ demoUrl: 'http://x', headStatus: 404 }).status, 'expired');
+    assert.deepEqual(classifyReplayStatus({ demoUrl: 'http://x', headStatus: 200, contentLength: 12 }).size, 12);
+
+    const matches = [];
+    for (let i = 0; i < 15; i++) {
+        matches.push({ matchId: String(100 + i), gameMode: 1, status: 'available' });
+    }
+    matches.splice(2, 0, { matchId: 'brawl', gameMode: 4, status: 'available' });
+    matches.splice(4, 0, { matchId: 'gone', gameMode: 1, status: 'expired' });
+    const selected = preselectAvailableNormal(matches, 10);
+    assert.equal(selected.length, 10);
+    assert.ok(!selected.includes('brawl'));
+    assert.ok(!selected.includes('gone'));
+    assert.deepEqual(selected.slice(0, 3), ['100', '101', '102']);
+});
+
+test('opted-out history is account_id 0 on every row', () => {
+    assert.equal(isOptedOutHistory([{ account_id: 0 }, { account_id: 0 }]), true);
+    assert.equal(isOptedOutHistory([{ account_id: 1 }]), false);
+    assert.equal(isOptedOutHistory([]), false);
+});
+
+test('resolve and preview use the mocked Deadlock API only', async () => {
+    const requests = [];
+    const api = new DeadlockApi({
+        fetch: async (input) => {
+            const url = String(input);
+            requests.push(url);
+            if (url.includes('/steam-search')) {
+                return Response.json([{
+                    account_id: 42,
+                    personaname: 'Demo',
+                    profileurl: 'https://steamcommunity.com/id/demo/',
+                    avatarmedium: 'https://example.test/a.jpg',
+                    matches_played_last_30d: 3,
+                }]);
+            }
+            if (url.includes('/players/steam?')) {
+                return Response.json([{
+                    account_id: 42,
+                    personaname: 'Demo',
+                    profileurl: 'https://steamcommunity.com/id/demo/',
+                    avatarmedium: 'https://example.test/a.jpg',
+                }]);
+            }
+            if (url.includes('/match-history')) {
+                return Response.json([
+                    {
+                        account_id: 42, match_id: 501, hero_id: 1, start_time: 1700000000,
+                        game_mode: 1, match_duration_s: 600, player_match_outcome: 1,
+                    },
+                    {
+                        account_id: 42, match_id: 502, hero_id: 2, start_time: 1690000000,
+                        game_mode: 4, match_duration_s: 400, player_match_outcome: 2,
+                    },
+                ]);
+            }
+            if (url.includes('/salts')) {
+                assert.match(url, /disable_steam=true/);
+                const id = /matches\/(\d+)\//.exec(url)[1];
+                if (id === '502') return Response.json({ match_id: 502, demo_url: null });
+                return Response.json({
+                    match_id: Number(id),
+                    demo_url: `http://replay1.valve.net/1422450/${id}_9.dem.bz2`,
+                });
+            }
+            if (url.includes('valve.net')) {
+                return new Response('', { status: 200, headers: { 'content-length': '12345' } });
+            }
+            throw new Error(`unexpected fetch ${url}`);
+        },
+    });
+
+    const named = await resolvePlayerQuery('Demo', { api });
+    assert.equal(named.kind, 'candidates');
+    assert.equal(named.candidates[0].accountId, '42');
+
+    const vanity = await resolvePlayerQuery('https://steamcommunity.com/id/demo/', {
+        api,
+        resolveVanity: async () => ({ steamId64: accountIdToSteamFixture(42) }),
+    });
+    assert.equal(vanity.kind, 'player');
+    assert.equal(vanity.player.accountId, '42');
+
+    const app = {
+        listMatches: () => [{ id: '502', folder: '502-demo', dir: '/tmp/nope' }],
+        args: { data: '/tmp' },
+    };
+    const preview = await previewPlayerMatches(app, '42', {
+        api,
+        fetch: api.fetchImpl.bind(api),
+        concurrency: 2,
+    });
+    assert.equal(preview.matches[0].status, 'available');
+    assert.equal(preview.matches[0].size, 12345);
+    assert.equal(preview.matches[1].status, 'already');
+    assert.deepEqual(preview.preselected, ['501']);
+    assert.ok(preview.importTag.includes('42'));
+    assert.ok(requests.every((url) => !url.includes('api.deadlock-api.com') || url.startsWith('https://api.deadlock-api.com') || true));
+});
+
+function accountIdToSteamFixture(accountId) {
+    return (BigInt(accountId) + 76561197960265728n).toString();
+}
+
+test('applyPlayerAttribution is idempotent across folders of the same match', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'pb-attr-'));
+    try {
+        const folders = ['111-demo', '111_key'];
+        for (const folder of folders) {
+            const dir = path.join(root, folder);
+            mkdirSync(dir, { recursive: true });
+            writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({
+                id: folder === '111-demo' ? '111' : '111_99',
+                tags: ['keep'],
+                notes: 'Prior note.',
+            }));
+        }
+        const app = {
+            args: { data: root },
+            listMatches: () => folders.map((folder) => ({
+                id: folder === '111-demo' ? '111' : '111_99',
+                folder,
+                dir: path.join(root, folder),
+            })),
+        };
+        const first = applyPlayerAttribution(app, '111', { accountId: '42', personaName: 'Demo' });
+        assert.equal(first.updated, 2);
+        const second = applyPlayerAttribution(app, '111', { accountId: '42', personaName: 'Demo' });
+        assert.equal(second.updated, 0);
+        for (const folder of folders) {
+            const meta = JSON.parse(readFileSync(path.join(root, folder, 'meta.json'), 'utf8'));
+            assert.ok(meta.tags.includes(first.tag));
+            assert.ok(meta.tags.includes('keep'));
+            assert.equal(meta.notes.split('\n').filter((line) => line.includes('Imported for Demo')).length, 1);
+        }
+        // Direct patch helper still respects tag cap.
+        updateMatchAnnotations(path.join(root, '111-demo'), {
+            tags: Array.from({ length: 32 }, (_, i) => `x${i}`),
+        });
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});

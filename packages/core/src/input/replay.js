@@ -13,8 +13,7 @@ import path from 'node:path';
 import { pipeline as pipe, Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createZstdDecompress } from 'node:zlib';
-
-const SALTS_URL = (id) => `https://api.deadlock-api.com/v1/matches/${id}/salts`;
+import { deadlockApi } from './deadlock-api.js';
 
 /** Where a match's downloaded replay is kept. */
 export const replayFile = (dataDir, matchId) => path.join(dataDir, '_replays', `${matchId}.dem.compressed`);
@@ -57,12 +56,15 @@ async function downloadReplay(file, matchId, onProgress) {
     mkdirSync(path.dirname(file), { recursive: true });
 
     onProgress({ stage: 'lookup' });
-    let r;
-    try { r = await fetch(SALTS_URL(matchId), { signal: AbortSignal.timeout(60_000) }); } catch (e) { throw failed(502, `could not reach the Deadlock API to find the replay (${e.message})`, e); }
-    if (r.status === 429) throw failed(429, 'the Deadlock API is rate limiting replay lookups right now (Steam allows only a few an hour): try again later, or download the replay in the game client and load the .dem file');
-    if (!r.ok) throw failed(failureStatus(r.status), `no replay found for match ${matchId} (Deadlock API: HTTP ${r.status}). Download it in the game client and load the .dem file instead`);
+    // Salts go through DeadlockApi: timeout + Retry-After backoff, always disable_steam=true
+    // so preview/download never spend the Steam fallback budget (2 req/hour/IP).
     let salts;
-    try { salts = await r.json(); } catch (e) { throw failed(502, `the Deadlock API sent an answer that can't be read (${e.message})`, e); }
+    try {
+        salts = await deadlockApi.matchSalts(matchId, { disableSteam: true, timeoutMs: 60_000 });
+    } catch (error) {
+        if (error?.status) throw error;
+        throw failed(502, `could not reach the Deadlock API to find the replay (${error.message})`, error);
+    }
     const url = salts.demo_url ?? (salts.cluster_id && salts.replay_salt ? `http://replay${salts.cluster_id}.valve.net/1422450/${matchId}_${salts.replay_salt}.dem.bz2` : null);
     if (!url) throw failed(404, `the Deadlock API knows match ${matchId} but not its replay address: download it in the game client and load the .dem file instead`);
 
