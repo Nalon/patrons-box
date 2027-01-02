@@ -32,3 +32,101 @@
 td {
   padding-block: 6px;
 }
+
+/* Multi-match: combined block, then one full report per match (selection order). */
+.multi-match .match-section {
+  min-width: 0;
+}
+
+.multi-match .match-section:focus {
+  outline: none;
+}
+
+.multi-match .match-section:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent, var(--seam-strong));
+}
+
+.multi-match .match-break {
+  margin: 4px 0 0;
+  padding: 14px var(--gutter) 10px;
+  border-top: 1px solid var(--seam-strong);
+  border-bottom: 1px solid var(--seam);
+  background: var(--well, var(--panel));
+}
+
+.multi-match .match-break h2,
+.multi-match .match-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.multi-match .match-index {
+  width: 100%;
+}
+
+.multi-match .match-index th,
+.multi-match .match-index td {
+  padding-block: 5px;
+  vertical-align: top;
+}
+
+.multi-match .match-jump {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--seam-strong);
+}
+
+.multi-match .match-jump:hover,
+.multi-match .match-jump:focus-visible {
+  text-decoration-color: var(--accent-text, var(--text));
+}
+
+.multi-match .match-more {
+  margin-top: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--seam);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.multi-match .match-more:hover,
+.multi-match .match-more:focus-visible {
+  color: var(--text);
+  border-color: var(--seam-strong);
+}
+
+.multi-match .hero-stack {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.multi-match .hero-extra {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  z-index: 1;
+  min-width: 14px;
+  padding: 0 3px;
+  border: 1px solid var(--seam);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.multi-match .scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
