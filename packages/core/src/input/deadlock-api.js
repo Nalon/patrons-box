@@ -142,8 +142,21 @@ export class DeadlockApi {
                 const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'))
                     ?? Math.min(250 * (2 ** (attempt - 1)), 8_000);
                 const remaining = maxBackoffMs - slept;
-                if (attempt >= maxAttempts || retryAfterMs > remaining || remaining <= 0) {
-                    throw rateLimited(retryAfterMs, `Deadlock API ${path} answered HTTP ${response.status}`);
+                const failFast = attempt >= maxAttempts || retryAfterMs > remaining || remaining <= 0;
+                if (failFast) {
+                    // Real 429s (and fail-fast when Retry-After exceeds the budget) surface as
+                    // rate_limited. Exhausted 503/504 without a long Retry-After stay 502.
+                    if (response.status === 429 || retryAfterMs > remaining || remaining <= 0) {
+                        throw rateLimited(retryAfterMs, `Deadlock API ${path} answered HTTP ${response.status}`);
+                    }
+                    throw failed(
+                        502,
+                        `Deadlock API ${path} answered HTTP ${response.status}`,
+                        {
+                            code: 'upstream_unavailable',
+                            logDetail: `Deadlock API ${path} answered HTTP ${response.status}`,
+                        },
+                    );
                 }
                 await this._sleep(retryAfterMs);
                 slept += retryAfterMs;

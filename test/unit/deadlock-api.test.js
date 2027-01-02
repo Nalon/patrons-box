@@ -144,3 +144,18 @@ test('background matchSalts may wait longer than the interactive cap', async () 
     assert.equal(salts.match_id, 1);
     assert.deepEqual(waits, [15_000]);
 });
+
+test('exhausted 503 retries are upstream_unavailable, not rate_limited', async () => {
+    const api = new DeadlockApi({
+        maxAttempts: 2,
+        maxBackoffMs: 60_000,
+        sleep: async () => {},
+        fetch: async () => new Response('', { status: 503 }),
+    });
+    await assert.rejects(
+        () => api.request('/v1/matches/1/salts'),
+        (error) => error.status === 502
+            && error.code === 'upstream_unavailable'
+            && /HTTP 503/.test(error.message),
+    );
+});
