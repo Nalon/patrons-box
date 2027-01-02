@@ -224,35 +224,50 @@ function combineStates(included) {
 }
 
 /**
- * Compact match index for the combined report.
- * @param {Array<{ folder: string, label: string, summary: any, note?: string | null, ok?: boolean }>} rows
- * @param {Map<string, any>} coverageByFolder
+ * @param {{ folder: string, summary: any, note?: string | null, ok?: boolean }} match
+ * @param {Map<string, any>} listedByFolder from `m.listMatches()` (coverage, winningTeam, notes)
  */
-function matchesSummaryHtml(rows, coverageByFolder) {
+function matchSummaryFields(match, listedByFolder) {
+    const summary = match.summary;
+    const listed = listedByFolder.get(match.folder);
+    const id = String(summary?.id ?? match.folder);
+    const teams = summary?.teamNames ?? listed?.teamNames;
+    const vs = teams?.[2] && teams?.[3]
+        ? `${ui.escape(teams[2])} vs ${ui.escape(teams[3])}`
+        : '<span class="muted">—</span>';
+    const started = summary?.meta?.startedAt ?? summary?.startedAt ?? listed?.startedAt ?? null;
+    const date = started != null && Number.isFinite(Number(started))
+        ? new Date(Number(started)).toISOString().slice(0, 10)
+        : '—';
+    // matchSummary omits winningTeam; the matches list still carries it from meta.
+    const winning = Number(summary?.meta?.winningTeam ?? summary?.winningTeam ?? listed?.winningTeam);
+    const result = winning === 2 || winning === 3
+        ? ui.escape(teams?.[winning] || `Team ${winning}`)
+        : '';
+    const coverage = listed?.coverage;
+    const note = match.ok === false
+        ? (match.note ?? 'Excluded')
+        : coverage?.partial
+            ? 'Partial recording'
+            : (summary?.meta?.notes || listed?.notes ? String(summary?.meta?.notes || listed?.notes) : '');
+    return { id, vs, date, result, note };
+}
+
+/**
+ * Compact match index for the combined report.
+ * Result / Note columns are omitted when every match would show "—".
+ * @param {Array<{ folder: string, label: string, summary: any, note?: string | null, ok?: boolean }>} rows
+ * @param {Map<string, any>} listedByFolder
+ */
+function matchesSummaryHtml(rows, listedByFolder) {
     if (!rows.length) {
         return `<section class="panel matches-summary"><h2>Matches</h2><p class="muted">None</p></section>`;
     }
-    const cells = (match) => {
-        const summary = match.summary;
-        const id = String(summary?.id ?? match.folder);
-        const teams = summary?.teamNames;
-        const vs = teams?.[2] && teams?.[3]
-            ? `${ui.escape(teams[2])} vs ${ui.escape(teams[3])}`
-            : '<span class="muted">—</span>';
-        const started = summary?.meta?.startedAt ?? summary?.startedAt ?? null;
-        const date = started != null && Number.isFinite(Number(started))
-            ? new Date(Number(started)).toISOString().slice(0, 10)
-            : '—';
-        const winning = Number(summary?.meta?.winningTeam ?? summary?.winningTeam);
-        const result = winning === 2 || winning === 3
-            ? ui.escape(teams?.[winning] || `Team ${winning}`)
-            : '—';
-        const coverage = coverageByFolder.get(match.folder);
-        const note = match.ok === false
-            ? (match.note ?? 'Excluded')
-            : coverage?.partial
-                ? 'Partial recording'
-                : (summary?.meta?.notes ? String(summary.meta.notes) : '');
+    const fields = rows.map((match) => ({ match, ...matchSummaryFields(match, listedByFolder) }));
+    const showResult = fields.some((row) => row.result);
+    const showNote = fields.some((row) => row.note);
+    const colCount = 3 + (showResult ? 1 : 0) + (showNote ? 1 : 0);
+    const cells = ({ match, id, vs, date, result, note }) => {
         const href = match.ok === false ? '' : `#${matchAnchorId(match.folder)}`;
         const idCell = href
             ? `<a class="match-jump" href="${href}">${ui.escape(id)}</a>`
@@ -261,12 +276,12 @@ function matchesSummaryHtml(rows, coverageByFolder) {
           <th scope="row">${idCell}</th>
           <td>${vs}</td>
           <td class="muted">${ui.escape(date)}</td>
-          <td>${result}</td>
-          <td class="muted">${note ? ui.escape(note) : '—'}</td>
+          ${showResult ? `<td>${result || '—'}</td>` : ''}
+          ${showNote ? `<td class="muted">${note ? ui.escape(note) : '—'}</td>` : ''}
         </tr>`;
     };
-    const preview = rows.slice(0, MATCH_SUMMARY_PREVIEW).map(cells).join('');
-    const rest = rows.slice(MATCH_SUMMARY_PREVIEW);
+    const preview = fields.slice(0, MATCH_SUMMARY_PREVIEW).map(cells).join('');
+    const rest = fields.slice(MATCH_SUMMARY_PREVIEW);
     const extraId = 'soul-match-index-extra';
     const toggle = rest.length
         ? `<button type="button" class="match-more" aria-expanded="false" aria-controls="${extraId}">+${rest.length} more</button>`
@@ -277,8 +292,8 @@ function matchesSummaryHtml(rows, coverageByFolder) {
     return `<section class="panel matches-summary">
       <h2>Matches</h2>
       <div class="scroll"><table class="match-index">
-        <thead><tr><th scope="col">Match</th><th scope="col">Teams</th><th scope="col">Date</th><th scope="col">Result</th><th scope="col">Note</th></tr></thead>
-        <tbody>${preview || '<tr><td colspan="5" class="muted">None</td></tr>'}</tbody>
+        <thead><tr><th scope="col">Match</th><th scope="col">Teams</th><th scope="col">Date</th>${showResult ? '<th scope="col">Result</th>' : ''}${showNote ? '<th scope="col">Note</th>' : ''}</tr></thead>
+        <tbody>${preview || `<tr><td colspan="${colCount}" class="muted">None</td></tr>`}</tbody>
         ${extra}
       </table></div>
       ${toggle}
@@ -319,11 +334,11 @@ export async function compareMatches(m, root) {
     let sort = { key: 'net', dir: -1 };
 
     /** @type {Map<string, any>} */
-    let coverageByFolder = new Map();
+    let listedByFolder = new Map();
     try {
         const listed = await m.listMatches?.() ?? [];
-        coverageByFolder = new Map(listed.map((row) => [row.folder, row.coverage]));
-    } catch { /* library coverage is optional */ }
+        listedByFolder = new Map(listed.map((row) => [row.folder, row]));
+    } catch { /* library list is optional */ }
 
     bindMatchIndexChrome(root);
 
@@ -345,7 +360,7 @@ export async function compareMatches(m, root) {
               <p>Soul Bags · ${included.length} match${included.length === 1 ? '' : 'es'} · rates from summed totals</p>
             </div>
           </header>
-          ${matchesSummaryHtml(indexRows, coverageByFolder)}
+          ${matchesSummaryHtml(indexRows, listedByFolder)}
           ${included.length
             ? renderMatch(combined, combinedSummary, {
                 interactive: false,
