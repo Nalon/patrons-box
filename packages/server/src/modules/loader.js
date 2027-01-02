@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Ajv from 'ajv';
@@ -14,7 +14,27 @@ export { collectRequiredStandardItems, resolveStandardItems };
 
 const bundledRoot = path.resolve(fileURLToPath(new URL('../../../../modules', import.meta.url)));
 export const modulesRoot = path.resolve(process.env.PATRONS_BOX_MODULES_DIR ?? bundledRoot);
+/** App SDK package root. Logic may import `@patrons-box/sdk/…`; see ensureLogicSdk. */
+const sdkPackage = path.resolve(fileURLToPath(new URL('../../../sdk', import.meta.url)));
 export { schema };
+
+/**
+ * Make `@patrons-box/sdk` resolve for Logic loaded from any modules root (bundled, imported,
+ * or a temp copy used by tests). Node walks up from the entry file looking for
+ * `node_modules/@patrons-box/sdk`; a link under the modules root covers both
+ * `<root>/<id>/server/…` and staged `<root>/.logic/<id>-<digest>/…` entries.
+ */
+export function ensureLogicSdk(root) {
+    const link = path.join(root, 'node_modules', '@patrons-box', 'sdk');
+    try {
+        if (realpathSync(link) === realpathSync(sdkPackage)) return;
+    } catch {
+        // Missing or broken link: create below.
+    }
+    mkdirSync(path.dirname(link), { recursive: true });
+    rmSync(link, { recursive: true, force: true });
+    symlinkSync(sdkPackage, link, 'dir');
+}
 
 // "inspection" is one page (served at /m/<module>/inspect) or a list of pages with IDs (each at /m/<module>/inspect-<id>).
 // "matches" says how many matches a page can show: "single" unless declared ("compare": true is the older way to say "many").
@@ -169,6 +189,7 @@ export async function loadModules(root = modulesRoot, previous, { enableForRun =
     const errors = [];
     const lock = readLock(root).modules;
     if (!existsSync(root)) return { modules, capabilities, errors, lock };
+    ensureLogicSdk(root);
     for (const folder of readdirSync(root, { withFileTypes: true })) {
         if (!folder.isDirectory() || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(folder.name)) continue;
         try {

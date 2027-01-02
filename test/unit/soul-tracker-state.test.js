@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createDetectors, Engine, openDemo, StandardExtractor } from '@patrons-box/core';
-import { BagStats } from '../../modules/soul-tracker/server/bag-stats.js';
+import { BagStats } from '../../packages/sdk/bag-stats.js';
 import setup from '../../modules/soul-tracker/server/index.js';
 
 const fixture = fileURLToPath(new URL('../fixtures/soultest.dem', import.meta.url));

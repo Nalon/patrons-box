@@ -61,7 +61,7 @@ npm run check-math -- <match-folder>
 
 `check-math` (also via `npm test` when stored matches exist) replays each match’s event journal through the tallies and checks that the ledger balances.
 
-The Logic script (`server/index.js`) announces every change with a function, `mod.setState(() => stats.snapshot())`. The app calls it only when the state is next read (a page poll, a save or an export), so a burst of events costs one snapshot instead of one each. `BagStats` (`server/bag-stats.js`) holds the tallies in between.
+The Logic script (`server/index.js`) announces every change with a function, `mod.setState(() => stats.snapshot())`. The app calls it only when the state is next read (a page poll, a save or an export), so a burst of events costs one snapshot instead of one each. `BagStats` (shared at `@patrons-box/sdk/bag-stats.js`, re-exported from `server/bag-stats.js`) holds the tallies in between.
 
 ## Author
 
