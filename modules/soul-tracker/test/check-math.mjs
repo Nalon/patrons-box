@@ -4,7 +4,7 @@
 // dropped = lost + recovered, net = stolen - lost, team nets sum to <= 0, state.json = event log).
 import { readFileSync, existsSync } from 'node:fs';
 import { BAG_EXPIRE_MIN_SECONDS, eventLogFile, moduleFile, TICK_RATE } from '@patrons-box/core';
-import { BagStats } from '../server/bag-stats.js';
+import { BagStats } from '@patrons-box/sdk/bag-stats.js';
 for (const dir of process.argv.slice(2)) {
   const eventsFile = eventLogFile(dir);
   const stateFile = moduleFile(dir, 'soul-tracker', 'state.json');
