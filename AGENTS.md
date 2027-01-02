@@ -91,6 +91,11 @@ Follow the [project rules](CONTRIBUTING.md#project-rules), and also:
 - Leave the user's running app (port 8787 by default) alone. Test on ports 8792–8794 with a scratch `--data` folder, and stop only processes you started.
 - Ask before deleting, moving, overwriting or back-filling anything in the user's `data/`, and verify a backup first. Recorded live broadcasts cannot be fetched again.
 - Treat user information as private. Send no personal details to outside services.
+  **Exception (From player import only):** producer-entered player identifiers may be sent to the
+  community Deadlock API (`api.deadlock-api.com`) — account IDs, SteamID64 values, and persona-name
+  search strings — and Steam vanity names may be resolved via Steam Community public profile XML
+  (`steamcommunity.com/id/<vanity>/?xml=1`). Send nothing beyond the identifier the producer entered
+  and the match IDs needed for salt/history lookups. Do not extend this exception to other features.
 - If a feature works on only one input (live broadcast or replay), tell the user.
 - When a change needs a restart, tell the user: stop the app with Ctrl+C, then run `npm install`, `npm run build` and `npm start` from the repository root.
 

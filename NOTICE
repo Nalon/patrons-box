@@ -25,7 +25,9 @@ available under the MIT License.
 
 The hero, item and ability names in packages/core/src/extract/hero-names.json,
 packages/core/src/extract/item-names.json and packages/sdk/name-table.js come from
-the community Deadlock API (https://deadlock-api.com).
+the community Deadlock API (https://deadlock-api.com). Match replay salts, player
+match history, Steam persona search/profiles used by From player import, and the
+hero/item asset catalogues also use that API (https://api.deadlock-api.com).
 
 The Barlow and Barlow Semi Condensed fonts in packages/sdk/fonts/ and
 packages/ui/src/assets/fonts/ are available under the SIL Open Font License 1.1
