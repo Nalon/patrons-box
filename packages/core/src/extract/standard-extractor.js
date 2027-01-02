@@ -3,7 +3,7 @@ import { DemoPacketType, EntityOperation, InterceptorStage, StringTableEvent } f
 import { CLASSES, PLAYER_TEAMS } from '../config.js';
 import { field } from '../engine/engine.js';
 import { gameEventPayload } from './game-event.js';
-import { abilityNameId, ItemTracker, itemName } from './items.js';
+import { abilityNameId, ItemTracker, itemName, slotPlayer } from './items.js';
 import { PositionSampler } from './positions.js';
 import { UrnDetector } from './urn.js';
 import { damageFields, modifierFields, objectiveFields, playerStats, rulesFields } from './standard-schema.js';
@@ -121,7 +121,7 @@ export class StandardExtractor extends EventEmitter {
         switch (name) {
             case 'CurrencyChanged':
                 this.record('currency', 'currency', {
-                    player: data.userid >= 0 && data.userid < 12 ? data.userid + 1 : null,
+                    player: slotPlayer(data.userid),
                     currencyType: data.currencyType, source: data.currencySource, amount: data.delta, newValue: data.newValue,
                     victim: data.entindexVictim, victimPos: data.victimPos,
                 });

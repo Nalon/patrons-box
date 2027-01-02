@@ -22,7 +22,11 @@ const cooldownFields = {
 const timeFields = new Set(['cooldownStart', 'cooldownEnd', 'chargeStart', 'chargeEnd']);
 const keys = Object.keys(cooldownFields);
 const paths = Object.values(cooldownFields);
-const slotPlayer = (slot) => Number.isInteger(slot) && slot >= 0 && slot < 12 ? slot + 1 : null;
+// CurrencyChanged.userid / ItemPurchaseNotification.userid / AbilitiesChanged.purchaserPlayerSlot
+// are player slots (= controller index - 1). Controllers are usually 1–12, but a gap in the lower
+// slots can push a real player onto controller 13+ (userid >= 12). Only non-slots (−1, null, …)
+// stay unmapped.
+export const slotPlayer = (slot) => Number.isInteger(slot) && slot >= 0 ? slot + 1 : null;
 // m_nUpgradeInfo bits 16–19 were 0, 1, 3, 7 or 15 on both inputs: unlocked, then upgrade tiers 1–3 bought with ability points.
 const upgradesOf = (info) => Number.isInteger(info) ? Math.max(0, [...((info >>> 16) & 0xf).toString(2)].filter((bit) => bit === '1').length - 1) : undefined;
 

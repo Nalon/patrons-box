@@ -11,6 +11,7 @@
 //   bag_expire { bag, amount, dropper }                        bag vanished with no matching soul gain
 import { BAG_MATCH_LOOKBACK, BAG_MATCH_WINDOW, BASELINE_TICKS, DROP_TOLERANCE_FRACTION, DROP_TOLERANCE_MIN, CLASSES, CURRENCY_SOURCE_DEATH_LOSS, CURRENCY_SOURCE_SOUL_BAG, FIELDS, PLAYER_TEAMS } from '../config.js';
 import { field } from '../engine/engine.js';
+import { slotPlayer } from './items.js';
 import { NetWorthHistory } from './net-worth.js';
 
 export class SoulBagDetector {
@@ -37,8 +38,9 @@ export class SoulBagDetector {
         if (d.currencySource === CURRENCY_SOURCE_SOUL_BAG && d.delta > 0) {
             this.currency.push({ tick: ctx.tick, slot: d.userid, delta: d.delta });
         }
-        if (d.currencySource === CURRENCY_SOURCE_DEATH_LOSS && d.currencyType === 0 && d.delta < 0 && d.userid >= 0 && d.userid < 12) {
-            this.deathLoss.push({ tick: ctx.tick, ctrl: d.userid + 1, delta: d.delta });
+        if (d.currencySource === CURRENCY_SOURCE_DEATH_LOSS && d.currencyType === 0 && d.delta < 0) {
+            const ctrl = slotPlayer(d.userid);
+            if (ctrl != null) this.deathLoss.push({ tick: ctx.tick, ctrl, delta: d.delta });
         }
     }
 
