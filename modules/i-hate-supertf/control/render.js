@@ -124,9 +124,10 @@ export function renderReport(state, summary, accountSetting, opts = {}) {
         ${stat('Bags stolen', 'soul_bags', row.bagsStolenByEnemy)}
         ${stat('Whiffed ults', 'abilities_used', row.whiffedUlts)}
         ${stat('Hit by Death Slam', 'damage', row.deathSlamCount)}
-        ${stat('Counterspell tries', 'modifiers', row.counterspellAttempts)}
-        ${stat('Counterspell hits', 'modifiers', row.counterspellSuccesses)}
+        ${stat('Counterspell attempts', 'modifiers', row.counterspellAttempts)}
+        ${stat('Counterspell successes', 'modifiers', row.counterspellSuccesses)}
         ${stat('Parries without a counter', 'modifiers', row.parriesWithoutCounter, '<small class="muted">Parries while Counterspell was ready that didn\'t counter a spell, including melee and empty parries.</small>')}
+
         ${stat('Deaths', 'kills', row.deaths)}
         ${stat('Souls fed', 'kills', row.soulsFed)}
         ${stat('Worst unspent', 'players', row.worstUnspent)}

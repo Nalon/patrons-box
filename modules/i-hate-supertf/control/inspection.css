@@ -8,6 +8,24 @@
   font-size: 0.95em;
 }
 
+/* Combined/single grids: prefer one-line labels at ~1280px (no "· N matches" noise). */
+.stats {
+  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+}
+
+.stats .label {
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stats .stat > small.muted {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
 .caveat {
   margin: 0;
   padding: 0.65rem var(--gutter);

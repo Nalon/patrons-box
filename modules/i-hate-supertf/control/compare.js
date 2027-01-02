@@ -4,13 +4,6 @@ import { multiMatch, ui } from '/sdk/module.js';
 import { selectAccount } from '../sources/account.js';
 import { renderReport, show, who } from './render.js';
 
-const SUM_KEYS = [
-    'timesParried', 'soulBagsDropped', 'soulBagsDroppedCount', 'bagsStolenByEnemy', 'bagsStolenByEnemyCount',
-    'whiffedUlts', 'deathSlamCount', 'counterspellAttempts', 'counterspellSuccesses', 'parriesWithoutCounter',
-    'deaths', 'soulsFed', 'unspentOverThreshold', 'deathsToTroopers', 'deathsToNeutrals', 'deathsToObjectives',
-    'urnDrops', 'urnDropsCarrierDied', 'urnStealsAgainst',
-];
-
 const MATCH_SUMMARY_PREVIEW = 6;
 
 /** Safe fragment id for a match folder (anchor target). */
@@ -261,34 +254,67 @@ export async function compareMatches(m, root) {
         listedByFolder = new Map(listed.map((row) => [row.folder, row]));
     } catch { /* library list is optional */ }
 
-    const rows = included.map((match) => match.selected.row);
-    const totals = multiMatch.sumFields(rows, SUM_KEYS);
     const matchCount = included.length;
     const countLabel = `${matchCount} match${matchCount === 1 ? '' : 'es'}`;
+
+    /** True when this match's row lacks a usable stream (missing extract or unavailable flag). */
+    const streamMissing = (match, stream) =>
+        match.selected.unavailable?.[stream] === true && !match.selected.row?.available?.[stream];
+
+    /** Matches that can contribute to a stream's combined total. */
+    const covered = (stream) => included.filter((match) => !streamMissing(match, stream));
+
+    /**
+     * Combined lowlights: no per-stat match count when coverage is full (header already says All N).
+     * When only some matches have the stream, show the partial total and a muted "N of M" under the value.
+     * When none have it, show unavailable.
+     * @param {string} label
+     * @param {string} stream
+     * @param {(rows: any[], matches: typeof included) => number | null | undefined} valueOf
+     * @param {(rows: any[], matches: typeof included) => string} [extraOf]
+     */
+    const combinedStat = (label, stream, valueOf, extraOf) => {
+        const have = covered(stream);
+        const n = have.length;
+        if (!n) {
+            return `<div class="stat"><span class="label">${label}</span><b>${show(true, null)}</b></div>`;
+        }
+        const rows = have.map((match) => match.selected.row);
+        const value = valueOf(rows, have);
+        const coverage = n < matchCount
+            ? `<small class="muted">${n} of ${matchCount}</small>`
+            : '';
+        const extra = extraOf ? extraOf(rows, have) : '';
+        return `<div class="stat"><span class="label">${label}</span><b>${show(false, value)}</b>${coverage}${extra}</div>`;
+    };
 
     let biggestBag = null;
     let worstUnspent = null;
     let longestFeed = 0;
     let firstBlood = 0;
     let lowestNet = 0;
-
-    for (const row of rows) {
-        if (row.biggestBag && (!biggestBag || row.biggestBag.amount > biggestBag.amount)) biggestBag = row.biggestBag;
+    for (const match of covered('soul_bags')) {
+        const bag = match.selected.row?.biggestBag;
+        if (bag && (!biggestBag || bag.amount > biggestBag.amount)) biggestBag = bag;
+    }
+    for (const match of covered('players')) {
+        const row = match.selected.row;
         if (row.worstUnspent != null && (worstUnspent == null || row.worstUnspent > worstUnspent)) worstUnspent = row.worstUnspent;
+        if (row.lowestNetWorthOnTeam) lowestNet++;
+    }
+    for (const match of covered('kills')) {
+        const row = match.selected.row;
         longestFeed = Math.max(longestFeed, row.longestFeedStreak ?? 0);
         if (row.firstBloodVictim) firstBlood++;
-        if (row.lowestNetWorthOnTeam) lowestNet++;
     }
 
     const sscList = aggregateSsc(included);
     const topNemesis = aggregateNemeses(included)[0] ?? null;
-    const anyMissing = (stream) => included.some((match) => match.selected.unavailable?.[stream] && !match.selected.row?.available?.[stream]);
     const accountId = selectAccount(included[0].state, m.settings.account).accountId
         ?? included[0].selected.row?.accountId
         ?? '';
 
-    const combinedStat = (label, stream, value, extra = '') =>
-        `<div class="stat"><span class="label">${label} · ${countLabel}</span><b>${show(anyMissing(stream), value)}</b>${extra}</div>`;
+    const sumOne = (key) => (rows) => multiMatch.sumFields(rows, [key])[key];
 
     const indexRows = [
         ...included.map((match) => ({ ...match, ok: true })),
@@ -314,27 +340,31 @@ export async function compareMatches(m, root) {
 
     html += `<section class="panel"><h2>Combined lowlights</h2>
       <div class="stats" aria-label="Combined totals">
-        ${combinedStat('Times parried', 'modifiers', totals.timesParried)}
-        ${combinedStat('Souls dropped', 'soul_bags', totals.soulBagsDropped, anyMissing('soul_bags') ? '' : `<small>${ui.number(totals.soulBagsDroppedCount)} bags</small>`)}
-        ${combinedStat('Biggest bag', 'soul_bags', biggestBag?.amount ?? 0)}
-        ${combinedStat('Bags stolen', 'soul_bags', totals.bagsStolenByEnemy)}
-        ${combinedStat('Whiffed ults', 'abilities_used', totals.whiffedUlts)}
-        ${combinedStat('Hit by Death Slam', 'damage', totals.deathSlamCount)}
-        ${combinedStat('Counterspell tries', 'modifiers', totals.counterspellAttempts)}
-        ${combinedStat('Counterspell hits', 'modifiers', totals.counterspellSuccesses)}
-        ${combinedStat('Parries without a counter', 'modifiers', totals.parriesWithoutCounter)}
-        ${combinedStat('Deaths', 'kills', totals.deaths)}
-        ${combinedStat('Souls fed', 'kills', totals.soulsFed)}
-        ${combinedStat('Worst unspent', 'players', worstUnspent)}
-        ${combinedStat(`Died holding ≥ ${threshold}`, 'players', totals.unspentOverThreshold)}
-        ${combinedStat('Longest feed streak', 'kills', longestFeed)}
-        ${combinedStat('First blood', 'kills', firstBlood)}
-        ${combinedStat('Last in net worth', 'players', lowestNet)}
-        ${combinedStat('Deaths to troopers', 'kills', totals.deathsToTroopers)}
-        ${combinedStat('Deaths to neutrals', 'kills', totals.deathsToNeutrals)}
-        ${combinedStat('Deaths to objectives', 'kills', totals.deathsToObjectives)}
-        ${combinedStat('Urn drops', 'objectives', totals.urnDrops)}
-        ${combinedStat('Urn steals against', 'objectives', totals.urnStealsAgainst)}
+        ${combinedStat('Times parried', 'modifiers', sumOne('timesParried'))}
+        ${combinedStat('Souls dropped', 'soul_bags', sumOne('soulBagsDropped'), (rows) => {
+            const bags = multiMatch.sumFields(rows, ['soulBagsDroppedCount']).soulBagsDroppedCount;
+            return `<small>${ui.number(bags)} bags</small>`;
+        })}
+        ${combinedStat('Biggest bag', 'soul_bags', () => biggestBag?.amount ?? 0)}
+        ${combinedStat('Bags stolen', 'soul_bags', sumOne('bagsStolenByEnemy'))}
+        ${combinedStat('Whiffed ults', 'abilities_used', sumOne('whiffedUlts'))}
+        ${combinedStat('Hit by Death Slam', 'damage', sumOne('deathSlamCount'))}
+        ${combinedStat('Counterspell attempts', 'modifiers', sumOne('counterspellAttempts'))}
+        ${combinedStat('Counterspell successes', 'modifiers', sumOne('counterspellSuccesses'))}
+        ${combinedStat('Parries without a counter', 'modifiers', sumOne('parriesWithoutCounter'), () =>
+            '<small class="muted">Parries while Counterspell was ready that didn\'t counter a spell, including melee and empty parries.</small>')}
+        ${combinedStat('Deaths', 'kills', sumOne('deaths'))}
+        ${combinedStat('Souls fed', 'kills', sumOne('soulsFed'))}
+        ${combinedStat('Worst unspent', 'players', () => worstUnspent)}
+        ${combinedStat(`Died holding ≥ ${threshold}`, 'players', sumOne('unspentOverThreshold'))}
+        ${combinedStat('Longest feed streak', 'kills', () => longestFeed)}
+        ${combinedStat('First blood', 'kills', () => firstBlood)}
+        ${combinedStat('Last in net worth', 'players', () => lowestNet)}
+        ${combinedStat('Deaths to troopers', 'kills', sumOne('deathsToTroopers'))}
+        ${combinedStat('Deaths to neutrals', 'kills', sumOne('deathsToNeutrals'))}
+        ${combinedStat('Deaths to objectives', 'kills', sumOne('deathsToObjectives'))}
+        ${combinedStat('Urn drops', 'objectives', sumOne('urnDrops'))}
+        ${combinedStat('Urn steals against', 'objectives', sumOne('urnStealsAgainst'))}
       </div>
     </section>`;
 

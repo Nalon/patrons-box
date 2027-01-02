@@ -1,6 +1,6 @@
 # I Hate Supertf
 
-**Surface:** both (OBS browser sources + match report). A playful hate-watch Logic module for one Steam account. It tallies the negative side of that player's game — times parried, soul bags dropped and stolen, whiffed ults, Death Slam victim count, Counterspell attempts, SSC losses, deaths and souls fed, unspent souls on death, feed streaks, null-killer deaths, urn fumbles, nemesis, and lowest net-worth finishes — across one or many matches. Changing the tracked-player setting only changes which per-account row pages read; Logic keeps tallies for every account it sees.
+**Surface:** both (OBS browser sources + match report). A playful hate-watch Logic module for one Steam account. It tallies the negative side of that player's game — times parried, soul bags dropped and stolen, whiffed ults, Hit by Death Slam, Counterspell attempts / successes, Parries without a counter, SSC losses, deaths and souls fed, unspent souls on death, feed streaks, null-killer deaths, urn fumbles, nemesis, and lowest net-worth finishes — across one or many matches. Changing the tracked-player setting only changes which per-account row pages read; Logic keeps tallies for every account it sees.
 
 ## Browser sources
 
@@ -20,7 +20,7 @@ Options: `clock=0` hides the required "Stats as of" clock; `theme=light` uses th
 |---|---|
 | `/m/i-hate-supertf/inspect` | `"matches": "many"` — **All N matches** combined totals, compact Matches table (collapse past 6), then **Individual matches** |
 
-Partial / CDN late-join recordings show a caveat that there is no data before the connect point. Missing streams render as **unavailable**, never `0`. Combined totals show the match count next to each figure. SSC / nemesis portraits use most-played hero across the selection (`pickMergedHero`, with `+N`). Multi-match loads each match’s saved Logic `state.json` (same as Soul / Parry reports); append `?refresh=1` to recompute from extracts without rewriting the saved file.
+Partial / CDN late-join recordings show a caveat that there is no data before the connect point. Missing streams render as **unavailable**, never `0`. Combined totals omit a per-stat match count when every selected match contributes; a muted `N of M` appears under the value only when coverage is partial. SSC / nemesis portraits use most-played hero across the selection (`pickMergedHero`, with `+N`). Multi-match loads each match’s saved Logic `state.json` (same as Soul / Parry reports); append `?refresh=1` to recompute from extracts without rewriting the saved file.
 
 ## Settings
 
