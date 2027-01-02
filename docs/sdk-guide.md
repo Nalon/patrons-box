@@ -134,6 +134,7 @@ Trusted Logic scripts may import workspace SDK helpers with `@patrons-box/sdk/�
 | `/sdk/parry-detect.js` | `isSuccessfulParry(record)`, `PARRY_ABILITY`, `PARRIED_MODIFIER` — successful hero parry detection (parry-tracker and I Hate Supertf) |
 | `/sdk/steam-id.js` | `parseAccountId`, `toSteamId64`, SteamID64 offset — module settings that accept SteamID64 or account id |
 
+
 ## Typed state
 
 `connect<State>()` returns a `ModuleClient<State>`: `m.state` is `State | null` and `m.stateFor()` a `Promise<State | null>`. Without a type both are `unknown`, so a checked page has to say what it expects. JavaScript pages put the type on the variable:
