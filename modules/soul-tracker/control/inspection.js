@@ -4,7 +4,7 @@
 //   Team cards  each team's Net, its bag stats, and a bar of where its dropped souls went
 //   Biggest     the biggest drop by each team: amount, dropper, when, what became of it, who made the kill
 //   Players     one table per team; click a column heading to sort
-// With several matches selected the page shows compare.js instead.
+// With several matches selected the page shows a combined report plus one full report per match (control/compare.js).
 import { connect, ui } from '/sdk/module.js';
 import { compareMatches } from './compare.js';
 

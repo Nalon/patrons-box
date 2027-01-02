@@ -4,9 +4,10 @@ Browser modules and Node packages share the `@patrons-box/sdk` workspace. Pages 
 
 | Import | Role |
 |---|---|
-| `/sdk/module.js` | `connect()`, `ui` re-export — live / history / report client |
+| `/sdk/module.js` | `connect()`, `ui` re-export, `multiMatch` helpers — live / history / report client |
 | `/sdk/ui.js` | Escape, clocks, team helpers, hero/item names (`heroName`, `itemName`), icons (`heroIcon`, `itemIcon`), `buildAt`, `buildHover` / `hitTestHero`, `fit` / `theme` |
 | `/sdk/build.js` | Pure `buildAt(records, player, clock?)` — reconstruct a player's shop items + ability upgrades from the `items` stream |
+| `/sdk/multi-match.js` | Multi-match report helpers (also `multiMatch` on `/sdk/module.js`): load N matches, merge players, sum / rate aggregation |
 | `/sdk/tokens.css` | The app’s colours, fonts and spacing as CSS variables, for both themes. For any page, including OBS sources |
 | `/sdk/report.css` | Base styles for reports and control pages, in the look of the app. Includes `tokens.css`. Not for OBS sources: it paints a background |
 | `/sdk/module.d.ts`, `/sdk/data.d.ts` | TypeScript definitions for editors |
@@ -87,6 +88,41 @@ See the [module guide](module-guide.md) for `connect()` / report APIs and the [d
 | `m.stateFor(id, { forceRefresh })` | Reports: the module's saved state for another stored match, or worked out again |
 
 The `All` calls take `from`, `to`, `after`, `limit` (page size), `maxPages` and `forceRefresh`. The paging is in `packages/sdk/paging.js`. It rejects rather than return part of the records: when `maxPages` is reached, when a cursor repeats, or when the match keeps changing while it reads. Details are in the module guide, under [Whole-match history](module-guide.md#whole-match-history) and [Multi-match APIs](module-guide.md#multi-match-apis-reports-only).
+
+## Multi-match report helpers (`multiMatch`)
+
+For inspection pages with `"matches": "many"`, import `multiMatch` (or the named exports) from `/sdk/module.js` / `/sdk/multi-match.js` instead of duplicating load / merge / rate logic per module.
+
+| Helper | Role |
+|---|---|
+| `loadMatchReports(m, options?)` | Load each folder in `m.matches` **in selection order**. Per-match soft-fail: a missing summary/state becomes an `excluded` row with a `note`, and does not abort the rest |
+| `mergePlayers([{ folder, players }])` | One row per person across matches (keeps each appearance in `in`; surfaces portrait `hero`) |
+| `pickMergedHero(appearances)` | Most-played hero across appearances; ties → most recent in selection order |
+| `sumFields(items, keys)` | Sum numeric fields (missing → 0) |
+| `rateFromTotals(part, whole, digits?)` | Percentage from **summed** totals (never average per-match percentages). `null` when `whole <= 0` |
+| `labelMatch(summary, folder?)` | Readable `id · teams · date\|tags` label |
+| `matchScopedClient(m, folder, summary)` | Thin client so `ui.buildHover` can call `historyAll` / read roster for one stored match |
+| `normalizePlayerName(name)` | Trim + lowercase; `null` for empty / `Player N` placeholders |
+
+**Player matching rule:** prefer Steam `accountId` when present; otherwise a normalized non-placeholder name. Two players from the same match never share a row. Placeholder names like `Player 4` do not merge across matches.
+
+**Portrait hero on a merged row:** `mergePlayers` keeps every per-match player object (including `hero`) in `row.in`. The row’s `hero` is the **most-played** hero across those appearances (most matches). Ties break to the **most recent** appearance in selection order. `heroes` lists every distinct hero under the same ranking; `extraHeroCount` is `heroes.length - 1` for a “+N” indicator when the player swapped heroes across the selection.
+
+```js
+import { connect, multiMatch, ui } from '/sdk/module.js';
+const m = await connect();
+if (m.matches.length > 1) {
+    const bundle = await multiMatch.loadMatchReports(m, {
+        isOk: (row) => row.state != null,
+        missing: (folder, summary) => `Match ${summary?.id ?? folder} excluded: no data`,
+    });
+    const totals = multiMatch.sumFields(bundle.included.map((row) => row.state.totals), ['wins', 'games']);
+    const winRate = multiMatch.rateFromTotals(totals.wins, totals.games); // from sums, not avg of match win%
+    const players = multiMatch.mergePlayers(bundle.included.map((row) => ({ folder: row.folder, players: row.state.players })));
+}
+```
+
+Soul report and Parry report use this pattern: combined block first, then one full per-match section (build hover only in per-match sections via `matchScopedClient`).
 
 ## Typed state
 
