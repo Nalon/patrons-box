@@ -1,8 +1,13 @@
-/* Add match dialog: Match IDs, Manual CDN Stream and Local Replay File. */
+/* Add match dialog: Match IDs, Manual CDN Stream, Local Replay File, From player. */
 
 .dialog.add-match-dialog {
   gap: 0;
   width: min(36rem, 100%);
+}
+
+.dialog.add-match-dialog.from-player {
+  width: min(52rem, 100%);
+  max-height: min(44rem, calc(100vh - 2rem));
 }
 
 .add-match-head {
@@ -389,6 +394,124 @@
   border-top: 1px solid var(--seam);
 }
 
+.player-candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--seam);
+  border-radius: 2px;
+  max-height: 16rem;
+  overflow: auto;
+}
+
+.player-candidate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--seam);
+  border-radius: 0;
+  background: var(--raised);
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-candidate-list li:last-child .player-candidate {
+  border-bottom: 0;
+}
+
+.player-candidate:hover,
+.player-candidate:focus-visible {
+  background: var(--key);
+}
+
+.player-candidate-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.player-avatar {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border-radius: 2px;
+  object-fit: cover;
+  background: var(--seam);
+}
+
+.player-preview-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.player-match-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.player-match-table-wrap {
+  max-height: 16rem;
+  overflow: auto;
+  border: 1px solid var(--seam);
+  border-radius: 2px;
+}
+
+.player-match-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.player-match-table th,
+.player-match-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--seam);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.player-match-table th {
+  position: sticky;
+  top: 0;
+  background: var(--raised);
+  font-weight: 600;
+  z-index: 1;
+}
+
+.player-match-table .check-col {
+  width: 1.75rem;
+  text-align: center;
+}
+
+.player-hero {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.player-hero-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--seam);
+}
+
 @media (max-width: 560px) {
   .mode-choice-options {
     grid-auto-flow: row;
@@ -401,5 +524,9 @@
 
   .replay-file {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dialog.add-match-dialog.from-player {
+    width: min(36rem, 100%);
   }
 }
