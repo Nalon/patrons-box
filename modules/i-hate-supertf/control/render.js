@@ -119,7 +119,7 @@ export function renderReport(state, summary, accountSetting, opts = {}) {
       <h2>Lowlights</h2>
       <div class="stats" aria-label="Lowlights">
         ${stat('Times parried', 'modifiers', row.timesParried)}
-        ${stat('Souls dropped', 'soul_bags', row.soulBagsDropped, miss('soul_bags') ? '' : `<small>${num(row.soulBagsDroppedCount)} bags</small>`)}
+        ${stat('Souls dropped', 'soul_bags', row.soulBagsDropped, miss('soul_bags') ? '' : `<small>${num(row.soulBagsDroppedCount)} ${Number(row.soulBagsDroppedCount) === 1 ? 'bag' : 'bags'}</small>`)}
         ${stat('Biggest bag', 'soul_bags', row.biggestBag?.amount ?? 0)}
         ${stat('Bags stolen', 'soul_bags', row.bagsStolenByEnemy)}
         ${stat('Whiffed ults', 'abilities_used', row.whiffedUlts)}
