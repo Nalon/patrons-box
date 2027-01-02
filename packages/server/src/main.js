@@ -269,8 +269,9 @@ class App {
                 .filter((job) => !['done', 'error'].includes(job.status))
                 .map((job) => job.matchId),
         );
-        // Only extracted folders count as present. Download-only `_replays/<id>.dem` stubs
-        // (listMatches state "downloaded") still need extract + attribution.
+        // Only successful extracts count as present (finished/ended). downloaded / error /
+        // closed / in-progress still need extract + attribution. Active queue jobs are
+        // skipped via `active` above — no extra lock needed.
         const present = extractedMatchIds(this.listMatches());
 
         const batchId = randomUUID();

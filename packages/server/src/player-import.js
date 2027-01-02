@@ -141,14 +141,23 @@ function candidateFromSteam(entry) {
 }
 
 /**
- * True when a `listMatches()` row is an extracted match folder — not a download-only
- * `_replays/<id>.dem` stub (`state: 'downloaded'`), which has no `meta.json` yet.
+ * listMatches / meta states that mean a successful complete extract.
+ * - finished: completed final demo import (or finished session)
+ * - ended: completed live/broadcast session that reached a natural end
+ *
+ * Not present (retry should extract again): downloaded (stub / mid-import overlay),
+ * error (failed extract), closed (often ended-early / partial), streaming / waiting /
+ * starting / replaying (in progress). Active queue jobs are skipped separately by
+ * enqueueFinishedMatches via the non-terminal import-queue set.
  */
+export const EXTRACTED_MATCH_STATES = new Set(['finished', 'ended']);
+
+/** True when a `listMatches()` row is safely attribution-only (already extracted). */
 export function isExtractedMatch(row) {
-    return Boolean(row) && row.state !== 'downloaded';
+    return Boolean(row) && EXTRACTED_MATCH_STATES.has(row.state);
 }
 
-/** Match IDs that already have an extracted folder (safe for attribution-only jobs). */
+/** Match IDs that already have a successful extract (safe for attribution-only jobs). */
 export function extractedMatchIds(rows) {
     return new Set(
         (rows ?? [])

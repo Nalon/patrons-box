@@ -182,6 +182,38 @@ test('from-player retry of a download-only match extracts and applies tag+note',
     assert.match(String(meta.notes ?? ''), /Imported for RaringGarlic118 \(85809870\)/);
 });
 
+test('from-player retry after a failed extract re-extracts then applies tag+note', async (t) => {
+    const matchId = '162116861';
+    const app = await prepare(t, [matchId]);
+    const replay = replayFile(app.data, matchId);
+    const full = readFileSync(replay);
+    // Corrupt the cached replay so the first extract fails and leaves state:error.
+    writeFileSync(replay, 'not a replay');
+
+    const player = { accountId: '85809870', personaName: 'RaringGarlic118' };
+    await app.post('finished-match', { match: matchId, mode: 'final', player });
+    const failed = await app.imported(matchId);
+    assert.equal(failed.status, 'error', failed.error);
+    assert.ok(failed.error);
+
+    const broken = (await app.server.get('/api/matches')).matches.find((row) => row.folder === `${matchId}-demo`);
+    assert.equal(broken?.state, 'error');
+
+    writeFileSync(replay, full);
+    const retry = await app.post('finished-match', { match: matchId, mode: 'final', player });
+    assert.deepEqual(retry.attributed, []);
+    assert.equal(retry.queue?.[0]?.attributionOnly, false);
+
+    const job = await app.imported(matchId);
+    assert.equal(job.status, 'done', job.error);
+    assert.equal(job.attributionOnly, false);
+
+    const meta = JSON.parse(readFileSync(path.join(app.data, `${matchId}-demo`, 'meta.json'), 'utf8'));
+    assert.equal(meta.state, 'finished');
+    assert.ok(meta.tags?.includes('imported:RaringGarlic118-85809870'), JSON.stringify(meta.tags));
+    assert.match(String(meta.notes ?? ''), /Imported for RaringGarlic118 \(85809870\)/);
+});
+
 test('GET /broadcast answers within 10 ms (p95) while a match is imported', async (t) => {
     const ids = Array.from({ length: 9 }, (_, index) => String(601 + index));
     const app = await prepare(t, ids);

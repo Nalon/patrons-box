@@ -88,7 +88,7 @@ test('opted-out history is account_id 0 on every row', () => {
     assert.equal(isOptedOutHistory([]), false);
 });
 
-test('preview treats download-only matches as not already present', async () => {
+test('preview treats download-only and error matches as not already present', async () => {
     const requests = [];
     const api = new DeadlockApi({
         fetch: async (input) => {
@@ -106,6 +106,10 @@ test('preview treats download-only matches as not already present', async () => 
                     {
                         account_id: 42, match_id: 502, hero_id: 2, start_time: 1690000000,
                         game_mode: 1, match_duration_s: 400, player_match_outcome: 2,
+                    },
+                    {
+                        account_id: 42, match_id: 503, hero_id: 3, start_time: 1680000000,
+                        game_mode: 1, match_duration_s: 500, player_match_outcome: 1,
                     },
                 ]);
             }
@@ -126,6 +130,7 @@ test('preview treats download-only matches as not already present', async () => 
         listMatches: () => [
             { id: '501', state: 'downloaded', folder: '501-demo' },
             { id: '502', state: 'finished', folder: '502-demo' },
+            { id: '503', state: 'error', folder: '503-demo' },
         ],
         args: { data: '/tmp' },
     };
@@ -139,7 +144,9 @@ test('preview treats download-only matches as not already present', async () => 
     const byId = Object.fromEntries(preview.matches.map((row) => [row.matchId, row]));
     assert.equal(byId['501'].status, 'available', 'download-only must stay selectable');
     assert.equal(byId['502'].status, 'already');
+    assert.equal(byId['503'].status, 'available', 'failed extract must stay selectable');
     assert.ok(requests.some((url) => url.includes('/matches/501/salts')), 'download-only rows still probe salts');
+    assert.ok(requests.some((url) => url.includes('/matches/503/salts')), 'error rows still probe salts');
 });
 
 test('applyPlayerAttribution reports missingMeta for download-only stubs', () => {
@@ -290,7 +297,7 @@ test('resolve and preview use the mocked Deadlock API only', async () => {
     assert.equal(vanity.player.accountId, '42');
 
     const app = {
-        listMatches: () => [{ id: '502', folder: '502-demo', dir: '/tmp/nope' }],
+        listMatches: () => [{ id: '502', state: 'finished', folder: '502-demo', dir: '/tmp/nope' }],
         args: { data: '/tmp' },
     };
     const preview = await previewPlayerMatches(app, '42', {
