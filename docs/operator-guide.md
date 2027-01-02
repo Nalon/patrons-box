@@ -69,7 +69,7 @@ For dedicated OBS sources, select the source in **Studio** and copy its **Dedica
 | `http://127.0.0.1:8787/m/i-hate-supertf/death-slam` | I Hate Supertf: Hit by Death Slam (distinct landings taken) |
 | `http://127.0.0.1:8787/m/i-hate-supertf/deaths` | I Hate Supertf: deaths and souls fed |
 
-**I Hate Supertf.** Under **Modules → I Hate Supertf**, set **Tracked player** to a SteamID64 or account id (default Supertf / `76561198046075598`). The match report (`/m/i-hate-supertf/inspect`) works with one or many selected matches: combined totals show the match count next to each figure, then a full per-match section. Multi-match uses each match’s saved module state (open the match once, or pass `?refresh=1` to recompute from extracts). Missing extract streams show **unavailable** rather than zero. Partial or late-join recordings note that there is no data before the connect point. See the [module README](../modules/i-hate-supertf/README.md).
+**I Hate Supertf.** Under **Modules → I Hate Supertf**, set **Tracked player** to a SteamID64 or account id (default Supertf / `76561198046075598`). The match report (`/m/i-hate-supertf/inspect`) works with one or many selected matches: combined totals first, then a full per-match section. A muted `N of M` appears under a combined figure only when that stream’s coverage is partial across the selection. Multi-match always recomputes from extracts (same StoredWorlds path as single-match inspect) and does not rewrite saved `state.json`. Missing extract streams show **unavailable** rather than zero. Partial or late-join recordings note that there is no data before the connect point. See the [module README](../modules/i-hate-supertf/README.md).
 
 ### Overlay URL options
 
