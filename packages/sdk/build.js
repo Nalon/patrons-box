@@ -600,7 +600,7 @@ function removeShopEntity(entity, ownedItems, entityToItemId) {
  * Reconstruct one player's build from `items` history.
  *
  * @param {Iterable<object>|null|undefined} records `m.history('items')` / `historyAll` rows (or null when the stream is missing).
- * @param {number|string} player Player number 1–12 (matches `record.player`).
+ * @param {number|string} player Controller index ≥ 1 (matches `record.player`; no fixed max).
  * @param {number|null|undefined} [clock] Match seconds. `null`/`undefined` → end-of-match; otherwise keep rows with `record.clock == null` or `record.clock <= clock`.
  * @param {{
  *   objectives?: Iterable<object>|null,

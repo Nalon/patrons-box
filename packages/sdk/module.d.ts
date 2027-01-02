@@ -50,7 +50,7 @@ export interface MatchInfo {
     pinned?: boolean;
 }
 
-/** A source page's option values from its URL, defaulted from the manifest. Numbers, booleans and player slots (`type: "player"`, 1-12) are parsed when the option declares `type`. */
+/** A source page's option values from its URL, defaulted from the manifest. Numbers, booleans and player slots (`type: "player"`, any controller ≥ 1, no fixed max) are parsed when the option declares `type`. */
 export type Options = Record<string, string | number | boolean>;
 
 /** Producer settings (manifest `settings`), as currently saved. */

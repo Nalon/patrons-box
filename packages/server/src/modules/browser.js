@@ -213,9 +213,9 @@ export function saveSourceOptions(settings, { id, source, values }) {
     const options = Object.fromEntries((definition.options ?? []).flatMap(({ key, type, values: choices }) => {
         const value = values?.[key];
         if (value == null || value === '') return [];
-        const number = type === 'number' && Number.isFinite(Number(value)) || type === 'player' && /^(?:[1-9]|1[0-2])$/.test(value);
+        const number = type === 'number' && Number.isFinite(Number(value)) || type === 'player' && /^[1-9]\d*$/.test(value);
         // A number option may list `values` just to label its default ("7 seconds"), so any number is still fine;
-        // a player option takes any player slot, 1-12.
+        // a player option takes any controller slot ≥ 1 (no fixed max).
         const allowed = number || (choices ? choices.some(([choice]) => choice === value)
             : type === 'number' || type === 'player' ? false : type !== 'boolean' || ['0', '1'].includes(value));
         if (typeof value !== 'string' || value.length > 512 || !allowed) {

@@ -134,7 +134,7 @@ Hence: keep the recording (it already is "everything"), always extract the small
 
 ### 3.2 The standard set (API v1)
 
-Always extracted, for every match, live and from replays. Every event has `type`, `tick` (64 per second) and `clock` (match seconds as the in-game HUD shows them, held during pauses; core `MatchClock`). Players are referred to by **player number 1–12** (today's controller index); `players` gives names, teams and heroes.
+Always extracted, for every match, live and from replays. Every event has `type`, `tick` (64 per second) and `clock` (match seconds as the in-game HUD shows them, held during pauses; core `MatchClock`). Players are referred to by **controller index** (any integer ≥ 1; slot from 0 up + 1, no fixed max; usually 1–12); `players` gives names, teams and heroes.
 
 | Item | Contents | Rate | Built from (catalog section) |
 |---|---|---|---|

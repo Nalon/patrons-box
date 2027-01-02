@@ -124,17 +124,16 @@ function asInt(value) {
 }
 
 /**
- * Player slot 0–11 → controller 1–12 (CurrencyChanged / player_death convention).
- * Values already in 1–12 pass through when they look like controllers (12 stays 12).
+ * Player slot → controller (CurrencyChanged / player_death convention).
+ * Mirrors core `slotPlayer`: any integer slot ≥ 0 maps to controller slot + 1 (no fixed max).
+ * Rejects Source's uint16 "none" sentinel (65535), same class of non-slot as −1.
  * @param {unknown} slotOrController
  * @returns {number | null}
  */
 export function slotToPlayer(slotOrController) {
     const n = asInt(slotOrController);
-    if (n == null || n < 0) return null;
-    if (n >= 0 && n <= 11) return n + 1;
-    if (n === 12) return 12;
-    return null;
+    if (n == null || n < 0 || n === 65535) return null;
+    return n + 1;
 }
 
 /** @param {number | null | undefined} team */
@@ -402,7 +401,7 @@ export function killEventsFromKills(kills, index, opts = {}) {
 
 /**
  * Fallback kills from `game_events` `player_death` when the `kills` stream is absent.
- * Slots are 0–11 (`research/game-schema/game_events.txt`).
+ * Slots are ≥ 0 (`research/game-schema/game_events.txt`); mapped with `slotToPlayer` (no fixed max).
  * @param {Iterable<object>|null|undefined} gameEvents
  * @param {ReturnType<typeof buildPlayerIndex>} index
  * @param {{ heroName?: (hero: unknown) => string|null|undefined }} [opts]

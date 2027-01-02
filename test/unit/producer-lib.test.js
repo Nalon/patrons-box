@@ -26,6 +26,25 @@ test('player pickers list the match players by name and team', () => {
         [['', 'From settings'], ['2', 'Ann · Amber']]);
 });
 
+test('player pickers include roster slots above 12', () => {
+    const roster = [
+        { player: 13, name: 'Damage.-13', team: 3, hero: 1 },
+        { player: 2, name: 'Ann', team: 2 },
+        { player: 14, name: 'Extra', team: 2 },
+        { player: 0, name: 'Ignored' },
+    ];
+    const choices = playerChoices(roster, { 3: 'Archmother' });
+    assert.deepEqual(choices, [
+        [2, 'Ann · Amber'],
+        [14, 'Extra · Amber'],
+        [13, 'Damage.-13 · Archmother'],
+    ]);
+    assert.ok(choices.some(([slot]) => slot === 13));
+    assert.ok(choices.some(([slot]) => slot === 14));
+    assert.ok(!choices.some(([slot]) => slot === 0));
+    assert.equal(playerChoices(undefined).length, 12);
+});
+
 test('options and settings are listed by group, ungrouped first', () => {
     const groups = byGroup([{ key: 'a', group: 'Look' }, { key: 'b' }, { key: 'c', group: 'Data' }, { key: 'd', group: 'Look' }]);
     assert.deepEqual(groups.map(({ group, items }) => [group, items.map((item) => item.key)]), [[null, ['b']], ['Look', ['a', 'd']], ['Data', ['c']]]);

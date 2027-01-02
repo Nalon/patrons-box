@@ -472,7 +472,7 @@ class App {
 
     /**
      * The players graphics show, for Studio's player pickers: the pinned past match's roster, else the live match's.
-     * `player` is the slot a `player` setting or option stores (1-12).
+     * `player` is the controller slot a `player` setting or option stores (any integer ≥ 1; no fixed max).
      */
     rosterPayload() {
         const pick = ({ player, name, team, hero }) => ({ player, name: name ?? null, team: team ?? null, hero: hero ?? null });

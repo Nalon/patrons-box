@@ -18,7 +18,7 @@ export default function setup(mod) {
     mod.command('tally_reset', (data, event) => manual('tally_reset', data, event), () => ({}));
     mod.command('tally_correction', (data, event) => manual('tally_correction', data, event), ({ player, field, delta } = {}) => {
         BagStats.checkCorrection(field);
-        if (!Number.isInteger(player) || player < 1 || player > 12) throw new Error('select a player from 1 to 12');
+        if (!Number.isInteger(player) || player < 1) throw new Error('select a player (controller slot ≥ 1)');
         if (!Number.isFinite(delta) || !delta) throw new Error('delta must be a non-zero number');
         return { player, field, delta };
     });

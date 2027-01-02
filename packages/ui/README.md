@@ -44,7 +44,7 @@ The UI is drawn as a hardware desk: matte surfaces, 1px seams between parts, 2px
 | `shell.css` | Rail, top bar, `.page-header`, import queue drawer, toasts |
 | `studio.css`, `pages.css`, `add-match.css` | Studio; Matches, reports and Modules; the Add match dialog |
 
-**Studio** fills a window of at least 1100×620 without page scroll: match strip, Preview and Program with their tally bars, transition keys and the source bank on the left, and the inspector (`studio/Inspector.tsx`) docked on the right. Only the bank and the open inspector tab scroll. Smaller windows stack the same parts and scroll. All inspector tabs stay mounted, so unsaved options and half-typed names survive a tab change, and the position controls sit under every tab.
+**Studio** fills a window of at least 1100×620 without page scroll: match strip, Preview and Program with their tally bars, transition keys and the source bank on the left, and the inspector (`studio/Inspector.tsx`) docked on the right. Only the bank and the open inspector tab scroll. Smaller windows stack the same parts and scroll. All inspector tabs stay mounted, so unsaved options and half-typed names survive a tab change, and the position controls sit under every tab. Player pickers (`lib/players.ts`) list every roster slot ≥ 1 by name and team; with no roster they fall back to Players 1–12.
 
 Tally bars say in words what their colour means: red is on air, green is a Preview that matches Program, and amber is a Preview not sent yet or a blanked broadcast.
 

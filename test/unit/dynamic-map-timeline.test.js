@@ -33,12 +33,14 @@ const heroName = (hero) => ({
     hero_haze: 'Haze',
 }[hero] ?? null);
 
-test('slotToPlayer maps 0–11 slots to controllers 1–12', () => {
+test('slotToPlayer maps any non-negative slot to controller slot+1 (mirrors core slotPlayer)', () => {
     assert.equal(slotToPlayer(0), 1);
     assert.equal(slotToPlayer(11), 12);
-    assert.equal(slotToPlayer(12), 12);
+    assert.equal(slotToPlayer(12), 13, 'userid 12 → player 13 when a lower slot is vacant');
+    assert.equal(slotToPlayer(15), 16);
     assert.equal(slotToPlayer(-1), null);
     assert.equal(slotToPlayer(null), null);
+    assert.equal(slotToPlayer(65535), null, 'Source uint16 none sentinel');
 });
 
 test('kills stream: who killed whom with ability, souls, assisters, teams', () => {
@@ -143,6 +145,21 @@ test('game_events player_death fallback when kills stream is absent', () => {
     const deaths = killEventsFromGameEvents(gameEvents, buildPlayerIndex(null, roster), { heroName });
     assert.equal(deaths.length, 1);
     assert.equal(deaths[0].subtype, 'player_death');
+});
+
+test('game_events player_death maps userid 12 to player 13', () => {
+    const roster13 = [
+        ...roster,
+        { player: 13, name: 'Damage.-13', hero: 'hero_bebop', team: 2 },
+    ];
+    const index = buildPlayerIndex(null, roster13);
+    const [event] = killEventsFromGameEvents([{
+        type: 'game_event', name: 'player_death', tick: 200, clock: 80,
+        data: { userid: 12, attacker: 0, bounty: 150 },
+    }], index, { heroName: () => null });
+    assert.equal(event.victim, 13);
+    assert.equal(event.killer, 1);
+    assert.equal(event.target?.name, 'Damage.-13');
 });
 
 test('BossKilled / MidBossSpawned / deduped objective_state destruction / Urn milestones', () => {
