@@ -6,11 +6,12 @@ type TeamNames = { 2?: string; 3?: string };
 const SLOTS = Array.from({ length: 12 }, (_, index) => index + 1);
 
 /**
- * The choices of a player picker: each player of the match as "Name · Team", grouped by team, or "Player 1"–"Player 12"
- * when no match has players yet. A saved slot that is not in the match stays listed, so the picker never changes it silently.
+ * The choices of a player picker: each roster player with slot ≥ 1 as "Name · Team", grouped by team, or
+ * "Player 1"–"Player 12" when no match has players yet. A saved slot that is not in the match stays listed,
+ * so the picker never changes it silently.
  */
 export function playerChoices(roster: readonly RosterPlayer[] | undefined, teamNames: TeamNames = {}, selected?: number | null): Array<[number, string]> {
-  const players = (roster ?? []).filter((p) => Number.isInteger(p.player) && p.player >= 1 && p.player <= 12);
+  const players = (roster ?? []).filter((p) => Number.isInteger(p.player) && p.player >= 1);
   if (!players.length) return SLOTS.map((slot) => [slot, `Player ${slot}`]);
   const team = (id?: number | null) => (id === 2 ? teamNames[2] ?? 'Amber' : id === 3 ? teamNames[3] ?? 'Sapphire' : null);
   const order = (id?: number | null) => (id === 2 ? 0 : id === 3 ? 1 : 2);
