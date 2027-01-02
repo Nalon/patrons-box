@@ -163,6 +163,25 @@ test('a replay that cannot be read fails its own import only', async (t) => {
     assert.ok(failed.error);
 });
 
+test('from-player retry of a download-only match extracts and applies tag+note', async (t) => {
+    const app = await prepare(t, [162116860]);
+    const listed = (await app.server.get('/api/matches')).matches;
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].state, 'downloaded');
+    assert.ok(!existsSync(path.join(app.data, '162116860-demo', 'meta.json')));
+
+    const player = { accountId: '85809870', personaName: 'RaringGarlic118' };
+    await app.post('finished-match', { match: '162116860', mode: 'final', player });
+    const job = await app.imported(162116860);
+    assert.equal(job.status, 'done', job.error);
+    assert.equal(job.attributionOnly, false, 'download-only must not become attribution-only');
+
+    const meta = JSON.parse(readFileSync(path.join(app.data, '162116860-demo', 'meta.json'), 'utf8'));
+    assert.equal(meta.state, 'finished');
+    assert.ok(meta.tags?.includes('imported:RaringGarlic118-85809870'), JSON.stringify(meta.tags));
+    assert.match(String(meta.notes ?? ''), /Imported for RaringGarlic118 \(85809870\)/);
+});
+
 test('GET /broadcast answers within 10 ms (p95) while a match is imported', async (t) => {
     const ids = Array.from({ length: 9 }, (_, index) => String(601 + index));
     const app = await prepare(t, ids);

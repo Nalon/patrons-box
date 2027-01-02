@@ -37,7 +37,7 @@ import { invalidateMatchCoverage, matchCoverage } from './match-coverage.js';
 import {
     nextQueueSeq, orderImportQueueStatus, pruneReplaceJobs, recoverReplacements, replaceJobsStatus, stopReplacements,
 } from './replace-with-replay.js';
-import { applyPlayerAttribution, playerFromBody } from './player-import.js';
+import { applyPlayerAttribution, extractedMatchIds, playerFromBody } from './player-import.js';
 
 const DEFAULT_PORT = 8787;
 
@@ -269,9 +269,9 @@ class App {
                 .filter((job) => !['done', 'error'].includes(job.status))
                 .map((job) => job.matchId),
         );
-        const present = new Set(
-            this.listMatches().map((row) => String(publicMatchId(row.id))).filter(Boolean),
-        );
+        // Only extracted folders count as present. Download-only `_replays/<id>.dem` stubs
+        // (listMatches state "downloaded") still need extract + attribution.
+        const present = extractedMatchIds(this.listMatches());
 
         const batchId = randomUUID();
         const now = Date.now();
@@ -283,8 +283,8 @@ class App {
                 continue;
             }
             const already = present.has(matchId);
-            // From-player imports: matches already in the library (any folder / broadcast copy) only
-            // get attribution — no second download. Match IDs tab without player context is unchanged.
+            // From-player imports: matches already extracted in the library only get
+            // attribution — no second download. Match IDs tab without player context is unchanged.
             if (already && player) {
                 this.importQueue.push({
                     batchId, matchId, mode, status: 'queued', error: null, enqueuedAt: now, updatedAt: now,
@@ -356,7 +356,14 @@ class App {
                 await this.runImportStep(job, async () => {
                     if (job.attributionOnly && job.player) {
                         this.updateImportJob(job, { status: 'extracting' });
-                        applyPlayerAttribution(this, job.matchId, job.player);
+                        const result = applyPlayerAttribution(this, job.matchId, job.player);
+                        if (result.updated === 0 && result.missingMeta > 0) {
+                            this.updateImportJob(job, {
+                                status: 'error',
+                                error: 'Match is downloaded but not extracted yet — retry to extract, then attribution can apply',
+                            });
+                            return;
+                        }
                         this.updateImportJob(job, { status: 'done' });
                         return;
                     }

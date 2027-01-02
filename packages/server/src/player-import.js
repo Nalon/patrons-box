@@ -141,6 +141,24 @@ function candidateFromSteam(entry) {
 }
 
 /**
+ * True when a `listMatches()` row is an extracted match folder — not a download-only
+ * `_replays/<id>.dem` stub (`state: 'downloaded'`), which has no `meta.json` yet.
+ */
+export function isExtractedMatch(row) {
+    return Boolean(row) && row.state !== 'downloaded';
+}
+
+/** Match IDs that already have an extracted folder (safe for attribution-only jobs). */
+export function extractedMatchIds(rows) {
+    return new Set(
+        (rows ?? [])
+            .filter(isExtractedMatch)
+            .map((row) => String(publicMatchId(row.id)))
+            .filter(Boolean),
+    );
+}
+
+/**
  * Resolve a producer query to zero, one, or many player candidates.
  * @param {string} query
  * @param {{ api?: import('@patrons-box/core').DeadlockApi, resolveVanity?: typeof resolveSteamVanity }} [deps]
@@ -306,11 +324,9 @@ export async function previewPlayerMatches(app, accountId, deps = {}) {
             matchesPlayedLast30d: 0,
         };
 
-    const present = new Set(
-        (app.listMatches?.() ?? [])
-            .map((row) => String(publicMatchId(row.id)))
-            .filter(Boolean),
-    );
+    // Download-only `_replays` stubs are listed, but they are not "already in Matches"
+    // for From player: producers can still select and extract them.
+    const present = extractedMatchIds(app.listMatches?.() ?? []);
 
     // Cap how many recent matches we probe so the dialog stays responsive.
     const recent = history.slice(0, 40);
@@ -361,24 +377,32 @@ export async function previewPlayerMatches(app, accountId, deps = {}) {
     }
 }
 
-/** Apply import tag + note to every stored folder that shares this match ID. */
+/**
+ * Apply import tag + note to every extracted folder that shares this match ID.
+ * Download-only stubs (no meta.json) are counted in `missingMeta`, not as updates.
+ */
 export function applyPlayerAttribution(app, matchId, player) {
     const context = normalizePlayer(player);
-    if (!context) return { updated: 0 };
+    if (!context) return { updated: 0, missingMeta: 0 };
     const id = String(publicMatchId(matchId));
+    const tag = importAttributionTag(context.personaName, context.accountId);
     let updated = 0;
+    let missingMeta = 0;
     for (const row of app.listMatches?.() ?? []) {
         if (String(publicMatchId(row.id)) !== id) continue;
         const dir = row.dir ?? path.join(app.args.data, row.folder);
         const meta = readMatchMeta(dir);
-        if (!meta) continue;
+        if (!meta) {
+            missingMeta += 1;
+            continue;
+        }
         const annotations = annotationsFromMeta(meta);
         const patch = importAttributionPatch(annotations, context);
         if (!patch) continue;
         updateMatchAnnotations(dir, patch);
         updated += 1;
     }
-    return { updated, tag: importAttributionTag(context.personaName, context.accountId) };
+    return { updated, missingMeta, tag };
 }
 
 /**

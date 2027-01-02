@@ -17,6 +17,7 @@ import {
 } from '@patrons-box/core';
 import {
     applyPlayerAttribution,
+    extractedMatchIds,
     previewPlayerMatches,
     resolvePlayerQuery,
 } from '../../packages/server/src/player-import.js';
@@ -85,6 +86,71 @@ test('opted-out history is account_id 0 on every row', () => {
     assert.equal(isOptedOutHistory([{ account_id: 0 }, { account_id: 0 }]), true);
     assert.equal(isOptedOutHistory([{ account_id: 1 }]), false);
     assert.equal(isOptedOutHistory([]), false);
+});
+
+test('preview treats download-only matches as not already present', async () => {
+    const requests = [];
+    const api = new DeadlockApi({
+        fetch: async (input) => {
+            const url = String(input);
+            requests.push(url);
+            if (url.includes('/players/steam?')) {
+                return Response.json([{ account_id: 42, personaname: 'Demo' }]);
+            }
+            if (url.includes('/match-history')) {
+                return Response.json([
+                    {
+                        account_id: 42, match_id: 501, hero_id: 1, start_time: 1700000000,
+                        game_mode: 1, match_duration_s: 600, player_match_outcome: 1,
+                    },
+                    {
+                        account_id: 42, match_id: 502, hero_id: 2, start_time: 1690000000,
+                        game_mode: 1, match_duration_s: 400, player_match_outcome: 2,
+                    },
+                ]);
+            }
+            if (url.includes('/salts')) {
+                const id = /matches\/(\d+)\//.exec(url)[1];
+                return Response.json({
+                    match_id: Number(id),
+                    demo_url: `http://replay1.valve.net/1422450/${id}_9.dem.bz2`,
+                });
+            }
+            if (url.includes('valve.net')) {
+                return new Response('', { status: 200, headers: { 'content-length': '12345' } });
+            }
+            throw new Error(`unexpected fetch ${url}`);
+        },
+    });
+    const app = {
+        listMatches: () => [
+            { id: '501', state: 'downloaded', folder: '501-demo' },
+            { id: '502', state: 'finished', folder: '502-demo' },
+        ],
+        args: { data: '/tmp' },
+    };
+    assert.deepEqual([...extractedMatchIds(app.listMatches())], ['502']);
+
+    const preview = await previewPlayerMatches(app, '42', {
+        api,
+        fetch: api.fetchImpl.bind(api),
+        concurrency: 2,
+    });
+    const byId = Object.fromEntries(preview.matches.map((row) => [row.matchId, row]));
+    assert.equal(byId['501'].status, 'available', 'download-only must stay selectable');
+    assert.equal(byId['502'].status, 'already');
+    assert.ok(requests.some((url) => url.includes('/matches/501/salts')), 'download-only rows still probe salts');
+});
+
+test('applyPlayerAttribution reports missingMeta for download-only stubs', () => {
+    const app = {
+        args: { data: '/tmp/no-such-data' },
+        listMatches: () => [{ id: '777', state: 'downloaded', folder: '777-demo' }],
+    };
+    const result = applyPlayerAttribution(app, '777', { accountId: '42', personaName: 'Demo' });
+    assert.equal(result.updated, 0);
+    assert.equal(result.missingMeta, 1);
+    assert.match(result.tag, /imported:Demo-42/);
 });
 
 test('hanging interactive resolve fails within the shared deadline', async () => {
