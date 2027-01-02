@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     DeadlockApi,
+    INTERACTIVE_MAX_BACKOFF_MS,
     accountIdToSteamId64,
     parseRetryAfter,
     resolveSteamVanity,
@@ -68,4 +69,78 @@ test('resolveSteamVanity reads steamID64 and unknown vanity XML errors', async (
         fetch: async () => new Response('<?xml version="1.0"?><response><error><![CDATA[The specified profile could not be found.]]></error></response>'),
     });
     assert.equal(missing.error.includes('vanity'), true);
+    assert.equal(missing.code, 'vanity_not_found');
+});
+
+test('resolveSteamVanity maps Steam 429 to status 429 with retryAfterSeconds', async () => {
+    await assert.rejects(
+        () => resolveSteamVanity('super-', {
+            fetch: async () => new Response('rate limited', {
+                status: 429,
+                headers: { 'retry-after': '45' },
+            }),
+        }),
+        (error) => error.status === 429
+            && error.code === 'rate_limited'
+            && error.retryAfterSeconds === 45
+            && !/answered HTTP 429/i.test(error.message),
+    );
+});
+
+test('interactive requests fail fast when Retry-After exceeds the backoff cap', async () => {
+    const waits = [];
+    let calls = 0;
+    const api = new DeadlockApi({
+        maxBackoffMs: INTERACTIVE_MAX_BACKOFF_MS,
+        sleep: async (ms) => { waits.push(ms); },
+        fetch: async () => {
+            calls += 1;
+            return new Response('', { status: 429, headers: { 'retry-after': '60' } });
+        },
+    });
+    await assert.rejects(
+        () => api.steamSearch('anyone'),
+        (error) => error.status === 429
+            && error.code === 'rate_limited'
+            && error.retryAfterSeconds === 60,
+    );
+    assert.equal(calls, 1, 'does not retry after a Retry-After longer than the cap');
+    assert.deepEqual(waits, [], 'does not sleep when failing fast');
+});
+
+test('interactive requests cap total backoff around 10 s then fail fast', async () => {
+    const waits = [];
+    let calls = 0;
+    const api = new DeadlockApi({
+        maxBackoffMs: 1_000,
+        maxAttempts: 5,
+        sleep: async (ms) => { waits.push(ms); },
+        fetch: async () => {
+            calls += 1;
+            return new Response('', { status: 429, headers: { 'retry-after': '1' } });
+        },
+    });
+    await assert.rejects(
+        () => api.request('/v1/players/steam-search'),
+        (error) => error.status === 429 && error.code === 'rate_limited',
+    );
+    assert.ok(waits.length >= 1);
+    assert.ok(waits.reduce((a, b) => a + b, 0) <= 1_000);
+    assert.ok(calls >= 2);
+});
+
+test('background matchSalts may wait longer than the interactive cap', async () => {
+    const waits = [];
+    let calls = 0;
+    const api = new DeadlockApi({
+        sleep: async (ms) => { waits.push(ms); },
+        fetch: async () => {
+            calls += 1;
+            if (calls === 1) return new Response('', { status: 429, headers: { 'retry-after': '15' } });
+            return Response.json({ match_id: 1, demo_url: 'http://replay1.valve.net/x.dem.bz2' });
+        },
+    });
+    const salts = await api.matchSalts(1, { interactive: false });
+    assert.equal(salts.match_id, 1);
+    assert.deepEqual(waits, [15_000]);
 });
