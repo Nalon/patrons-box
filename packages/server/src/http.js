@@ -16,7 +16,10 @@
 //   GET  /api/matches/import-queue                                 finished-match / import-batch queue (+ projected replace-with-replay jobs)
 //   GET  /api/matches/purge-preview?days=N                       what auto-purge would delete now -> {days, count, folders, skippedCount}
 //   GET  /api/matches/search-index                                 roster names + hero IDs per stored match (producer search)
-//   POST /api/matches/import-batch {matches, mode?}                enqueue many finished match IDs (default mode: final)
+//   POST /api/matches/import-batch {matches, mode?, player?}       enqueue many finished match IDs (default mode: final)
+//   POST /api/players/resolve {query}                              From player: name / id / SteamID64 / profile URL
+//   POST /api/players/match-preview {accountId}                    From player: recent matches + replay status
+//   GET  /avatar/steam/<accountId>                                 cached Steam avatar (CSP-safe, same-origin)
 //   POST /api/import-remove {items: [{batchId, matchId}]} | {all}  take waiting imports off the queue
 //   GET  /api/matches/<id>, /api/matches/<id>/events.jsonl
 //   DELETE /api/matches/<id>                                       delete a stored match -> {ok, deleted, deletedCachedReplay}
@@ -53,6 +56,9 @@ import {
 } from './modules/library-api.js';
 import { moduleManagement, routeManagement } from './modules/management-http.js';
 import { reextractMatch } from './modules/reextract.js';
+import {
+    playerErrorResponse, playerFromBody, previewPlayerMatches, resolvePlayerQuery, steamAvatarBytes,
+} from './player-import.js';
 import { replaceWithReplay } from './replace-with-replay.js';
 import { closeAfterReply, receiveReplay } from './replay-upload.js';
 
@@ -189,7 +195,15 @@ export function startServer(app, port, options = {}) {
         req.on('error', reject);
     });
 
-    const json = (res, code, obj) => { const body = stringify(obj); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(body); };
+    const json = (res, code, obj, extraHeaders = {}) => {
+        const body = stringify(obj);
+        res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', ...extraHeaders });
+        res.end(body);
+    };
+    const playerJsonError = (res, error) => {
+        const mapped = playerErrorResponse(error, (...args) => app.log?.(...args) ?? console.error(...args));
+        return json(res, mapped.status, mapped.body, mapped.headers);
+    };
 
     const server = http.createServer(async (req, res) => {
         const url = new URL(req.url, 'http://localhost');
@@ -213,6 +227,13 @@ export function startServer(app, port, options = {}) {
                 if (!icon?.bytes) { res.writeHead(404, { 'cache-control': 'no-cache' }); return res.end(); }
                 res.writeHead(200, { 'content-type': icon.contentType || 'application/octet-stream', 'cache-control': 'max-age=86400' });
                 return res.end(icon.bytes);
+            }
+            const av = /^\/avatar\/steam\/(\d{1,12})$/.exec(p);
+            if (req.method === 'GET' && av) {
+                const bytes = await steamAvatarBytes(app, av[1]);
+                if (!bytes) { res.writeHead(404, { 'cache-control': 'no-cache' }); return res.end(); }
+                res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'max-age=86400' });
+                return res.end(bytes);
             }
             if (req.method === 'GET' && p === '/events') {
                 res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
@@ -350,10 +371,26 @@ export function startServer(app, port, options = {}) {
                     const mode = ['download', 'follow', 'final'].includes(body.mode) ? body.mode : 'final';
                     if (!Array.isArray(body.matches)) return json(res, 400, { error: 'matches must be an array of match IDs' });
                     try {
-                        const queued = app.enqueueFinishedMatches(body.matches, mode);
+                        const queued = app.enqueueFinishedMatches(body.matches, mode, { player: playerFromBody(body) });
                         return json(res, 202, { ok: true, ...queued });
                     } catch (error) {
                         return json(res, error.status ?? 400, { error: error.message });
+                    }
+                }
+                if (p === '/api/players/resolve') {
+                    try {
+                        const result = await resolvePlayerQuery(body.query ?? body.q ?? '');
+                        return json(res, 200, { ok: true, ...result });
+                    } catch (error) {
+                        return playerJsonError(res, error);
+                    }
+                }
+                if (p === '/api/players/match-preview') {
+                    try {
+                        const result = await previewPlayerMatches(app, body.accountId ?? body.account_id);
+                        return json(res, 200, { ok: true, ...result });
+                    } catch (error) {
+                        return playerJsonError(res, error);
                     }
                 }
                 const result = await app.command(p.slice('/api/'.length), body);

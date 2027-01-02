@@ -186,11 +186,17 @@ test('uploadReplay rejects with status-specific errors and supports cancel', asy
     await assert.rejects(abortedHandle.promise, (error) => error.aborted === true && error.title === 'Upload canceled');
 });
 
-test('Add Match dialog declares three tabs and stays CSP-clean (no inline style attributes)', () => {
+test('Add Match dialog declares four tabs and stays CSP-clean (no inline style attributes)', () => {
     const dialog = readUi('components/AddMatchDialog.tsx');
-    for (const label of ['Match IDs', 'Manual CDN Stream', 'Local Replay File', 'Start Stream', 'Ingesting replay…', 'Cancel upload']) {
+    for (const label of ['Match IDs', 'Manual CDN Stream', 'Local Replay File', 'From player', "Import a player's recent matches", 'Start Stream', 'Ingesting replay…', 'Cancel upload']) {
         assert.ok(dialog.includes(label), label);
     }
+    assert.doesNotMatch(dialog, /I Hate Supertf/);
+    const fromPlayer = readUi('components/FromPlayerPanel.tsx');
+    assert.match(fromPlayer, /Show in Matches/);
+    assert.match(fromPlayer, /inputRef\.current\?\.focus\(\)/);
+    assert.match(fromPlayer, /feedback\?\.tone !== 'error'/);
+    assert.doesNotMatch(fromPlayer, /style=\{/);
     assert.match(dialog, /role="tablist"/);
     assert.match(dialog, /accept=\{REPLAY_ACCEPT\}/);
     assert.match(dialog, /barRef\.current\.style\.width/);

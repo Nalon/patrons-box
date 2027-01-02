@@ -23,12 +23,15 @@ import {
   type UploadedMatch,
 } from '@/api/addMatch';
 
-export type AddMatchTab = 'ids' | 'stream' | 'replay';
+import { FromPlayerPanel } from '@/components/FromPlayerPanel';
+
+export type AddMatchTab = 'ids' | 'stream' | 'replay' | 'player';
 
 const TABS: { id: AddMatchTab; label: string; hint: string }[] = [
   { id: 'ids', label: 'Match IDs', hint: 'Download finished matches' },
   { id: 'stream', label: 'Manual CDN Stream', hint: 'Connect to a live broadcast' },
   { id: 'replay', label: 'Local Replay File', hint: 'Upload a .dem from disk' },
+  { id: 'player', label: 'From player', hint: "Import a player's recent matches" },
 ];
 
 type Feedback = { tone: 'error' | 'success' | 'info'; title: string; message?: string; children?: ReactNode } | null;
@@ -95,7 +98,7 @@ export function AddMatchDialog({ onClose, initialTab = 'ids' }: { onClose: () =>
   const baseId = useId();
   const [tab, setTab] = useState<AddMatchTab>(initialTab);
   const [locked, setLocked] = useState(false);
-  const tabRefs = useRef<Record<AddMatchTab, HTMLButtonElement | null>>({ ids: null, stream: null, replay: null });
+  const tabRefs = useRef<Record<AddMatchTab, HTMLButtonElement | null>>({ ids: null, stream: null, replay: null, player: null });
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -138,7 +141,7 @@ export function AddMatchDialog({ onClose, initialTab = 'ids' }: { onClose: () =>
       onDrop={blockStrayDrop}
     >
       <div
-        className="dialog add-match-dialog"
+        className={`dialog add-match-dialog${tab === 'player' ? ' from-player' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${baseId}-title`}
@@ -187,6 +190,7 @@ export function AddMatchDialog({ onClose, initialTab = 'ids' }: { onClose: () =>
             {item.id === 'ids' ? <MatchIdsPanel onClose={onClose} /> : null}
             {item.id === 'stream' ? <StreamPanel onClose={onClose} /> : null}
             {item.id === 'replay' ? <ReplayPanel onClose={onClose} onLock={setLocked} /> : null}
+            {item.id === 'player' ? <FromPlayerPanel onClose={onClose} /> : null}
           </section>
         ))}
       </div>

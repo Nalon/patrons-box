@@ -37,6 +37,7 @@ import { invalidateMatchCoverage, matchCoverage } from './match-coverage.js';
 import {
     nextQueueSeq, orderImportQueueStatus, pruneReplaceJobs, recoverReplacements, replaceJobsStatus, stopReplacements,
 } from './replace-with-replay.js';
+import { applyPlayerAttribution, extractedMatchIds, playerFromBody } from './player-import.js';
 
 const DEFAULT_PORT = 8787;
 
@@ -102,7 +103,7 @@ class App {
         this.sessionIntent = 0;
         this.broadcast = () => {};
         this.helloAll = () => {};
-        this.importQueue = []; // FIFO of { batchId, matchId, mode, status, error, enqueuedAt, updatedAt, _seq }
+        this.importQueue = []; // FIFO of { batchId, matchId, mode, status, error, enqueuedAt, updatedAt, _seq, player?, attributionOnly? }
         this._queueSeq = 0; // monotonic enqueue counter for newest-first importQueueStatus ties
         this.importDownloading = false;
         this.importReading = new Set(); // the kinds of import being read: 'final' and/or 'follow'
@@ -233,8 +234,10 @@ class App {
 
     importQueueStatus() {
         pruneReplaceJobs(this);
-        const imports = this.importQueue.map(({ batchId, matchId, mode, status, error, enqueuedAt, updatedAt, _seq }) => ({
+        const imports = this.importQueue.map(({ batchId, matchId, mode, status, error, enqueuedAt, updatedAt, _seq, player, attributionOnly }) => ({
             batchId, matchId, mode, status, error: error ?? null, enqueuedAt, updatedAt, _seq,
+            player: player ?? null,
+            attributionOnly: attributionOnly === true,
         }));
         // Display newest-first across imports and replace jobs; `this.importQueue` stays FIFO for execution.
         return orderImportQueueStatus([...imports, ...replaceJobsStatus(this)]);
@@ -242,10 +245,13 @@ class App {
 
     /**
      * Enqueue finished-match imports (FIFO). Replaces the old single-flight `this.fetching` rejection.
-     * @returns {{ batchId: string, queue: object[] }}
+     * Optional `player: { accountId, personaName }` stamps attribution after extract (or immediately for
+     * matches already in the library). Skips IDs already active in the queue (cross-request dedupe).
+     * @returns {{ batchId: string, queue: object[], skipped: string[], attributed: string[] }}
      */
-    enqueueFinishedMatches(matchIds, mode = 'final') {
+    enqueueFinishedMatches(matchIds, mode = 'final', options = {}) {
         if (!['download', 'final', 'follow'].includes(mode)) throw new Error("mode must be 'final', 'follow', or 'download'");
+        const player = playerFromBody({ player: options.player }) ?? playerFromBody(options);
         const ids = [];
         const seen = new Set();
         for (const raw of matchIds) {
@@ -257,18 +263,51 @@ class App {
         }
         if (!ids.length) throw new Error('matches must be a non-empty array of match IDs');
         if (mode === 'follow' && ids.length > 1) throw new Error('Follow along plays in real time, so it takes one match at a time');
+
+        const active = new Set(
+            this.importQueue
+                .filter((job) => !['done', 'error'].includes(job.status))
+                .map((job) => job.matchId),
+        );
+        // Only successful extracts count as present (finished/ended). downloaded / error /
+        // closed / in-progress still need extract + attribution. Active queue jobs are
+        // skipped via `active` above — no extra lock needed.
+        const present = extractedMatchIds(this.listMatches());
+
         const batchId = randomUUID();
         const now = Date.now();
+        const skipped = [];
+        const attributed = [];
         for (const matchId of ids) {
+            if (active.has(matchId)) {
+                skipped.push(matchId);
+                continue;
+            }
+            const already = present.has(matchId);
+            // From-player imports: matches already extracted in the library only get
+            // attribution — no second download. Match IDs tab without player context is unchanged.
+            if (already && player) {
+                this.importQueue.push({
+                    batchId, matchId, mode, status: 'queued', error: null, enqueuedAt: now, updatedAt: now,
+                    _seq: nextQueueSeq(this), player, attributionOnly: true,
+                });
+                attributed.push(matchId);
+                continue;
+            }
             this.importQueue.push({
                 batchId, matchId, mode, status: 'queued', error: null, enqueuedAt: now, updatedAt: now,
-                _seq: nextQueueSeq(this),
+                _seq: nextQueueSeq(this), player, attributionOnly: false,
             });
         }
         this.broadcast('import-queue', this.importQueueStatus(), 'control');
         this.broadcast('matches', this.matchesPayload(), 'control');
         this.downloadImports();
-        return { batchId, queue: this.importQueueStatus().filter((row) => row.batchId === batchId) };
+        return {
+            batchId,
+            queue: this.importQueueStatus().filter((row) => row.batchId === batchId),
+            skipped,
+            attributed,
+        };
     }
 
     /**
@@ -316,6 +355,19 @@ class App {
         try {
             for (let job; (job = this.importQueue.find((entry) => entry.status === 'queued'));) {
                 await this.runImportStep(job, async () => {
+                    if (job.attributionOnly && job.player) {
+                        this.updateImportJob(job, { status: 'extracting' });
+                        const result = applyPlayerAttribution(this, job.matchId, job.player);
+                        if (result.updated === 0 && result.missingMeta > 0) {
+                            this.updateImportJob(job, {
+                                status: 'error',
+                                error: 'Match is downloaded but not extracted yet — retry to extract, then attribution can apply',
+                            });
+                            return;
+                        }
+                        this.updateImportJob(job, { status: 'done' });
+                        return;
+                    }
                     this.updateImportJob(job, { status: 'downloading' });
                     job.file = await this.downloadFinishedMatch(job);
                     this.updateImportJob(job, { status: job.mode === 'download' ? 'done' : 'waiting' });
@@ -346,6 +398,7 @@ class App {
                 await this.runImportStep(job, async () => {
                     this.updateImportJob(job, { status: 'extracting' });
                     await this.readFinishedMatch(job);
+                    if (job.player) applyPlayerAttribution(this, job.matchId, job.player);
                     this.updateImportJob(job, { status: 'done' });
                 });
             }
@@ -502,8 +555,8 @@ class App {
      * 'final' = read it all at once without opening it (the default), 'download' = fetch only.
      * Queued via enqueueFinishedMatches — concurrent requests no longer reject with "already fetching".
      */
-    loadFinishedMatch(matchId, mode = 'final') {
-        return this.enqueueFinishedMatches([matchId], mode);
+    loadFinishedMatch(matchId, mode = 'final', options = {}) {
+        return this.enqueueFinishedMatches([matchId], mode, options);
     }
 
     /** Get the replay of a queued import; returns its path. */
@@ -858,17 +911,18 @@ class App {
             case 'finished-match': {
                 // A finished match by ID: download its replay from Valve, then play it (progress: 'fetch' / import-queue).
                 // Default mode is 'final' (analytics-speed extract). Pass mode:'follow' for real-time 1x.
+                // Optional player: { accountId, personaName } keeps From-player attribution on retry.
                 const id = String(body.match ?? '').trim();
                 if (!/^\d{1,12}$/.test(id)) throw new Error('match ID must be a number, e.g. 151783842');
                 const mode = ['download', 'follow', 'final'].includes(body.mode) ? body.mode : 'final';
-                const queued = this.loadFinishedMatch(id, mode);
-                return { batchId: queued.batchId, queue: queued.queue };
+                const queued = this.loadFinishedMatch(id, mode, { player: playerFromBody(body) });
+                return { batchId: queued.batchId, queue: queued.queue, skipped: queued.skipped, attributed: queued.attributed };
             }
             case 'import-batch': {
                 const mode = ['download', 'follow', 'final'].includes(body.mode) ? body.mode : 'final';
                 const matches = body.matches;
                 if (!Array.isArray(matches)) throw new Error('matches must be an array of match IDs');
-                return this.enqueueFinishedMatches(matches, mode);
+                return this.enqueueFinishedMatches(matches, mode, { player: playerFromBody(body) });
             }
             case 'import-remove':
                 return this.removeQueuedImports({ all: body.all === true, items: Array.isArray(body.items) ? body.items : [] });

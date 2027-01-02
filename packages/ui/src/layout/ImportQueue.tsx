@@ -121,7 +121,7 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
       <div className="drawer-head">
         <div>
           <h2>Import queue</h2>
-          <p className="muted">Finished matches by Match ID, and Get full replay jobs. Each import downloads, then is read to the end before the next.</p>
+          <p className="muted">Finished matches by Match ID or From player, and Get full replay jobs. Each import downloads, then is read to the end before the next.</p>
         </div>
         <div className="actions">
           <button type="button" className="secondary" disabled={!waiting} onClick={() => void run('import-remove', { all: true }, 'Waiting imports removed')}>
@@ -162,7 +162,10 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
                     </>
                   ) : (
                     <>
-                      {item.mode === 'download' ? 'Download only' : item.mode === 'follow' ? 'Follow along' : 'Final stats'}
+                      {item.attributionOnly
+                        ? 'Attribution only'
+                        : item.mode === 'download' ? 'Download only' : item.mode === 'follow' ? 'Follow along' : 'Final stats'}
+                      {item.player?.personaName ? ` · ${item.player.personaName}` : ''}
                       {progressOf(item)}
                       {item.error ? ` · ${item.error}` : ''}
                     </>
@@ -181,7 +184,17 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
                       {retrying === keyOf(item) ? 'Retrying…' : 'Retry'}
                     </button>
                   ) : (
-                    <button type="button" className="secondary" onClick={() => void run('finished-match', { match: item.matchId, mode: item.mode })}>Retry</button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => void run('finished-match', {
+                        match: item.matchId,
+                        mode: item.mode,
+                        ...(item.player ? { player: item.player } : {}),
+                      })}
+                    >
+                      Retry
+                    </button>
                   )
                 ) : null}
                 {removable(item) ? (

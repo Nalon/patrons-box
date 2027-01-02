@@ -159,6 +159,10 @@ export type ImportQueueItem = {
   error?: string | null;
   enqueuedAt?: number;
   updatedAt?: number;
+  /** From-player attribution; Retry must pass this back. */
+  player?: { accountId: string; personaName: string } | null;
+  /** Skip download; only write the import tag/notes on an existing library match. */
+  attributionOnly?: boolean;
   /** Replace-with-replay projection from `importQueueStatus()`; omitted on FIFO imports. */
   kind?: 'replace';
   folder?: string;
