@@ -63,6 +63,23 @@ export class HateEngine {
         if (stream in this.state.streams) this.state.streams[stream] = true;
     }
 
+    /**
+     * Mark streams that exist in the extract (including empty files) as present.
+     * Absent streams stay unavailable; present-but-empty stay real zeros.
+     * @param {Iterable<string>} names
+     */
+    markExtracted(names) {
+        let changed = false;
+        for (const name of names ?? []) {
+            if (name in this.state.streams && !this.state.streams[name]) {
+                this.state.streams[name] = true;
+                changed = true;
+            }
+        }
+        if (changed) this.version++;
+        return changed;
+    }
+
     _noteClock(clock) {
         if (this.state.trackingFrom == null && clock != null) this.state.trackingFrom = clock;
     }

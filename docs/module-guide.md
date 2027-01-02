@@ -432,6 +432,8 @@ export default function setup(mod) {
         mod.setState({ best });                          // sent to pages as m.state, saved with the match
     });
     mod.reset(() => { best = {}; mod.setState({ best }); });
+    // Optional: streams that exist on disk (including empty) after each rebuild — not the same as “saw a row”.
+    mod.extractedStreams((names) => { /* mark present so empty ≠ unavailable */ });
     mod.command('clear', () => { best = {}; mod.setState({ best }); });          // from the control panel
     mod.export('csv', (state) => Object.entries(state.best).map((row) => row.join(',')).join('\n'));
 }

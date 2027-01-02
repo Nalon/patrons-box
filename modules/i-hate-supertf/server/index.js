@@ -14,6 +14,11 @@ export default function setup(mod) {
         });
     }
 
+    // Empty extracts are still present: mark them so stats show 0, not "unavailable".
+    mod.extractedStreams((names) => {
+        if (engine.markExtracted(names)) save();
+    });
+
     mod.reset(() => {
         engine = new HateEngine();
         save();

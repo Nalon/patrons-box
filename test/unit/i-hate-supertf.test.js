@@ -13,6 +13,8 @@ const tick = (seconds) => Math.round(seconds * 64);
 
 function harness() {
     const handlers = {};
+    /** @type {((names: string[]) => void) | null} */
+    let extracted = null;
     let state;
     setup({
         on: (item, handler) => { handlers[item] = handler; },
@@ -20,6 +22,7 @@ function harness() {
         setState: (value) => { state = typeof value === 'function' ? structuredClone(value()) : value; },
         reset() {},
         export() {},
+        extractedStreams: (fn) => { extracted = fn; },
     });
     const send = (stream, record) => handlers[stream](record);
     const player = (slot, fields = {}) => send('players', {
@@ -30,6 +33,7 @@ function harness() {
     return {
         send,
         player,
+        extracted: (names) => extracted?.(names),
         state: () => state,
         account: () => state?.accounts?.[`a:${ACCOUNT}`] ?? null,
     };
@@ -329,6 +333,33 @@ test('engine ability-credit does not clear a whiff with gunfire', () => {
     });
     h.send('match', { type: 'game_over', tick: tick(40), clock: 40, winningTeam: 3 });
     assert.equal(h.account().whiffedUlts, 1);
+});
+
+test('present-but-empty streams are available zeros; absent streams stay unavailable', () => {
+    const h = harness();
+    h.player(1, { accountId: ACCOUNT, team: 2 });
+    // Extract lists objectives + kills; no urn / kill rows arrived.
+    h.extracted(['players', 'objectives', 'kills']);
+    const row = h.account();
+    assert.equal(h.state().streams.objectives, true);
+    assert.equal(h.state().streams.kills, true);
+    assert.equal(row.available.objectives, true);
+    assert.equal(row.available.kills, true);
+    assert.equal(row.urnDrops, 0);
+    assert.equal(row.deaths, 0);
+    // modifiers was never extracted → still unavailable.
+    assert.equal(h.state().streams.modifiers, false);
+    assert.equal(row.available.modifiers, false);
+});
+
+test('absent stream is not marked present by an empty event path', () => {
+    const h = harness();
+    h.player(1, { accountId: ACCOUNT, team: 2 });
+    // Only players was extracted; objectives file was never written.
+    h.extracted(['players']);
+    assert.equal(h.state().streams.objectives, false);
+    assert.equal(h.account().available.objectives, false);
+    assert.equal(h.account().urnDrops, 0);
 });
 
 // Keep a reference so lint does not drop the Steam constant used in docs/default setting.
