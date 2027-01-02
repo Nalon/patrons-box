@@ -162,7 +162,10 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
                     </>
                   ) : (
                     <>
-                      {item.mode === 'download' ? 'Download only' : item.mode === 'follow' ? 'Follow along' : 'Final stats'}
+                      {item.attributionOnly
+                        ? 'Attribution only'
+                        : item.mode === 'download' ? 'Download only' : item.mode === 'follow' ? 'Follow along' : 'Final stats'}
+                      {item.player?.personaName ? ` · ${item.player.personaName}` : ''}
                       {progressOf(item)}
                       {item.error ? ` · ${item.error}` : ''}
                     </>
@@ -181,7 +184,17 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
                       {retrying === keyOf(item) ? 'Retrying…' : 'Retry'}
                     </button>
                   ) : (
-                    <button type="button" className="secondary" onClick={() => void run('finished-match', { match: item.matchId, mode: item.mode })}>Retry</button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => void run('finished-match', {
+                        match: item.matchId,
+                        mode: item.mode,
+                        ...(item.player ? { player: item.player } : {}),
+                      })}
+                    >
+                      Retry
+                    </button>
                   )
                 ) : null}
                 {removable(item) ? (

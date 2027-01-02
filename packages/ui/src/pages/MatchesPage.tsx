@@ -63,6 +63,13 @@ export function MatchesPage() {
   const overlay = snapshot?.history?.overlay ?? null;
   const autoPurge = normalizeAutoPurge(snapshot?.settings?.autoPurge);
 
+  // From-player finish action deep-links here with ?tag=imported:… — reuse the Tag filter.
+  useEffect(() => {
+    const tag = searchParams.get('tag');
+    if (!tag) return;
+    setFilters((prev) => (prev.tag === tag ? prev : { ...prev, tag }));
+  }, [searchParams]);
+
   const rows = useMemo(
     () => [...matches].sort((a, b) => startedAtOf(b) - startedAtOf(a)),
     [matches],
@@ -196,7 +203,23 @@ export function MatchesPage() {
               {[...new Set([...values[key], filters[key]])].filter(Boolean).map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           ))}
-          {filtering ? <button type="button" className="text-button" id="filter-clear" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button> : null}
+          {filtering ? (
+            <button
+              type="button"
+              className="text-button"
+              id="filter-clear"
+              onClick={() => {
+                setFilters(NO_FILTERS);
+                if (searchParams.has('tag')) {
+                  const params = new URLSearchParams(searchParams);
+                  params.delete('tag');
+                  setSearchParams(params, { replace: true });
+                }
+              }}
+            >
+              Clear filters
+            </button>
+          ) : null}
           {canCompare ? (
             <div className="compare-bar" id="match-compare">
               <span className="muted">{ticked.length ? `${ticked.length} ticked` : 'Tick matches to compare them'}</span>
