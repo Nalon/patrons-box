@@ -40,7 +40,7 @@
     },
     {
       "id": "soul-bag",
-      "title": "I Hate Supertf: biggest soul bag",
+      "title": "I Hate Supertf: biggest bag",
       "page": "sources/card.html",
       "size": [360, 160],
       "options": [
@@ -73,7 +73,7 @@
     },
     {
       "id": "deaths",
-      "title": "I Hate Supertf: deaths and souls fed",
+      "title": "I Hate Supertf: deaths & souls fed",
       "page": "sources/card.html",
       "size": [360, 180],
       "options": [
@@ -86,11 +86,11 @@
   "settings": [
     {
       "key": "account",
-      "label": "Tracked player (SteamID64 or account id)",
+      "label": "Tracked player",
       "type": "text",
       "default": "76561198046075598",
-      "group": "Who to roast",
-      "hint": "SteamID64 or 32-bit account id. Tallies are kept per account; changing this only changes which row the pages read."
+      "group": "Tracked player",
+      "hint": "SteamID64 or 32-bit account id (default: RaringGarlic118). Tallies stay per account; this only picks which row pages read."
     }
   ],
   "inspection": {

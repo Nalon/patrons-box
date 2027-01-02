@@ -1,5 +1,5 @@
 // @ts-check
-// Multi-match hate report: combined totals, then one full report per selected match.
+// Multi-match hate report: All N matches (combined) → Individual matches (full reports).
 import { multiMatch, ui } from '/sdk/module.js';
 import { selectAccount } from '../sources/account.js';
 import { renderReport, show, who } from './render.js';
@@ -10,6 +10,207 @@ const SUM_KEYS = [
     'deaths', 'soulsFed', 'unspentOverThreshold', 'deathsToTroopers', 'deathsToNeutrals', 'deathsToObjectives',
     'urnDrops', 'urnDropsCarrierDied', 'urnStealsAgainst',
 ];
+
+const MATCH_SUMMARY_PREVIEW = 6;
+
+/** Safe fragment id for a match folder (anchor target). */
+function matchAnchorId(folder) {
+    return `match-${encodeURIComponent(String(folder)).replace(/%/g, '_')}`;
+}
+
+/**
+ * @param {{ folder: string, summary: any, note?: string | null, ok?: boolean }} match
+ * @param {Map<string, any>} listedByFolder
+ */
+function matchSummaryFields(match, listedByFolder) {
+    const summary = match.summary;
+    const listed = listedByFolder.get(match.folder);
+    const id = String(summary?.id ?? match.folder);
+    const teams = summary?.teamNames ?? listed?.teamNames;
+    const vs = teams?.[2] && teams?.[3]
+        ? `${ui.escape(teams[2])} vs ${ui.escape(teams[3])}`
+        : '<span class="muted">—</span>';
+    const started = summary?.meta?.startedAt ?? summary?.startedAt ?? listed?.startedAt ?? null;
+    const date = started != null && Number.isFinite(Number(started))
+        ? new Date(Number(started)).toISOString().slice(0, 10)
+        : '—';
+    const winning = Number(summary?.meta?.winningTeam ?? summary?.winningTeam ?? listed?.winningTeam);
+    const result = winning === 2 || winning === 3
+        ? ui.escape(teams?.[winning] || `Team ${winning}`)
+        : '';
+    const coverage = listed?.coverage ?? summary?.coverage ?? summary?.meta?.coverage;
+    const note = match.ok === false
+        ? (match.note ?? 'Excluded')
+        : coverage?.partial
+            ? 'Partial recording'
+            : (summary?.meta?.notes || listed?.notes ? String(summary?.meta?.notes || listed?.notes) : '');
+    return { id, vs, date, result, note };
+}
+
+/**
+ * Compact Matches table: collapse past 6 with jump links; hide empty Result/Note columns.
+ * @param {Array<{ folder: string, label: string, summary: any, note?: string | null, ok?: boolean }>} rows
+ * @param {Map<string, any>} listedByFolder
+ */
+function matchesSummaryHtml(rows, listedByFolder) {
+    if (!rows.length) {
+        return `<section class="panel matches-summary"><h2>Matches</h2><p class="muted">None</p></section>`;
+    }
+    const fields = rows.map((match) => ({ match, ...matchSummaryFields(match, listedByFolder) }));
+    const showResult = fields.some((row) => row.result);
+    const showNote = fields.some((row) => row.note);
+    const colCount = 3 + (showResult ? 1 : 0) + (showNote ? 1 : 0);
+    const cells = ({ match, id, vs, date, result, note }) => {
+        const href = match.ok === false ? '' : `#${matchAnchorId(match.folder)}`;
+        const idCell = href
+            ? `<a class="match-jump" href="${href}">${ui.escape(id)}</a>`
+            : `<span class="muted">${ui.escape(id)}</span>`;
+        return `<tr data-match-row="${ui.escape(match.folder)}">
+          <th scope="row">${idCell}</th>
+          <td>${vs}</td>
+          <td class="muted">${ui.escape(date)}</td>
+          ${showResult ? `<td>${result || '—'}</td>` : ''}
+          ${showNote ? `<td class="muted">${note ? ui.escape(note) : '—'}</td>` : ''}
+        </tr>`;
+    };
+    const preview = fields.slice(0, MATCH_SUMMARY_PREVIEW).map(cells).join('');
+    const rest = fields.slice(MATCH_SUMMARY_PREVIEW);
+    const extraId = 'hate-match-index-extra';
+    const toggle = rest.length
+        ? `<button type="button" class="match-more" aria-expanded="false" aria-controls="${extraId}">+${rest.length} more</button>`
+        : '';
+    const extra = rest.length
+        ? `<tbody id="${extraId}" class="match-index-extra" hidden>${rest.map(cells).join('')}</tbody>`
+        : '';
+    return `<section class="panel matches-summary">
+      <h2>Matches</h2>
+      <div class="scroll"><table class="match-index">
+        <thead><tr><th scope="col">Match</th><th scope="col">Teams</th><th scope="col">Date</th>${showResult ? '<th scope="col">Result</th>' : ''}${showNote ? '<th scope="col">Note</th>' : ''}</tr></thead>
+        <tbody>${preview || `<tr><td colspan="${colCount}" class="muted">None</td></tr>`}</tbody>
+        ${extra}
+      </table></div>
+      ${toggle}
+    </section>`;
+}
+
+function bindMultiMatchChrome(root) {
+    root.addEventListener('click', (event) => {
+        const more = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (event.target).closest?.('.match-more'));
+        if (more && root.contains(more)) {
+            const extra = /** @type {HTMLElement | null} */ (root.querySelector(`#${CSS.escape(more.getAttribute('aria-controls') || '')}`));
+            const next = more.getAttribute('aria-expanded') !== 'true';
+            more.dataset.closedLabel ??= more.textContent || 'Show all';
+            more.setAttribute('aria-expanded', next ? 'true' : 'false');
+            if (extra) extra.toggleAttribute('hidden', !next);
+            more.textContent = next ? 'Show fewer' : more.dataset.closedLabel;
+            return;
+        }
+        const jump = /** @type {HTMLAnchorElement | null} */ (/** @type {HTMLElement} */ (event.target).closest?.('a.match-jump'));
+        if (!jump || !root.contains(jump)) return;
+        const id = jump.getAttribute('href')?.replace(/^#/, '');
+        if (!id) return;
+        const target = /** @type {HTMLElement | null} */ (root.querySelector(`#${CSS.escape(id)}`));
+        if (!target) return;
+        event.preventDefault();
+        target.scrollIntoView({ block: 'start' });
+        target.focus({ preventScroll: true });
+    });
+}
+
+/**
+ * Aggregate SSC opponents with most-played-hero portraits (+N) via pickMergedHero.
+ * @param {Array<{ folder: string, selected: { row: any } }>} included
+ */
+function aggregateSsc(included) {
+    /** @type {Map<string, { name: string, accountId: string|null, missingAccountId: boolean, in: Map<string, any>, count: number }>} */
+    const byKey = new Map();
+    for (const match of included) {
+        for (const o of match.selected.row?.sscOpponents ?? []) {
+            const key = o.accountId ? `a:${o.accountId}` : `n:${multiMatch.normalizePlayerName(o.name) ?? String(o.name).toLowerCase()}`;
+            let row = byKey.get(key);
+            if (!row) {
+                row = {
+                    name: String(o.name || 'Unknown'),
+                    accountId: o.accountId != null && o.accountId !== '' ? String(o.accountId) : null,
+                    missingAccountId: !!o.missingAccountId,
+                    in: new Map(),
+                    count: 0,
+                };
+                byKey.set(key, row);
+            }
+            row.count += 1;
+            if (!/^Player \d+$/i.test(String(o.name || '')) && o.name) row.name = String(o.name);
+            if (o.missingAccountId) row.missingAccountId = true;
+            row.in.set(`${match.folder}:${o.player ?? row.in.size}`, {
+                hero: o.hero ?? null,
+                team: o.team ?? null,
+                player: o.player ?? null,
+                name: o.name,
+                accountId: o.accountId,
+            });
+        }
+    }
+    return [...byKey.values()].map((row) => {
+        const picked = multiMatch.pickMergedHero(row.in);
+        return {
+            accountId: row.accountId,
+            name: row.name,
+            missingAccountId: row.missingAccountId,
+            count: row.count,
+            hero: picked.hero,
+            heroes: picked.heroes,
+            extraHeroCount: picked.extraHeroCount,
+            team: picked.team,
+            player: picked.player,
+        };
+    }).sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)));
+}
+
+/**
+ * Aggregate nemeses with most-played hero.
+ * @param {Array<{ folder: string, selected: { row: any } }>} included
+ */
+function aggregateNemeses(included) {
+    /** @type {Map<string, { name: string, accountId: string|null, kills: number, in: Map<string, any> }>} */
+    const byKey = new Map();
+    for (const match of included) {
+        const n = match.selected.row?.nemesis;
+        if (!n) continue;
+        const key = n.accountId ? `a:${n.accountId}` : `n:${multiMatch.normalizePlayerName(n.name) ?? String(n.name).toLowerCase()}`;
+        let row = byKey.get(key);
+        if (!row) {
+            row = {
+                name: String(n.name || 'Unknown'),
+                accountId: n.accountId != null && n.accountId !== '' ? String(n.accountId) : null,
+                kills: 0,
+                in: new Map(),
+            };
+            byKey.set(key, row);
+        }
+        row.kills += n.kills ?? 0;
+        if (!/^Player \d+$/i.test(String(n.name || '')) && n.name) row.name = String(n.name);
+        row.in.set(`${match.folder}:${n.player ?? row.in.size}`, {
+            hero: n.hero ?? null,
+            team: n.team ?? null,
+            player: n.player ?? null,
+            name: n.name,
+            accountId: n.accountId,
+        });
+    }
+    return [...byKey.values()].map((row) => {
+        const picked = multiMatch.pickMergedHero(row.in);
+        return {
+            accountId: row.accountId,
+            name: row.name,
+            kills: row.kills,
+            hero: picked.hero,
+            heroes: picked.heroes,
+            extraHeroCount: picked.extraHeroCount,
+            team: picked.team,
+            player: picked.player,
+        };
+    }).sort((a, b) => b.kills - a.kills || String(a.name).localeCompare(String(b.name)));
+}
 
 /**
  * @param {import('/sdk/module.js').ModuleClient} m
@@ -33,10 +234,18 @@ export async function compareMatches(m, root) {
         return { ...match, selected };
     }).filter((match) => match.selected.row);
 
+    const trackedMissing = bundle.included.filter((match) => !selectAccount(match.state, m.settings.account).row)
+        .map((match) => ({
+            folder: match.folder,
+            label: match.label,
+            summary: match.summary,
+            note: `Match ${match.summary?.id ?? match.folder} excluded: tracked player not in roster`,
+            ok: false,
+        }));
+
     const excludedNotes = [
         ...bundle.excluded.map((row) => row.note).filter(Boolean),
-        ...bundle.included.filter((match) => !selectAccount(match.state, m.settings.account).row)
-            .map((match) => `Match ${match.summary?.id ?? match.folder} excluded: tracked player not in roster`),
+        ...trackedMissing.map((row) => row.note),
     ];
 
     if (!included.length) {
@@ -45,19 +254,23 @@ export async function compareMatches(m, root) {
         return;
     }
 
+    /** @type {Map<string, any>} */
+    let listedByFolder = new Map();
+    try {
+        const listed = await m.listMatches?.() ?? [];
+        listedByFolder = new Map(listed.map((row) => [row.folder, row]));
+    } catch { /* library list is optional */ }
+
     const rows = included.map((match) => match.selected.row);
     const totals = multiMatch.sumFields(rows, SUM_KEYS);
     const matchCount = included.length;
+    const countLabel = `${matchCount} match${matchCount === 1 ? '' : 'es'}`;
 
     let biggestBag = null;
     let worstUnspent = null;
     let longestFeed = 0;
     let firstBlood = 0;
     let lowestNet = 0;
-    /** @type {Map<string, { accountId: string|null, name: string, hero: number|null, player: number|null, missingAccountId: boolean, count: number }>} */
-    const ssc = new Map();
-    /** @type {Map<string, { accountId: string|null, name: string, hero: number|null, player: number|null, kills: number }>} */
-    const nemeses = new Map();
 
     for (const row of rows) {
         if (row.biggestBag && (!biggestBag || row.biggestBag.amount > biggestBag.amount)) biggestBag = row.biggestBag;
@@ -65,97 +278,102 @@ export async function compareMatches(m, root) {
         longestFeed = Math.max(longestFeed, row.longestFeedStreak ?? 0);
         if (row.firstBloodVictim) firstBlood++;
         if (row.lowestNetWorthOnTeam) lowestNet++;
-        for (const o of row.sscOpponents ?? []) {
-            const key = o.accountId ? `a:${o.accountId}` : `n:${String(o.name).toLowerCase()}`;
-            const cur = ssc.get(key) ?? { ...o, count: 0 };
-            cur.count++;
-            if (o.hero != null) cur.hero = o.hero;
-            ssc.set(key, cur);
-        }
-        if (row.nemesis) {
-            const key = row.nemesis.accountId ? `a:${row.nemesis.accountId}` : `n:${String(row.nemesis.name).toLowerCase()}`;
-            const cur = nemeses.get(key) ?? { ...row.nemesis, kills: 0 };
-            cur.kills += row.nemesis.kills;
-            nemeses.set(key, cur);
-        }
     }
 
-    const sscList = [...ssc.values()].sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)));
-    const topNemesis = [...nemeses.values()].sort((a, b) => b.kills - a.kills)[0] ?? null;
+    const sscList = aggregateSsc(included);
+    const topNemesis = aggregateNemeses(included)[0] ?? null;
     const anyMissing = (stream) => included.some((match) => match.selected.unavailable?.[stream] && !match.selected.row?.available?.[stream]);
+    const accountId = selectAccount(included[0].state, m.settings.account).accountId
+        ?? included[0].selected.row?.accountId
+        ?? '';
 
-    const combinedStat = (label, stream, value) =>
-        `<div class="stat"><span class="label">${label} · ${matchCount} matches</span><b>${show(anyMissing(stream), value)}</b></div>`;
+    const combinedStat = (label, stream, value, extra = '') =>
+        `<div class="stat"><span class="label">${label} · ${countLabel}</span><b>${show(anyMissing(stream), value)}</b>${extra}</div>`;
 
-    const perGame = (label, stream, pick) => {
-        if (anyMissing(stream)) return `<section class="panel"><h2>${label}</h2><p class="unavailable">unavailable</p></section>`;
-        return `<section class="panel"><h2>${label}</h2><ul class="breakdown">${included.map((match) => {
-            const value = pick(match.selected.row, match);
-            return `<li><span>${ui.escape(match.label)}</span><span class="count">${ui.escape(String(value))}</span></li>`;
-        }).join('')}</ul></section>`;
-    };
+    const indexRows = [
+        ...included.map((match) => ({ ...match, ok: true })),
+        ...bundle.excluded.map((match) => ({ ...match, ok: false })),
+        ...trackedMissing,
+    ];
 
-    let html = `<header class="report-head"><div><h1>I Hate Supertf</h1>
-      <p>Combined across ${matchCount} match${matchCount === 1 ? '' : 'es'} · account ${ui.escape(String(selectAccount(included[0].state, m.settings.account).accountId ?? ''))}</p></div></header>`;
+    const threshold = included[0].selected.row?.unspentThreshold
+        ?? included[0].state?.unspentThreshold
+        ?? 1000;
+
+    let html = `<section class="match-section combined" data-combined="1">
+      <header class="report-head">
+        <div><h1>All ${matchCount} matches</h1>
+          <p>I Hate Supertf · ${countLabel} · account ${ui.escape(String(accountId))}</p>
+        </div>
+      </header>
+      ${matchesSummaryHtml(indexRows, listedByFolder)}`;
+
     if (excludedNotes.length) {
         html += `<p class="caveat">${excludedNotes.map((n) => ui.escape(n)).join(' · ')}</p>`;
     }
-    html += `<section class="panel"><h2>Combined lowlights</h2><div class="stat-grid stats">
-      ${combinedStat('Times parried', 'modifiers', totals.timesParried)}
-      ${combinedStat('Souls dropped', 'soul_bags', totals.soulBagsDropped)}
-      ${combinedStat('Biggest bag (max)', 'soul_bags', biggestBag?.amount ?? 0)}
-      ${combinedStat('Bags stolen by enemies', 'soul_bags', totals.bagsStolenByEnemy)}
-      ${combinedStat('Whiffed ults', 'abilities_used', totals.whiffedUlts)}
-      ${combinedStat('Hit by Death Slam', 'damage', totals.deathSlamCount)}
-      ${combinedStat('Counterspell attempts', 'modifiers', totals.counterspellAttempts)}
-      ${combinedStat('Counterspell successes', 'modifiers', totals.counterspellSuccesses)}
-      ${combinedStat('Parries without a counter', 'modifiers', totals.parriesWithoutCounter)}
-      ${combinedStat('Deaths', 'kills', totals.deaths)}
-      ${combinedStat('Souls fed', 'kills', totals.soulsFed)}
-      ${combinedStat('Worst unspent on death (max)', 'players', worstUnspent)}
-      ${combinedStat('Unspent over threshold', 'players', totals.unspentOverThreshold)}
-      ${combinedStat('Longest feed streak (max)', 'kills', longestFeed)}
-      ${combinedStat('First blood victim (matches)', 'kills', firstBlood)}
-      ${combinedStat('Finished last in net worth', 'players', lowestNet)}
-      ${combinedStat('Urn drops', 'objectives', totals.urnDrops)}
-      ${combinedStat('Urn steals against', 'objectives', totals.urnStealsAgainst)}
-    </div></section>`;
+
+    html += `<section class="panel"><h2>Combined lowlights</h2>
+      <div class="stats" aria-label="Combined totals">
+        ${combinedStat('Times parried', 'modifiers', totals.timesParried)}
+        ${combinedStat('Souls dropped', 'soul_bags', totals.soulBagsDropped, anyMissing('soul_bags') ? '' : `<small>${ui.number(totals.soulBagsDroppedCount)} bags</small>`)}
+        ${combinedStat('Biggest bag', 'soul_bags', biggestBag?.amount ?? 0)}
+        ${combinedStat('Bags stolen', 'soul_bags', totals.bagsStolenByEnemy)}
+        ${combinedStat('Whiffed ults', 'abilities_used', totals.whiffedUlts)}
+        ${combinedStat('Hit by Death Slam', 'damage', totals.deathSlamCount)}
+        ${combinedStat('Counterspell tries', 'modifiers', totals.counterspellAttempts)}
+        ${combinedStat('Counterspell hits', 'modifiers', totals.counterspellSuccesses)}
+        ${combinedStat('Parries without a counter', 'modifiers', totals.parriesWithoutCounter)}
+        ${combinedStat('Deaths', 'kills', totals.deaths)}
+        ${combinedStat('Souls fed', 'kills', totals.soulsFed)}
+        ${combinedStat('Worst unspent', 'players', worstUnspent)}
+        ${combinedStat(`Died holding ≥ ${threshold}`, 'players', totals.unspentOverThreshold)}
+        ${combinedStat('Longest feed streak', 'kills', longestFeed)}
+        ${combinedStat('First blood', 'kills', firstBlood)}
+        ${combinedStat('Last in net worth', 'players', lowestNet)}
+        ${combinedStat('Deaths to troopers', 'kills', totals.deathsToTroopers)}
+        ${combinedStat('Deaths to neutrals', 'kills', totals.deathsToNeutrals)}
+        ${combinedStat('Deaths to objectives', 'kills', totals.deathsToObjectives)}
+        ${combinedStat('Urn drops', 'objectives', totals.urnDrops)}
+        ${combinedStat('Urn steals against', 'objectives', totals.urnStealsAgainst)}
+      </div>
+    </section>`;
 
     html += `<div class="split">
       <section class="panel"><h2>SSC Tracker</h2>
         <ul class="ssc-list">${sscList.map((o) =>
             `<li>${who(o, false)}${o.missingAccountId ? '<span class="muted"> · no account id</span>' : ''}<span class="count">×${o.count}</span></li>`).join('') || '<li class="muted">No losses in the selection</li>'}</ul>
+        <p class="foot">Portrait is the most-played hero across the selection (ties → most recent); +N lists the other heroes.</p>
       </section>
-      <section class="panel"><h2>Nemesis (combined)</h2>
+      <section class="panel"><h2>Nemesis</h2>
         <div class="line">${topNemesis ? `${who(topNemesis, false)} <span class="count">×${topNemesis.kills}</span>` : '<span class="muted">None</span>'}</div>
       </section>
-    </div>`;
-
-    html += `<div class="split">
-      ${perGame('Times parried by match', 'modifiers', (row) => row.timesParried)}
-      ${perGame('Whiffed ults by match', 'abilities_used', (row) => row.whiffedUlts)}
     </div>
-    <div class="split">
-      ${perGame('Deaths by match', 'kills', (row) => row.deaths)}
-      ${perGame('Souls fed by match', 'kills', (row) => row.soulsFed)}
-    </div>`;
+    <p class="foot">Build hover is omitted on the combined block (a row spans several matches). Missing streams show unavailable, never zero.</p>
+    </section>`;
+
+    html += `<div class="match-break" role="separator"><h2>Individual matches</h2></div>`;
 
     for (const match of included) {
-        html += `<section class="match-block" data-folder="${ui.escape(match.folder)}">
-          <h2>${ui.escape(match.label)}</h2>
-          <div class="match-report" data-match="${ui.escape(match.folder)}">${renderReport(match.state, match.summary, m.settings.account, {
+        const anchor = matchAnchorId(match.folder);
+        html += `<section class="match-section" id="${anchor}" data-folder="${ui.escape(match.folder)}" tabindex="-1">
+          ${renderReport(match.state, match.summary, m.settings.account, {
             interactive: true,
-            titleSuffix: '',
-            matchCount: 1,
-            coverage: match.summary?.coverage,
-          })}</div>
+            headingTag: 'h2',
+            titleSuffix: ` · ${String(match.summary?.id ?? match.folder)}`,
+            coverage: match.summary?.coverage ?? listedByFolder.get(match.folder)?.coverage,
+          })}
         </section>`;
     }
 
+    root.classList.add('multi-match');
     root.innerHTML = html;
-    for (const match of included) {
-        const section = root.querySelector(`[data-match="${CSS.escape(match.folder)}"]`);
-        if (!section) continue;
+    bindMultiMatchChrome(root);
+
+    // Build hover only inside per-match sections (combined spans several matches).
+    for (const section of root.querySelectorAll('.match-section[data-folder]')) {
+        const folder = section.getAttribute('data-folder');
+        const match = included.find((row) => row.folder === folder);
+        if (!match) continue;
         const scoped = multiMatch.matchScopedClient(m, match.folder, match.summary);
         ui.buildHover(scoped).bind(/** @type {HTMLElement} */ (section));
     }

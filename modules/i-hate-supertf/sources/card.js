@@ -17,7 +17,7 @@ const STATS = {
         read: (row) => ({ value: row?.timesParried ?? 0, detail: row?.name ? ui.escape(row.name) : '' }),
     },
     'soul-bag': {
-        title: 'Biggest soul bag dropped',
+        title: 'Biggest bag dropped',
         stream: 'soul_bags',
         read: (row) => {
             const bag = row?.biggestBag;
@@ -42,7 +42,7 @@ const STATS = {
         read: (row) => ({ value: row?.deathSlamCount ?? 0, detail: 'Distinct Lash Death Slam landings taken' }),
     },
     deaths: {
-        title: 'Deaths and souls fed',
+        title: 'Deaths & souls fed',
         stream: 'kills',
         dual: true,
         read: (row) => ({
