@@ -1,6 +1,6 @@
 // @ts-check
 // Match report: every player's parry tally, by team, and every parry in the match. With several matches selected the
-// page shows compare.js instead.
+// page shows a combined report plus one full report per match (control/compare.js).
 import { connect, ui } from '/sdk/module.js';
 import { compareMatches } from './compare.js';
 import { deathNote, deathSeconds, parriedBy, percents, REBUTTAL, split, tallyOf } from '../sources/parry.js';
