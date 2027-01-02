@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_TEAM_NAMES, extractDir, nextRequestedTick, openRequested, requestedRows, stringify, writeJson } from '@patrons-box/core';
+import {
+    DEFAULT_TEAM_NAMES, extractDir, nextRequestedTick, openRequested, requestedRows, standardItems, stringify, writeJson,
+} from '@patrons-box/core';
 import { isComms } from '@patrons-box/core/catalogue';
 
 const TRACE_LIMIT = 2048;
@@ -43,6 +45,8 @@ class LogicInstance {
         this.commands = new Map();
         this.exports = new Map();
         this.resetters = [];
+        /** Called after each rebuild with the standard streams that exist on disk (including empty ones). */
+        this.extractedHandlers = [];
         this.errors = 0;
         this.messages = []; // the first few error messages, for the producer and `module test`
         this.slow = 0;
@@ -70,6 +74,8 @@ class LogicInstance {
                 this.dirty = true;
             },
             reset: (fn) => this.resetters.push(fn),
+            // Present-on-disk streams (index or .jsonl.zst), including empty ones — not the same as "saw a row".
+            extractedStreams: (fn) => this.extractedHandlers.push(fn),
             command: (name, run, validate) => this.commands.set(name, { run, validate }),
             export: (name, run) => this.exports.set(name, run),
         });
@@ -137,7 +143,28 @@ export class ModuleWorld {
         this.sequence = 0;
         this.revision = 0;
         this.emitting = new Set();
+        /** Standard stream names known to exist for this match (set for StoredWorlds; live defaults to wanted). */
+        this._extractedStreams = null;
         this.configure(registry);
+    }
+
+    /** Pin which standard streams exist on disk for this finished match (including empty extracts). */
+    setExtractedStreams(names) {
+        this._extractedStreams = [...new Set((names ?? []).filter((name) => Object.hasOwn(standardItems, name)))];
+    }
+
+    /** Streams that should count as present: extract list when set, otherwise every wanted standard stream (live). */
+    extractedStreamNames() {
+        if (this._extractedStreams) return this._extractedStreams;
+        return [...this.wanted].filter((name) => Object.hasOwn(standardItems, name));
+    }
+
+    /** Tell every Logic script which standard streams exist (empty counts as present). */
+    notifyExtractedStreams(names = this.extractedStreamNames()) {
+        const list = [...new Set(names ?? [])];
+        for (const logic of this.logic.values()) {
+            for (const fn of logic.extractedHandlers) logic.call(fn, list);
+        }
     }
 
     /** Returns true when a Logic script was added or replaced: it starts empty until the next rebuild. */
@@ -263,6 +290,8 @@ export class ModuleWorld {
         };
         for (const event of events) this.apply(event, read);
         this.requestedUntil(tick ?? events.at(-1)?.tick ?? 0, read);
+        // After reset + replay: mark extract-present streams so empty ≠ unavailable.
+        this.notifyExtractedStreams();
     }
 
     state(id) { return this.logic.get(id)?.state ?? null; }

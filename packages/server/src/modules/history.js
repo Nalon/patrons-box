@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { eventLogFile, extractDir, MatchClock, standardItems } from '@patrons-box/core';
-import { fileFingerprintSync, readStandardCachedSync, storedWorldCache } from './cache.js';
+import { eventLogFile, extractDir, getExtractedStandardItems, MatchClock, standardItems } from '@patrons-box/core';
+import { fileFingerprintSync, readStandardCachedSync, standardStreamPath, storedWorldCache } from './cache.js';
 import { dataItem, ModuleWorld, readLines, readManual } from './world.js';
 
 const modified = (file) => statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
@@ -55,6 +55,12 @@ export class StoredWorlds {
 
         const clock = MatchClock.from({ gameStart: match.meta.gameStart, anchors: match.meta.clockAnchors });
         const world = new ModuleWorld(registry, dir, match.meta.kind, (tick) => clock.clockOf(tick));
+        // Streams listed in the extract (or present as .jsonl.zst) exist even when they have zero rows.
+        const present = new Set(getExtractedStandardItems(dir));
+        for (const name of Object.keys(standardItems)) {
+            if (existsSync(standardStreamPath(dir, name))) present.add(name);
+        }
+        world.setExtractedStreams([...present]);
         const events = existsSync(journal) ? readLines(journal) : [];
         // The event journal preserves the original order of equal-tick bag, roster and kill events.
         const fromJournal = new Set(events.map(dataItem));

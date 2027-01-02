@@ -176,6 +176,16 @@ export interface ModuleClient<State = unknown> {
     close(): void;
 }
 
+/** Recording-coverage metadata (same shape `/api/matches` attaches on partial broadcasts). */
+export interface MatchCoverage {
+    partial: boolean;
+    reasons: string[];
+    recordedFromClock?: number | null;
+    recordedToClock?: number | null;
+    gapCount?: number;
+    [field: string]: unknown;
+}
+
 /** One stored match from `listMatches` (newest first). Optional annotation fields appear only when set. */
 export interface LibraryMatch {
     id: string | number;
@@ -185,6 +195,10 @@ export interface LibraryMatch {
     teamNames: Record<string, string>;
     startedAt?: number | null;
     matchClock?: number | null;
+    /** Same coverage object as `/api/matches` when the recording is partial / late-join. */
+    coverage?: MatchCoverage;
+    /** Winning team number when known (2 or 3). */
+    winningTeam?: number | null;
     tags?: string[];
     series?: string;
     opponent?: string;
@@ -601,6 +615,12 @@ export interface LogicApi {
     setState(state: unknown | (() => unknown)): void;
     /** Called before the match is rebuilt (past matches, rewinds, reloads): clear everything here. */
     reset(fn: () => void): void;
+    /**
+     * After each rebuild (and once for a live session), the names of standard streams that exist for this match —
+     * including empty extracts. Use this to treat present-but-empty streams as real zeros; omit a name only when
+     * the stream is absent from the extract. Live sessions pass every stream the module declared in `data.use`.
+     */
+    extractedStreams(fn: (names: string[]) => void): void;
     /** A producer command from the control panel. `validate` may normalize or throw; valid commands are saved and replayed. */
     command(name: string, run: (data: any, event: AnyRecord) => void, validate?: (data: unknown) => unknown): void;
     /** A file the producer can download (manifest `exports`): return its text from the saved state. */
