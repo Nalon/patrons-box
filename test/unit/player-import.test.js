@@ -7,6 +7,7 @@ import {
     DeadlockApi,
     appendImportNote,
     classifyReplayStatus,
+    createInteractiveDeadline,
     importAttributionNote,
     importAttributionPatch,
     importAttributionTag,
@@ -19,6 +20,23 @@ import {
     previewPlayerMatches,
     resolvePlayerQuery,
 } from '../../packages/server/src/player-import.js';
+
+/** Mock fetch that hangs until AbortSignal fires (real fetch respects the signal). */
+function stallUntilAbort(_url, { signal } = {}) {
+    return new Promise((_resolve, reject) => {
+        if (signal?.aborted) {
+            const error = new Error('The operation was aborted');
+            error.name = 'AbortError';
+            reject(error);
+            return;
+        }
+        signal?.addEventListener('abort', () => {
+            const error = new Error('The operation was aborted due to timeout');
+            error.name = 'TimeoutError';
+            reject(error);
+        }, { once: true });
+    });
+}
 
 test('import tag sanitizes to 64 chars and notes append idempotently within limits', () => {
     const long = `Very ${'LongName'.repeat(20)} Player`;
@@ -67,6 +85,35 @@ test('opted-out history is account_id 0 on every row', () => {
     assert.equal(isOptedOutHistory([{ account_id: 0 }, { account_id: 0 }]), true);
     assert.equal(isOptedOutHistory([{ account_id: 1 }]), false);
     assert.equal(isOptedOutHistory([]), false);
+});
+
+test('hanging interactive resolve fails within the shared deadline', async () => {
+    const deadline = createInteractiveDeadline(80);
+    const api = new DeadlockApi({ fetch: stallUntilAbort });
+    const started = Date.now();
+    await assert.rejects(
+        () => resolvePlayerQuery('42', { api, deadline }),
+        (error) => error.status === 502
+            && error.code === 'upstream_unavailable'
+            && /slow to respond/i.test(error.message),
+    );
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed < 2_000, `expected fail within deadline, took ${elapsed} ms`);
+});
+
+test('hanging interactive preview fails within the shared deadline', async () => {
+    const deadline = createInteractiveDeadline(80);
+    const api = new DeadlockApi({ fetch: stallUntilAbort });
+    const app = { listMatches: () => [], args: { data: '/tmp' } };
+    const started = Date.now();
+    await assert.rejects(
+        () => previewPlayerMatches(app, '42', { api, deadline }),
+        (error) => error.status === 502
+            && error.code === 'upstream_unavailable'
+            && /slow to respond/i.test(error.message),
+    );
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed < 2_000, `expected fail within deadline, took ${elapsed} ms`);
 });
 
 test('name search 404 returns no_results, not not_found', async () => {

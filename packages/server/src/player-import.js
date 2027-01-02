@@ -31,7 +31,7 @@ const PRODUCER_MESSAGES = {
     vanity_not_found: 'No Steam profile matches that vanity URL.',
     opted_out: 'That player has opted out of the Deadlock API.',
     no_results: 'No players matched that name.',
-    upstream_unavailable: 'The player lookup service is unavailable. Try again in a moment.',
+    upstream_unavailable: 'Deadlock API is slow to respond. Try again shortly.',
     bad_request: 'Enter a player name, account ID, SteamID64, or Steam profile URL.',
 };
 

@@ -95,10 +95,25 @@ function rateLimited(retryAfterMs, logDetail) {
     });
 }
 
+function upstreamSlow(cause, logDetail) {
+    return failed(502, 'Deadlock API is slow to respond. Try again shortly.', {
+        code: 'upstream_unavailable',
+        cause,
+        logDetail: logDetail ?? cause?.message,
+    });
+}
+
 function remainingBudgetMs({ interactive, deadline, maxBackoffMs, slept }) {
     if (deadline) return deadline.remainingMs();
     if (interactive) return Math.max(0, INTERACTIVE_DEADLINE_MS - slept);
     return Math.max(0, maxBackoffMs - slept);
+}
+
+function isAbortOrTimeout(error, signal) {
+    if (signal?.aborted) return true;
+    const name = error?.name ?? '';
+    if (name === 'AbortError' || name === 'TimeoutError') return true;
+    return /aborted|timeout/i.test(String(error?.message ?? ''));
 }
 
 /**
@@ -133,9 +148,10 @@ export class DeadlockApi {
     /**
      * GET (or other method) against the Deadlock API with timeout and Retry-After backoff.
      * Interactive calls (`interactive: true` or a shared `deadline`) never sleep on 429 —
-     * they fail immediately with `rate_limited`. Short 503/504 retries share one wall-clock
-     * deadline (~5 s) across the whole resolve/preview. Background downloads pass a larger
-     * `maxBackoffMs` and may wait through 429s.
+     * they fail immediately with `rate_limited`. Fetch timeouts and short 503/504 retries
+     * share one wall-clock deadline (~5 s) across the whole resolve/preview — the 30 s
+     * default AbortSignal is capped to the remaining budget. Background downloads keep
+     * the longer timeouts and may wait through 429s.
      */
     async request(path, {
         query,
@@ -149,37 +165,67 @@ export class DeadlockApi {
         signal,
     } = {}) {
         const isInteractive = Boolean(interactive || deadline?.interactive);
+        // Single interactive calls without a shared budget still get a local deadline so
+        // they cannot sit on the 30 s AbortSignal.timeout default.
+        const budget = deadline ?? (isInteractive ? createInteractiveDeadline() : null);
         const url = buildUrl(this.baseUrl, path, query);
         let attempt = 0;
         let slept = 0;
         let lastError;
+        let lastRetryStatus = null;
         while (attempt < maxAttempts) {
             attempt += 1;
-            const timed = signal ?? AbortSignal.timeout(timeoutMs);
+            if (budget) {
+                const remaining = budget.remainingMs();
+                if (remaining <= 0) {
+                    if (lastRetryStatus === 429) {
+                        throw rateLimited(null, `Deadlock API ${path} deadline exhausted after HTTP 429`);
+                    }
+                    throw upstreamSlow(undefined, `Deadlock API ${path} interactive deadline exhausted`);
+                }
+            }
+            const fetchTimeoutMs = budget
+                ? Math.min(timeoutMs, Math.max(1, budget.remainingMs()))
+                : timeoutMs;
+            const timed = signal ?? AbortSignal.timeout(fetchTimeoutMs);
             let response;
             try {
                 response = await this.fetchImpl(url, { method, headers, signal: timed });
             } catch (error) {
+                if (isInteractive && isAbortOrTimeout(error, timed)) {
+                    throw upstreamSlow(error, `Deadlock API ${path} timed out after ${fetchTimeoutMs} ms`);
+                }
                 lastError = failed(502, `could not reach the Deadlock API (${error.message})`, {
                     code: 'upstream_unavailable',
                     cause: error,
                     logDetail: error.message,
                 });
                 const wait = Math.min(250 * (2 ** (attempt - 1)), 8_000);
-                const remaining = remainingBudgetMs({ interactive: isInteractive, deadline, maxBackoffMs, slept });
+                const remaining = remainingBudgetMs({
+                    interactive: isInteractive,
+                    deadline: budget,
+                    maxBackoffMs,
+                    slept,
+                });
                 if (attempt >= maxAttempts || wait > remaining || remaining <= 0) throw lastError;
                 await this._sleep(wait);
                 slept += wait;
                 continue;
             }
             if (RETRY_STATUSES.has(response.status)) {
+                lastRetryStatus = response.status;
                 const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'))
                     ?? Math.min(250 * (2 ** (attempt - 1)), 8_000);
                 // Interactive: never retry or sleep on 429 — fail the whole producer request.
                 if (isInteractive && response.status === 429) {
                     throw rateLimited(retryAfterMs, `Deadlock API ${path} answered HTTP 429`);
                 }
-                const remaining = remainingBudgetMs({ interactive: isInteractive, deadline, maxBackoffMs, slept });
+                const remaining = remainingBudgetMs({
+                    interactive: isInteractive,
+                    deadline: budget,
+                    maxBackoffMs,
+                    slept,
+                });
                 const failFast = attempt >= maxAttempts || retryAfterMs > remaining || remaining <= 0;
                 if (failFast) {
                     if (response.status === 429) {

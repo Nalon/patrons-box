@@ -192,3 +192,56 @@ test('exhausted 503 retries are upstream_unavailable, not rate_limited', async (
             && /HTTP 503/.test(error.message),
     );
 });
+
+/** Mock fetch that hangs until AbortSignal fires (real fetch respects the signal). */
+function stallUntilAbort(_url, { signal } = {}) {
+    return new Promise((_resolve, reject) => {
+        if (signal?.aborted) {
+            const error = new Error('The operation was aborted');
+            error.name = 'AbortError';
+            reject(error);
+            return;
+        }
+        signal?.addEventListener('abort', () => {
+            const error = new Error('The operation was aborted due to timeout');
+            error.name = 'TimeoutError';
+            reject(error);
+        }, { once: true });
+    });
+}
+
+test('hanging interactive fetch fails within the shared deadline with upstream_unavailable', async () => {
+    const deadline = createInteractiveDeadline(80);
+    const api = new DeadlockApi({
+        // Stalled upstream — never resolves; AbortSignal from the deadline must win.
+        fetch: stallUntilAbort,
+    });
+    const started = Date.now();
+    await assert.rejects(
+        () => api.steamSearch('slow-player', { deadline, timeoutMs: 30_000 }),
+        (error) => error.status === 502
+            && error.code === 'upstream_unavailable'
+            && /slow to respond/i.test(error.message),
+    );
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed < 2_000, `expected fail within deadline, took ${elapsed} ms`);
+    assert.ok(elapsed >= 50, `expected to wait near the deadline, took ${elapsed} ms`);
+});
+
+test('exhausted interactive deadline fails before the fetch', async () => {
+    let fetches = 0;
+    const deadline = createInteractiveDeadline(0);
+    const api = new DeadlockApi({
+        fetch: async () => {
+            fetches += 1;
+            return Response.json([]);
+        },
+    });
+    await assert.rejects(
+        () => api.request('/v1/players/steam-search', { interactive: true, deadline, timeoutMs: 30_000 }),
+        (error) => error.status === 502
+            && error.code === 'upstream_unavailable'
+            && /slow to respond/i.test(error.message),
+    );
+    assert.equal(fetches, 0, 'must not call fetch when the deadline is already exhausted');
+});
