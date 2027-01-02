@@ -60,27 +60,21 @@ test('a report only gets as many matches as it declares, and only ones it can re
     assert.deepEqual(modules[0].inspections.map(({ matches }) => matches), ['single', 'many']);
 });
 
-// compare.js imports the SDK by its served address, so the merge is checked on its own source.
-for (const id of ['soul-tracker', 'parry-tracker']) {
-    test(`${id}: players are joined by account across matches, or by name where there is none`, async () => {
-        const { readFileSync } = await import('node:fs');
-        const source = readFileSync(new URL(`../../modules/${id}/control/compare.js`, import.meta.url), 'utf8');
-        const body = /export (function mergePlayers[\s\S]*?\n\})\r?\n/.exec(source)[1];
-        const { mergePlayers } = await import(`data:text/javascript,${encodeURIComponent(`export ${body}`)}`);
-        const rows = mergePlayers([
-            { folder: 'a', players: [{ player: 1, name: 'Ann' }, { player: 2, name: 'Bo' }, { player: 3, name: 'Bo' }, { player: 4, name: 'Player 4' }] },
-            { folder: 'b', players: [{ player: 7, name: 'Ann' }, { player: 8, name: 'Bo' }, { player: 4, name: 'Player 4' }] },
-        ]);
-        assert.deepEqual(rows.map((row) => [row.name, [...row.in].map(([folder, { player }]) => folder + player)]), [
-            ['Ann', ['a1', 'b7']], ['Bo', ['a2', 'b8']], ['Bo', ['a3']], ['Player 4', ['a4']], ['Player 4', ['b4']],
-        ]);
-        const known = mergePlayers([
-            { folder: 'a', players: [{ player: 1, name: 'Ann', accountId: '11' }, { player: 2, name: 'Bo', accountId: '12' }] },
-            { folder: 'b', players: [{ player: 5, name: 'Renamed', accountId: '11' }, { player: 6, name: 'Bo', accountId: '99' }] },
-            { folder: 'c', players: [{ player: 3, name: 'Ann' }] }, // read before IDs were saved
-        ]);
-        assert.deepEqual(known.map((row) => [row.name, [...row.in].map(([folder, { player }]) => folder + player)]), [
-            ['Ann', ['a1', 'b5', 'c3']], ['Bo', ['a2']], ['Bo', ['b6']],
-        ]);
-    });
-}
+test('SDK mergePlayers joins by account across matches, or by normalized name where there is none', async () => {
+    const { mergePlayers } = await import('../../packages/sdk/multi-match.js');
+    const rows = mergePlayers([
+        { folder: 'a', players: [{ player: 1, name: 'Ann' }, { player: 2, name: 'Bo' }, { player: 3, name: 'Bo' }, { player: 4, name: 'Player 4' }] },
+        { folder: 'b', players: [{ player: 7, name: 'Ann' }, { player: 8, name: 'Bo' }, { player: 4, name: 'Player 4' }] },
+    ]);
+    assert.deepEqual(rows.map((row) => [row.name, [...row.in].map(([folder, { player }]) => folder + player)]), [
+        ['Ann', ['a1', 'b7']], ['Bo', ['a2', 'b8']], ['Bo', ['a3']], ['Player 4', ['a4']], ['Player 4', ['b4']],
+    ]);
+    const known = mergePlayers([
+        { folder: 'a', players: [{ player: 1, name: 'Ann', accountId: '11' }, { player: 2, name: 'Bo', accountId: '12' }] },
+        { folder: 'b', players: [{ player: 5, name: 'Renamed', accountId: '11' }, { player: 6, name: 'Bo', accountId: '99' }] },
+        { folder: 'c', players: [{ player: 3, name: 'Ann' }] }, // read before IDs were saved
+    ]);
+    assert.deepEqual(known.map((row) => [row.account, [...row.in].map(([folder, { player }]) => folder + player)]), [
+        ['11', ['a1', 'b5', 'c3']], ['12', ['a2']], ['99', ['b6']],
+    ]);
+});
