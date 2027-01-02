@@ -344,14 +344,18 @@ While such a module is enabled, **Matches** shows a checkbox on every match that
 
 ```js
 if (m.matches.length > 1) {
-    const summaries = await Promise.all(m.matches.map((folder) => m.matchSummary(folder)));
-    // … draw them side by side; m.historyFor and m.stateFor read more
+    const bundle = await multiMatch.loadMatchReports(m, {
+        isOk: (row) => row.state != null,
+        missing: (folder, summary) => `Match ${summary?.id ?? folder} excluded: no data`,
+    });
+    // Combined view from bundle.included (sums + rateFromTotals); then one section per match.
+    // Prefer multiMatch.mergePlayers / sumFields / matchScopedClient — see the SDK guide.
 } else {
     // one match, as in any other report: m.match, m.state, m.players, m.history
 }
 ```
 
-The same page is also a normal tab on each single match, so handle both. To keep them apart, declare two pages and set `"matches": "many"` on one; that one still gets a tab on single matches. Changing the selection reloads the page. Several matches are always finished recordings that the module can read (`data.inputs`); the active match can only be shown on its own. The Soul report and the Parry report (`control/compare.js` in both modules) are working examples.
+The same page is also a normal tab on each single match, so handle both. To keep them apart, declare two pages and set `"matches": "many"` on one; that one still gets a tab on single matches. Changing the selection reloads the page. Several matches are always finished recordings that the module can read (`data.inputs`); the active match can only be shown on its own. The Soul report and the Parry report (`control/compare.js` in both modules) are working examples: combined report first, then one full report per match in selection order.
 
 To follow a player across matches, use `accountId` (their Steam account ID as text) from the `matchSummary` roster or `players` records: names change, and `player` is only a slot in one match. It is `null` for a bot, and missing in matches read before the app saved it, until they are re-extracted.
 
