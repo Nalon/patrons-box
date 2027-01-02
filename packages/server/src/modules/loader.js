@@ -6,11 +6,15 @@ import Ajv from 'ajv';
 import semver from 'semver';
 import { collectRequiredStandardItems, resolveStandardItems, standardItems } from '@patrons-box/core';
 import { isComms } from '@patrons-box/core/catalogue';
+import { registerLogicSdkResolve } from './logic-sdk-resolve.js';
 import { checksum, folderFiles, readLock, stageFiles } from './package-files.js';
 import { describeRequest } from './request-reference.js';
 import schema from './module.schema.json' with { type: 'json' };
 
 export { collectRequiredStandardItems, resolveStandardItems };
+
+// Before any Logic `import()` (including top-level `loadModules` below, and the same path in workers).
+registerLogicSdkResolve();
 
 const bundledRoot = path.resolve(fileURLToPath(new URL('../../../../modules', import.meta.url)));
 export const modulesRoot = path.resolve(process.env.PATRONS_BOX_MODULES_DIR ?? bundledRoot);

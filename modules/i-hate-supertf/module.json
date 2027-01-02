@@ -1,0 +1,112 @@
+{
+  "$schema": "/schema/module.schema.json",
+  "id": "i-hate-supertf",
+  "name": "I Hate Supertf",
+  "version": "1.0.0",
+  "author": "Nalon",
+  "github": "https://github.com/Nalon/patrons-box/tree/main/modules/i-hate-supertf",
+  "description": "Hate-watch report for one Steam account: parries taken, soul bags, whiffed ults, Hit by Death Slam, Counterspell, Parries without a counter, SSC losses, deaths, souls fed, and related lowlights across matches, plus five OBS sources.",
+  "license": "Apache-2.0",
+  "api": "^1.0.0",
+  "kind": "logic",
+  "purpose": "both",
+  "data": {
+    "use": [
+      "match",
+      "players",
+      "modifiers",
+      "soul_bags",
+      "abilities_used",
+      "damage",
+      "kills",
+      "items",
+      "objectives",
+      "game_events"
+    ],
+    "request": [],
+    "inputs": ["cdn", "replay"]
+  },
+  "sources": [
+    {
+      "id": "parried",
+      "title": "I Hate Supertf: times parried",
+      "page": "sources/card.html",
+      "size": [360, 160],
+      "options": [
+        { "key": "theme", "label": "Theme", "values": [["", "Dark"], ["light", "Light"]] },
+        { "key": "clock", "label": "\"Stats as of\" clock", "values": [["", "Shown"], ["0", "Hidden"]] }
+      ],
+      "presets": []
+    },
+    {
+      "id": "soul-bag",
+      "title": "I Hate Supertf: biggest bag",
+      "page": "sources/card.html",
+      "size": [360, 160],
+      "options": [
+        { "key": "theme", "label": "Theme", "values": [["", "Dark"], ["light", "Light"]] },
+        { "key": "clock", "label": "\"Stats as of\" clock", "values": [["", "Shown"], ["0", "Hidden"]] }
+      ],
+      "presets": []
+    },
+    {
+      "id": "whiffs",
+      "title": "I Hate Supertf: whiffed ults",
+      "page": "sources/card.html",
+      "size": [360, 160],
+      "options": [
+        { "key": "theme", "label": "Theme", "values": [["", "Dark"], ["light", "Light"]] },
+        { "key": "clock", "label": "\"Stats as of\" clock", "values": [["", "Shown"], ["0", "Hidden"]] }
+      ],
+      "presets": []
+    },
+    {
+      "id": "death-slam",
+      "title": "I Hate Supertf: Hit by Death Slam",
+      "page": "sources/card.html",
+      "size": [360, 160],
+      "options": [
+        { "key": "theme", "label": "Theme", "values": [["", "Dark"], ["light", "Light"]] },
+        { "key": "clock", "label": "\"Stats as of\" clock", "values": [["", "Shown"], ["0", "Hidden"]] }
+      ],
+      "presets": []
+    },
+    {
+      "id": "deaths",
+      "title": "I Hate Supertf: deaths & souls fed",
+      "page": "sources/card.html",
+      "size": [360, 180],
+      "options": [
+        { "key": "theme", "label": "Theme", "values": [["", "Dark"], ["light", "Light"]] },
+        { "key": "clock", "label": "\"Stats as of\" clock", "values": [["", "Shown"], ["0", "Hidden"]] }
+      ],
+      "presets": []
+    }
+  ],
+  "settings": [
+    {
+      "key": "account",
+      "label": "Tracked player",
+      "type": "text",
+      "default": "76561198046075598",
+      "group": "Tracked player",
+      "hint": "SteamID64 or 32-bit account id (default: RaringGarlic118). Tallies stay per account; this only picks which row pages read."
+    }
+  ],
+  "inspection": {
+    "title": "I Hate Supertf",
+    "page": "control/inspection.html",
+    "matches": "many"
+  },
+  "exports": [
+    {
+      "id": "hate",
+      "title": "Hate tallies (JSON)",
+      "extension": "json"
+    }
+  ],
+  "control": null,
+  "server": "server/index.js",
+  "permissions": ["logic"],
+  "demo": "assets/demo.json"
+}

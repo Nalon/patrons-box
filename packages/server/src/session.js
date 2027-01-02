@@ -82,6 +82,8 @@ export class Session extends EventEmitter {
         this.engine = new Engine(createDetectors());
         this.requested = new RequestedStore(this.dir);
         this.modules = new ModuleWorld(moduleRegistry, this.dir, kind, (tick) => this.engine.clockOf(tick), (hash) => this.requested.reader(hash));
+        // Live sessions listen for every wanted stream: treat them as present (empty → 0, not unavailable).
+        this.modules.notifyExtractedStreams();
         this.initialRequests = requestPlan(moduleRegistry.modules.values(), this.modules.input);
         this.requested.update(this.initialRequests);
         this.requestExtractor = new RequestedExtractor(this.engine, this.initialRequests, (hash, row) => this.requested.write(hash, row));

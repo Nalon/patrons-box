@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BagStats } from '../../modules/soul-tracker/server/bag-stats.js';
+import { BagStats } from '../../packages/sdk/bag-stats.js';
 
 const roster = (stats) => {
     for (let i = 0; i < 12; i++) stats.apply({ type: 'player', tick: 0, clock: 0, player: i + 1, name: `P${i + 1}`, team: i < 6 ? 2 : 3, hero: i + 1 });

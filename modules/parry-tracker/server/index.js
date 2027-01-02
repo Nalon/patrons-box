@@ -19,8 +19,8 @@
 //
 // Logic rather than page-side history: a match has ~60,000 damage records; the tally sent to pages is a few KB.
 
-const PARRY_ABILITY = 664285540;
-const PARRIED_MODIFIER = 2538815426;
+import { isSuccessfulParry } from '@patrons-box/sdk/parry-detect.js';
+
 const PARRIED_SECONDS = 2.75;            // the modifier's duration on replays (CDN records carry no duration)
 const TICKS = 64;
 const DEATH_SECONDS = 8;                 // a death up to 8 s after the parry ended still counts as a parry death
@@ -132,8 +132,7 @@ export default function setup(mod) {
             if (buff && buff.parent === record.parent && buff.serial === record.serialNumber) buff.until = Math.min(buff.until, record.tick);
         }
 
-        if (record.type === 'modifier_added' && record.modifierSubclass === PARRIED_MODIFIER
-            && (record.abilitySubclass == null || record.abilitySubclass === PARRY_ABILITY) && record.caster !== record.parent) {
+        if (isSuccessfulParry(record)) {
             close(victim, record.tick); // parried again before the last one ended
             const parrier = pawns.get(record.caster) ?? null;
             /** @type {Parry} */

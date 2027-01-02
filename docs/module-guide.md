@@ -432,6 +432,8 @@ export default function setup(mod) {
         mod.setState({ best });                          // sent to pages as m.state, saved with the match
     });
     mod.reset(() => { best = {}; mod.setState({ best }); });
+    // Optional: streams that exist on disk (including empty) after each rebuild — not the same as “saw a row”.
+    mod.extractedStreams((names) => { /* mark present so empty ≠ unavailable */ });
     mod.command('clear', () => { best = {}; mod.setState({ best }); });          // from the control panel
     mod.export('csv', (state) => Object.entries(state.best).map((row) => row.join(',')).join('\n'));
 }
@@ -456,7 +458,7 @@ The `import()` is only a type: the browser never loads the server script.
 - `mod.setState(state)` copies the whole state on every call. When the state is large or takes work to build, pass a function instead: `mod.setState(() => buildState())`. It runs only when the state is next read (a page poll, a save or an export), so call it on every change and keep heavy work out of the callbacks. The function sees your variables as they are when it runs, and must return JSON.
 - A **stored** match is replayed in a worker thread, through this module and any modules whose events it reads. The **active** match runs in the app's own process, where a slow callback delays everything else. Don't share data between modules through globals or files; use events.
 - A script that throws three times is switched off for that match; `module test` prints the error. Calls over 50 ms are reported.
-- Logic scripts run as trusted code inside the tool. They may import Node built-ins (`node:…`) and their own files, never npm packages. `module dev` reloads `server/index.js` on save; restart it after editing files that `index.js` imports.
+- Logic scripts run as trusted code inside the tool. They may import Node built-ins (`node:…`), their own files, and shared helpers from `@patrons-box/sdk/…` (the same files served to pages under `/sdk/`). No other npm packages. `module dev` reloads `server/index.js` on save; restart it after editing files that `index.js` imports.
 
 ## 9. Requesting more data
 
