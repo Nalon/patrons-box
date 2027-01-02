@@ -37,9 +37,9 @@ const STATS = {
         }),
     },
     'death-slam': {
-        title: 'Death Slam victim',
+        title: 'Hit by Death Slam',
         stream: 'damage',
-        read: (row) => ({ value: row?.deathSlamCount ?? 0, detail: 'Distinct Lash Death Slams taken' }),
+        read: (row) => ({ value: row?.deathSlamCount ?? 0, detail: 'Distinct Lash Death Slam landings taken' }),
     },
     deaths: {
         title: 'Deaths and souls fed',

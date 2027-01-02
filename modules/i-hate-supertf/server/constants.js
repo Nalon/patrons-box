@@ -2,10 +2,10 @@
 /** Unspent souls on death at or above this count toward "died holding unspent souls". */
 export const UNSPENT_SOULS_THRESHOLD = 1000;
 
-/** Lash Death Slam ability id (damage.abilityId). */
+/** Lash Death Slam ability id (damage.abilityId). Label the stat "Hit by Death Slam", never "grabbed". */
 export const DEATH_SLAM_ABILITY = 397010810;
 
-/** Distinct Death Slam hits: merge damage rows from the same attacker within this many ticks. */
+/** Distinct Death Slam landings: merge damage rows for the same victim + attacker within this many ticks (one cast). */
 export const DEATH_SLAM_DEDUP_TICKS = 48; // 0.75 s at 64 Hz
 
 /** Counterspell shop item. */

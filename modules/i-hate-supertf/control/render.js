@@ -100,10 +100,10 @@ export function renderReport(state, summary, accountSetting, opts = {}) {
         ${stat('Biggest bag', 'soul_bags', row.biggestBag?.amount ?? 0)}
         ${stat('Bags stolen by enemies', 'soul_bags', row.bagsStolenByEnemy)}
         ${stat('Whiffed ults', 'abilities_used', row.whiffedUlts)}
-        ${stat('Death Slam victim', 'damage', row.deathSlamCount)}
+        ${stat('Hit by Death Slam', 'damage', row.deathSlamCount)}
         ${stat('Counterspell attempts', 'modifiers', row.counterspellAttempts)}
         ${stat('Counterspell successes', 'modifiers', row.counterspellSuccesses)}
-        ${stat('Parries without a counter', 'modifiers', row.parriesWithoutCounter)}
+        ${stat('Parries without a counter', 'modifiers', row.parriesWithoutCounter, "<small class=\"muted\">Parries while Counterspell was ready that didn't counter a spell, including melee and empty parries.</small>")}
         ${stat('Deaths', 'kills', row.deaths)}
         ${stat('Souls fed', 'kills', row.soulsFed)}
         ${stat('Worst unspent on death', 'players', row.worstUnspent)}
@@ -130,7 +130,7 @@ export function renderReport(state, summary, accountSetting, opts = {}) {
       </section>
     </div>
     <p class="foot">Unspent-souls threshold: ${threshold}. Playful roast only — numbers come from extracted match streams. Missing streams show unavailable, never zero.</p>
-    <details class="uncertain"><summary>Whiffed-ult config for expert review</summary>
-      <p>Curated table: <code>modules/i-hate-supertf/server/whiffed-ults-config.js</code>. Entries whose reason starts with <code>Uncertain:</code> need a second look.</p>
+    <details class="uncertain"><summary>Whiffed-ult config</summary>
+      <p>Curated table: <code>modules/i-hate-supertf/server/whiffed-ults-config.js</code> (validated against deadlock.wiki through 2026-12-25). Hits credit the ult’s own abilityId unless a row documents caster fallback. Absent ults never count as whiffs.</p>
     </details>`;
 }

@@ -1,41 +1,45 @@
 // @ts-check
-import { DEFAULT_ULT_HIT_WINDOW_SECONDS, ultWhiffEntry } from './whiffed-ults-config.js';
+import { ultWhiffEntry } from './whiffed-ults-config.js';
 import { TICK_RATE } from './constants.js';
 
 /**
  * Decide whether an ability cast should be tracked as a hittable ultimate.
+ * Only curated included rows count — absent or excluded ids never whiff.
  * @param {{ abilityId?: number|null, kind?: string|null }} info
  */
 export function classifyUltCast(info) {
     const entry = ultWhiffEntry(info?.abilityId);
-    if (!entry) {
-        // Unknown ultimate id: only track when the caller already classified kind as ultimate.
-        if (info?.kind === 'ultimate' && info?.abilityId != null) {
-            return { track: true, windowSeconds: DEFAULT_ULT_HIT_WINDOW_SECONDS, entry: null, uncertain: true };
-        }
-        return { track: false, windowSeconds: 0, entry: null, uncertain: false };
+    if (!entry || !entry.include) {
+        return { track: false, windowSeconds: 0, entry: entry ?? null, credit: /** @type {'ability'|'caster'} */ ('ability') };
     }
-    if (!entry.include) return { track: false, windowSeconds: 0, entry, uncertain: /Uncertain:/i.test(entry.reason) };
-    const windowSeconds = entry.windowSeconds > 0 ? entry.windowSeconds : DEFAULT_ULT_HIT_WINDOW_SECONDS;
-    return { track: true, windowSeconds, entry, uncertain: /Uncertain:/i.test(entry.reason) };
+    const windowSeconds = entry.windowSeconds > 0 ? entry.windowSeconds : 0;
+    if (!(windowSeconds > 0)) {
+        return { track: false, windowSeconds: 0, entry, credit: entry.credit };
+    }
+    return { track: true, windowSeconds, entry, credit: entry.credit };
 }
 
 /**
  * Attribute enemy-hero effects to open ult casts without double-counting.
  * Each effect attaches to at most one cast (earliest still-open cast by the same attacker).
+ * Ability-credit casts require effect.abilityId === cast.abilityId; caster-credit casts accept any
+ * enemy-hero effect from that caster in-window.
  *
- * @param {Array<{ id: string|number, player: number, abilityId: number, tick: number, endTick: number, hit?: boolean, clock?: number|null, name?: string, windowSeconds?: number }>} casts
- * @param {Array<{ tick: number, attackerPlayer: number, victimPlayer: number }>} effects  sorted by tick ascending
+ * @param {Array<{ id: string|number, player: number, abilityId: number, tick: number, endTick: number, hit?: boolean, clock?: number|null, name?: string, windowSeconds?: number, credit?: 'ability'|'caster' }>} casts
+ * @param {Array<{ tick: number, attackerPlayer: number, victimPlayer: number, abilityId?: number|null }>} effects  sorted by tick ascending
  * @returns {typeof casts}
  */
 export function attributeUltHits(casts, effects) {
-    const open = casts.map((cast) => ({ ...cast, hit: cast.hit === true }));
+    const open = casts.map((cast) => ({ ...cast, hit: cast.hit === true, credit: cast.credit ?? 'ability' }));
     for (const effect of effects) {
         let best = null;
         for (const cast of open) {
             if (cast.hit) continue;
             if (cast.player !== effect.attackerPlayer) continue;
             if (effect.tick < cast.tick || effect.tick > cast.endTick) continue;
+            if (cast.credit === 'ability') {
+                if (effect.abilityId == null || Number(effect.abilityId) !== Number(cast.abilityId)) continue;
+            }
             if (!best || cast.tick < best.tick || (cast.tick === best.tick && Number(cast.id) < Number(best.id))) best = cast;
         }
         if (best) best.hit = true;

@@ -106,7 +106,7 @@ export async function compareMatches(m, root) {
       ${combinedStat('Biggest bag (max)', 'soul_bags', biggestBag?.amount ?? 0)}
       ${combinedStat('Bags stolen by enemies', 'soul_bags', totals.bagsStolenByEnemy)}
       ${combinedStat('Whiffed ults', 'abilities_used', totals.whiffedUlts)}
-      ${combinedStat('Death Slam victim', 'damage', totals.deathSlamCount)}
+      ${combinedStat('Hit by Death Slam', 'damage', totals.deathSlamCount)}
       ${combinedStat('Counterspell attempts', 'modifiers', totals.counterspellAttempts)}
       ${combinedStat('Counterspell successes', 'modifiers', totals.counterspellSuccesses)}
       ${combinedStat('Parries without a counter', 'modifiers', totals.parriesWithoutCounter)}

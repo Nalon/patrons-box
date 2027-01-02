@@ -5,7 +5,7 @@ import { isSuccessfulParry, PARRIED_MODIFIER, PARRY_ABILITY } from '../../packag
 import setup from '../../modules/i-hate-supertf/server/index.js';
 import { classifyNullKiller, DEATH_SLAM_ABILITY, UNSPENT_SOULS_THRESHOLD } from '../../modules/i-hate-supertf/server/constants.js';
 import { attributeUltHits, classifyUltCast, endTickForWindow } from '../../modules/i-hate-supertf/server/whiffed-ults.js';
-import { ULT_WHIFF_CONFIG } from '../../modules/i-hate-supertf/server/whiffed-ults-config.js';
+import { REMOVED_ULT_IDS, ULT_WHIFF_CONFIG } from '../../modules/i-hate-supertf/server/whiffed-ults-config.js';
 
 const ACCOUNT = '85809870';
 const STEAM = '76561198046075598';
@@ -80,32 +80,99 @@ test('BagStats sharing: dropped and stolen bags', () => {
 
 test('whiff windows attribute overlapping casts to at most one effect', () => {
     const casts = [
-        { id: 1, player: 1, abilityId: 1, tick: 100, endTick: 300, hit: false },
-        { id: 2, player: 1, abilityId: 1, tick: 150, endTick: 350, hit: false },
+        { id: 1, player: 1, abilityId: 10, tick: 100, endTick: 300, hit: false, credit: 'ability' },
+        { id: 2, player: 1, abilityId: 10, tick: 150, endTick: 350, hit: false, credit: 'ability' },
     ];
-    const out = attributeUltHits(casts, [{ tick: 200, attackerPlayer: 1, victimPlayer: 7 }]);
+    const out = attributeUltHits(casts, [{ tick: 200, attackerPlayer: 1, victimPlayer: 7, abilityId: 10 }]);
     assert.equal(out.filter((c) => c.hit).length, 1);
     assert.equal(out.find((c) => c.id === 1).hit, true);
     assert.equal(out.find((c) => c.id === 2).hit, false);
 });
 
-test('excluded ults are not tracked', () => {
+test('ability-credit ignores unrelated caster gunfire', () => {
+    const ira = ULT_WHIFF_CONFIG.find((e) => e.name === 'Ira Domini');
+    assert.ok(ira);
+    assert.equal(ira.credit, 'ability');
+    assert.equal(ira.windowSeconds, 16);
+    const casts = [{ id: 1, player: 1, abilityId: ira.id, tick: 100, endTick: 100 + 16 * 64, hit: false, credit: 'ability' }];
+    const gunfire = attributeUltHits(casts, [{ tick: 200, attackerPlayer: 1, victimPlayer: 7, abilityId: 999 }]);
+    assert.equal(gunfire[0].hit, false);
+    const ownShot = attributeUltHits(casts, [{ tick: 200, attackerPlayer: 1, victimPlayer: 7, abilityId: ira.id }]);
+    assert.equal(ownShot[0].hit, true);
+});
+
+test('caster-credit accepts any enemy-hero hit in-window', () => {
+    const haze = ULT_WHIFF_CONFIG.find((e) => e.name === 'Bullet Dance');
+    assert.ok(haze);
+    assert.equal(haze.credit, 'caster');
+    const casts = [{ id: 1, player: 1, abilityId: haze.id, tick: 100, endTick: 100 + haze.windowSeconds * 64, hit: false, credit: 'caster' }];
+    const out = attributeUltHits(casts, [{ tick: 150, attackerPlayer: 1, victimPlayer: 7, abilityId: null }]);
+    assert.equal(out[0].hit, true);
+});
+
+test('excluded and absent ults never count as whiffs', () => {
     const traveler = ULT_WHIFF_CONFIG.find((e) => e.name === 'Traveler');
     assert.ok(traveler);
     assert.equal(traveler.include, false);
     assert.equal(classifyUltCast({ abilityId: traveler.id, kind: 'ultimate' }).track, false);
+
+    const ivy = ULT_WHIFF_CONFIG.find((e) => e.name === 'Air Drop');
+    assert.equal(ivy.include, false);
+    assert.equal(classifyUltCast({ abilityId: ivy.id, kind: 'ultimate' }).track, false);
+
+    const graves = ULT_WHIFF_CONFIG.find((e) => e.name === 'Borrowed Decree');
+    assert.equal(graves.include, false);
+
+    // Removed / unplayable heroes are not in the table and never track.
+    assert.equal(classifyUltCast({ abilityId: 1815345037, kind: 'ultimate' }).track, false); // Boho
+    assert.equal(classifyUltCast({ abilityId: 3232290270, kind: 'ultimate' }).track, false); // Bomber
+    assert.equal(ULT_WHIFF_CONFIG.some((e) => e.id === 1815345037), false);
+
+    // Arbitrary absent ultimate id never tracks even when kind is ultimate.
+    assert.equal(classifyUltCast({ abilityId: 4242424242, kind: 'ultimate' }).track, false);
 });
 
-test('Death Slam dedupes by attacker window', () => {
+test('expert-reviewed windows are applied for released heroes', () => {
+    const expect = {
+        'Itani Lo Sahn': 6,
+        'Feed The Birds': 10,
+        'Hyper Beam': 12,
+        'Shining Wonder': 8,
+        'Guided Owl': 22,
+        'Concussive Combustion': 5,
+        'Heavy Barrage': 17,
+        'Lurking Terrors': 12,
+        'Rule, Ratannia!': 5,
+        'Storm Cloud': 15,
+        'Hotel Guest': 3,
+        'Ira Domini': 16,
+        'Abstract Landscape': 12,
+        'Goo Ball': 20,
+        'Last Stand': 13,
+    };
+    for (const [name, window] of Object.entries(expect)) {
+        const entry = ULT_WHIFF_CONFIG.find((e) => e.name === name);
+        assert.ok(entry, name);
+        assert.equal(entry.include, true, name);
+        assert.equal(entry.windowSeconds, window, name);
+        assert.equal(classifyUltCast({ abilityId: entry.id, kind: 'ultimate' }).windowSeconds, window, name);
+    }
+    assert.equal(ULT_WHIFF_CONFIG.find((e) => e.name === 'Lycan Curse').include, false);
+    assert.equal(ULT_WHIFF_CONFIG.find((e) => e.name === 'Shadow Transformation').include, false);
+    assert.equal(ULT_WHIFF_CONFIG.find((e) => e.name === 'Rallying Charge').include, false);
+    assert.equal(ULT_WHIFF_CONFIG.find((e) => e.name === 'Frozen Shelter').include, false);
+});
+
+test('Death Slam dedupes by victim plus attacker per cast', () => {
     const h = harness();
     h.player(1, { accountId: ACCOUNT, team: 2 });
     h.player(7, { accountId: '2', team: 3, name: 'Lash', hero: 31 });
-    const hit = (at) => h.send('damage', {
-        type: 'damage', tick: tick(at), clock: at, victim: 1, attacker: 7,
+    const hit = (at, attacker = 7) => h.send('damage', {
+        type: 'damage', tick: tick(at), clock: at, victim: 1, attacker,
         abilityId: DEATH_SLAM_ABILITY, damage: 50, damageAbsorbed: 10, attackerUnit: 'CCitadelPlayerPawn',
     });
     hit(10);
-    hit(10.2); // same slam
+    hit(10.2); // same slam / same attacker
     hit(12); // new slam
     assert.equal(h.account().deathSlamCount, 2);
 });
@@ -228,11 +295,40 @@ test('ult endTick uses window seconds', () => {
     assert.equal(endTickForWindow(3, 64), 64 + 192);
 });
 
-test('whiff config covers every hero ultimate', async () => {
+test('whiff config keeps released rows and drops removed heroes', async () => {
     const items = (await import('../../packages/core/src/extract/item-names.json', { with: { type: 'json' } })).default;
-    const withHero = items.items.filter((i) => i.kind === 'ultimate' && i.hero != null);
     const ids = new Set(ULT_WHIFF_CONFIG.map((e) => e.id));
-    for (const u of withHero) assert.equal(ids.has(u.id), true, `missing ult ${u.id}`);
+    for (const id of REMOVED_ULT_IDS) {
+        assert.equal(ids.has(id), false, `removed ult ${id} must not remain in config`);
+        assert.equal(classifyUltCast({ abilityId: id, kind: 'ultimate' }).track, false);
+    }
+    // Every remaining config id should still resolve in the item table.
+    const byId = new Map(items.items.map((i) => [i.id, i]));
+    for (const entry of ULT_WHIFF_CONFIG) {
+        assert.ok(byId.has(entry.id), `config id ${entry.id} (${entry.name}) missing from item table`);
+        assert.ok(entry.credit === 'ability' || entry.credit === 'caster', entry.name);
+        assert.equal(/Uncertain:/i.test(entry.reason), false, entry.name);
+    }
+    const casterRows = ULT_WHIFF_CONFIG.filter((e) => e.include && e.credit === 'caster').map((e) => e.name).sort();
+    assert.deepEqual(casterRows, ['Bullet Dance', 'Last Stand']);
+});
+
+test('engine ability-credit does not clear a whiff with gunfire', () => {
+    const ira = ULT_WHIFF_CONFIG.find((e) => e.name === 'Ira Domini');
+    const h = harness();
+    h.player(1, { accountId: ACCOUNT, team: 2 });
+    h.player(7, { accountId: '7', team: 3 });
+    h.send('abilities_used', {
+        name: 'ImportantAbilityUsed', tick: tick(10), clock: 10,
+        ability: ira.name, data: { caster: 1, abilityId: ira.id },
+    });
+    // Unrelated gunfire during the window.
+    h.send('damage', {
+        type: 'damage', tick: tick(12), clock: 12, attacker: 1, victim: 7,
+        abilityId: 111, damage: 20, damageAbsorbed: 0,
+    });
+    h.send('match', { type: 'game_over', tick: tick(40), clock: 40, winningTeam: 3 });
+    assert.equal(h.account().whiffedUlts, 1);
 });
 
 // Keep a reference so lint does not drop the Steam constant used in docs/default setting.

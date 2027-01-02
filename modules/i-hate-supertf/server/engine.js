@@ -213,7 +213,7 @@ export class HateEngine {
             }
         }
 
-        // Enemy-applied modifier on an enemy hero → ult hit effect.
+        // Enemy-applied modifier on an enemy hero → ult hit effect (abilitySubclass credits the source ability).
         if (record.type === 'modifier_added' && Number.isInteger(record.player) && record.caster != null && record.caster !== record.parent) {
             const victim = record.player;
             const attacker = this.pawns.get(record.caster);
@@ -221,7 +221,10 @@ export class HateEngine {
                 const a = this.roster.get(attacker);
                 const v = this.roster.get(victim);
                 if (a?.team != null && v?.team != null && a.team !== v.team) {
-                    this.ultEffects.push({ tick: record.tick, attackerPlayer: attacker, victimPlayer: victim });
+                    const abilityId = record.abilitySubclass != null && Number.isFinite(Number(record.abilitySubclass))
+                        ? Number(record.abilitySubclass)
+                        : null;
+                    this.ultEffects.push({ tick: record.tick, attackerPlayer: attacker, victimPlayer: victim, abilityId });
                     this._flushUlts(record.tick);
                 }
             }
@@ -293,6 +296,7 @@ export class HateEngine {
             clock: record.clock ?? null,
             name: classified.entry?.name ?? record.ability ?? String(abilityId),
             windowSeconds: classified.windowSeconds,
+            credit: classified.credit,
         };
         this.ultCasts.push(cast);
         this._flushUlts(record.tick);
@@ -313,21 +317,30 @@ export class HateEngine {
             const a = this.roster.get(record.attacker);
             const v = this.roster.get(record.victim);
             if (a?.team != null && v?.team != null && a.team !== v.team) {
-                this.ultEffects.push({ tick: record.tick, attackerPlayer: record.attacker, victimPlayer: record.victim });
+                const abilityId = record.abilityId != null && Number.isFinite(Number(record.abilityId))
+                    ? Number(record.abilityId)
+                    : null;
+                this.ultEffects.push({
+                    tick: record.tick,
+                    attackerPlayer: record.attacker,
+                    victimPlayer: record.victim,
+                    abilityId,
+                });
                 this._flushUlts(record.tick);
             }
         }
 
-        // Death Slam victim count (distinct slams).
+        // Hit by Death Slam: landing damage (including fully shield-absorbed). Dedupe by victim + attacker per cast window.
+        // Do not use unverified grab modifiers as a signal.
         if (record.abilityId === DEATH_SLAM_ABILITY && Number.isInteger(record.victim) && dealt > 0) {
             const row = this._ensure(record.victim);
             if (row) {
                 this._avail(row, 'damage');
                 const attacker = Number.isInteger(record.attacker) ? record.attacker : 0;
-                const key = `${attacker}`;
-                const last = this.slamSeen.get(`${row.accountId ?? row.player}:${key}`) ?? -Infinity;
+                const key = `${row.accountId ?? row.player}:${attacker}`;
+                const last = this.slamSeen.get(key) ?? -Infinity;
                 if (record.tick - last > DEATH_SLAM_DEDUP_TICKS) {
-                    this.slamSeen.set(`${row.accountId ?? row.player}:${key}`, record.tick);
+                    this.slamSeen.set(key, record.tick);
                     row.deathSlamCount++;
                 }
             }
