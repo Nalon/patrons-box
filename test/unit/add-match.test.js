@@ -192,8 +192,11 @@ test('Add Match dialog declares four tabs and stays CSP-clean (no inline style a
         assert.ok(dialog.includes(label), label);
     }
     assert.doesNotMatch(dialog, /I Hate Supertf/);
-    assert.match(readUi('components/FromPlayerPanel.tsx'), /Show in Matches/);
-    assert.doesNotMatch(readUi('components/FromPlayerPanel.tsx'), /style=\{/);
+    const fromPlayer = readUi('components/FromPlayerPanel.tsx');
+    assert.match(fromPlayer, /Show in Matches/);
+    assert.match(fromPlayer, /inputRef\.current\?\.focus\(\)/);
+    assert.match(fromPlayer, /feedback\?\.tone !== 'error'/);
+    assert.doesNotMatch(fromPlayer, /style=\{/);
     assert.match(dialog, /role="tablist"/);
     assert.match(dialog, /accept=\{REPLAY_ACCEPT\}/);
     assert.match(dialog, /barRef\.current\.style\.width/);

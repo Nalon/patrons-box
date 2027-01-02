@@ -59,6 +59,7 @@ function errorTitle(status: number, code: string | undefined): string {
   if (status === 403 || code === 'opted_out') return 'Player opted out';
   if (code === 'no_results' || code === 'vanity_not_found' || status === 404) return 'Not found';
   if (status === 400 || code === 'bad_request') return 'Check the player';
+  if (code === 'upstream_unavailable') return 'Temporarily unavailable';
   return 'Lookup failed';
 }
 

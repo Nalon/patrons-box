@@ -20,6 +20,11 @@ test('estimatedSelectionBytes and format helpers are exported for the preview ta
     assert.match(source, /export function formatMatchDate/);
 });
 
+test('upstream_unavailable uses Temporarily unavailable as the error title', () => {
+    assert.match(source, /code === 'upstream_unavailable'\) return 'Temporarily unavailable'/);
+    assert.match(source, /return 'Lookup failed'/);
+});
+
 /** Mirror of estimatedSelectionBytes for a behavioural check without loading the TS graph. */
 function estimatedSelectionBytes(matches, selected) {
     let total = 0;

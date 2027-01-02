@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AddMatchError,
@@ -55,6 +55,7 @@ export function FromPlayerPanel({ onClose }: { onClose: () => void }) {
   const { notify } = useLive();
   const navigate = useNavigate();
   const fieldId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [phase, setPhase] = useState<Phase>('query');
   const [busy, setBusy] = useState(false);
@@ -64,6 +65,13 @@ export function FromPlayerPanel({ onClose }: { onClose: () => void }) {
   const [matches, setMatches] = useState<PlayerMatchPreview[]>([]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [importTag, setImportTag] = useState('');
+
+  // After a failed lookup, keep focus on the Player field (not document.body).
+  // aria-live/alert on the feedback panel and Esc-to-close stay unchanged.
+  useEffect(() => {
+    if (phase !== 'query' || feedback?.tone !== 'error') return;
+    inputRef.current?.focus();
+  }, [phase, feedback]);
 
   const availableIds = useMemo(
     () => matches.filter((match) => match.status === 'available').map((match) => match.matchId),
@@ -339,6 +347,7 @@ export function FromPlayerPanel({ onClose }: { onClose: () => void }) {
     >
       <label htmlFor={fieldId}>Player</label>
       <input
+        ref={inputRef}
         id={fieldId}
         name="player-query"
         type="text"
@@ -348,6 +357,7 @@ export function FromPlayerPanel({ onClose }: { onClose: () => void }) {
         onChange={(event) => { setQuery(event.target.value); setFeedback(null); }}
         placeholder="Name, account ID, SteamID64, or Steam profile URL"
         aria-describedby={`${fieldId}-hint`}
+        aria-invalid={feedback?.tone === 'error' || undefined}
       />
       <p id={`${fieldId}-hint`} className="field-hint">
         Resolves through the unofficial Deadlock API. Vanity URLs use Steam’s public profile XML. Only the identifier you enter is sent.
