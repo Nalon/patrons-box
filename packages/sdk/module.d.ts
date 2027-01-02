@@ -494,6 +494,82 @@ export namespace ui {
     function fit(element?: Element): () => void;
 }
 
+/** One loaded match from `loadMatchReports` (selection order). */
+export interface LoadedMatchReport<State = unknown> {
+    folder: string;
+    ok: boolean;
+    summary: MatchSummary | null;
+    state: State | null;
+    label: string;
+    note: string | null;
+    [key: string]: unknown;
+}
+
+/** Result of `loadMatchReports`. */
+export interface MultiMatchReportBundle<State = unknown> {
+    folders: string[];
+    matches: Array<LoadedMatchReport<State>>;
+    included: Array<LoadedMatchReport<State>>;
+    excluded: Array<LoadedMatchReport<State>>;
+}
+
+/**
+ * Multi-match report helpers for `"matches": "many"` inspection pages.
+ * Player matching: Steam `accountId` when present; otherwise a normalized non-placeholder name.
+ * Ordering follows `client.matches` (producer selection / URL order).
+ */
+export declare const multiMatch: {
+    normalizePlayerName(name: unknown): string | null;
+    mergePlayers(matches: Array<{ folder: string; players: any[] }>): Array<{ name: string; account: string | null; in: Map<string, any> }>;
+    sumFields(items: Array<Record<string, any> | null | undefined>, keys: string[]): Record<string, number>;
+    rateFromTotals(part: number, whole: number, digits?: number): number | null;
+    labelMatch(summary: Partial<MatchSummary> | null | undefined, folder?: string): string;
+    loadMatchReports<State = unknown>(
+        client: Pick<ModuleClient<State>, 'matches' | 'matchSummary' | 'stateFor'>,
+        options?: {
+            load?: (folder: string) => Promise<{ summary?: MatchSummary; state?: State | null; [key: string]: unknown }>;
+            isOk?: (loaded: { folder: string; summary: any; state: State | null; [key: string]: unknown }) => boolean;
+            missing?: (folder: string, summary: any, error: Error | null) => string;
+            forceRefresh?: boolean;
+        },
+    ): Promise<MultiMatchReportBundle<State>>;
+    matchScopedClient(
+        client: Pick<ModuleClient, 'historyForAll'> & { on?: ModuleClient['on'] },
+        folder: string,
+        summary: Partial<MatchSummary> | null | undefined,
+    ): {
+        match: { id: string | number; folder: string; displayClock: number | null; teamNames: Record<string, string> };
+        players: ModuleClient['players'];
+        historyAll: ModuleClient['historyAll'];
+        on: () => () => void;
+    };
+};
+
+export declare function normalizePlayerName(name: unknown): string | null;
+export declare function mergePlayers(matches: Array<{ folder: string; players: any[] }>): Array<{ name: string; account: string | null; in: Map<string, any> }>;
+export declare function sumFields(items: Array<Record<string, any> | null | undefined>, keys: string[]): Record<string, number>;
+export declare function rateFromTotals(part: number, whole: number, digits?: number): number | null;
+export declare function labelMatch(summary: Partial<MatchSummary> | null | undefined, folder?: string): string;
+export declare function loadMatchReports<State = unknown>(
+    client: Pick<ModuleClient<State>, 'matches' | 'matchSummary' | 'stateFor'>,
+    options?: {
+        load?: (folder: string) => Promise<{ summary?: MatchSummary; state?: State | null; [key: string]: unknown }>;
+        isOk?: (loaded: { folder: string; summary: any; state: State | null; [key: string]: unknown }) => boolean;
+        missing?: (folder: string, summary: any, error: Error | null) => string;
+        forceRefresh?: boolean;
+    },
+): Promise<MultiMatchReportBundle<State>>;
+export declare function matchScopedClient(
+    client: Pick<ModuleClient, 'historyForAll'> & { on?: ModuleClient['on'] },
+    folder: string,
+    summary: Partial<MatchSummary> | null | undefined,
+): {
+    match: { id: string | number; folder: string; displayClock: number | null; teamNames: Record<string, string> };
+    players: ModuleClient['players'];
+    historyAll: ModuleClient['historyAll'];
+    on: () => () => void;
+};
+
 /** What a Logic script's `setup(mod)` receives. Callbacks must be synchronous; they run in match order. */
 export interface LogicApi {
     /** Records of a declared item (standard item, module event or request), in match order. */

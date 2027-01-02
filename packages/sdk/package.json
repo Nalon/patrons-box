@@ -10,6 +10,7 @@
     "./ui.js": "./ui.js",
     "./build.js": "./build.js",
     "./item-lookup.js": "./item-lookup.js",
+    "./multi-match.js": "./multi-match.js",
     "./name-table.js": "./name-table.js",
     "./module.d.ts": "./module.d.ts",
     "./data.d.ts": "./data.d.ts",

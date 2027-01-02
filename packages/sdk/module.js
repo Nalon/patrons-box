@@ -1,8 +1,38 @@
 import { loadingIndicator } from './loading.js';
+import {
+    labelMatch,
+    loadMatchReports,
+    matchScopedClient,
+    mergePlayers,
+    normalizePlayerName,
+    rateFromTotals,
+    sumFields,
+} from './multi-match.js';
 import { everyRecord } from './paging.js';
 import * as helpers from './ui.js';
 
 export const ui = helpers;
+
+/** Multi-match report helpers (`"matches": "many"` inspection pages). */
+export const multiMatch = {
+    normalizePlayerName,
+    mergePlayers,
+    sumFields,
+    rateFromTotals,
+    labelMatch,
+    loadMatchReports,
+    matchScopedClient,
+};
+
+export {
+    labelMatch,
+    loadMatchReports,
+    matchScopedClient,
+    mergePlayers,
+    normalizePlayerName,
+    rateFromTotals,
+    sumFields,
+};
 
 function configuration() {
     const encoded = document.querySelector('meta[name="patrons-box-module"]')?.content;
