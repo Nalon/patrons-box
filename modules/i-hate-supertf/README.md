@@ -20,7 +20,7 @@ Options: `clock=0` hides the required "Stats as of" clock; `theme=light` uses th
 |---|---|
 | `/m/i-hate-supertf/inspect` | `"matches": "many"` — **All N matches** combined totals, compact Matches table (collapse past 6), then **Individual matches** |
 
-Partial / CDN late-join recordings show a caveat that there is no data before the connect point. Missing streams render as **unavailable**, never `0`. Combined totals omit a per-stat match count when every selected match contributes; a muted `N of M` appears under the value only when coverage is partial. SSC / nemesis portraits use most-played hero across the selection (`pickMergedHero`, with `+N`). Multi-match loads each match’s saved Logic `state.json` (same as Soul / Parry reports); append `?refresh=1` to recompute from extracts without rewriting the saved file.
+Partial / CDN late-join recordings show a caveat that there is no data before the connect point (`listMatches` `coverage.partial`, same metadata as `/api/matches`). Missing streams (absent from the extract) render as **unavailable**, never `0`; present-but-empty streams are real zeros. Combined totals omit a per-stat match count when every selected match contributes; a muted `N of M` appears under the value only when coverage is partial. SSC / nemesis portraits use most-played hero across the selection (`pickMergedHero`, with `+N`). Multi-match always recomputes from StoredWorlds extracts (`stateFor` + `forceRefresh`, same source as single-match inspect) and does not rewrite saved `state.json`.
 
 ## Settings
 

@@ -113,6 +113,9 @@ export async function listLibraryMatches(app, filter = {}, { forceRefresh = fals
             teamNames: match.teamNames ?? merged.teamNames ?? {},
             startedAt: merged.startedAt ?? row.startedAt ?? null,
             matchClock: merged.matchClock ?? row.matchClock ?? null,
+            // Same coverage / result metadata `/api/matches` attaches (partial-recording caveat, winner).
+            coverage: row.coverage,
+            winningTeam: merged.winningTeam ?? row.winningTeam ?? null,
             tags: annotations.tags,
             series: annotations.series,
             opponent: annotations.opponent,
@@ -136,6 +139,8 @@ export async function listLibraryMatches(app, filter = {}, { forceRefresh = fals
             if (row.series == null) delete row.series;
             if (row.opponent == null) delete row.opponent;
             if (row.notes == null) delete row.notes;
+            if (row.coverage == null) delete row.coverage;
+            if (row.winningTeam == null) delete row.winningTeam;
             return row;
         })
         .sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
@@ -233,16 +238,18 @@ async function hasExtract(dir) {
 
 /**
  * A module's state for one match: the one saved with it, or with `forceRefresh` the one its script works out now from
- * the stored records. The saved file is never rewritten. The match open in the app, and one without extracted
- * records, always answer with the saved state.
+ * the stored records (same StoredWorlds path as single-match inspect). When nothing is saved yet but extracts exist,
+ * fall back to that recompute so multi-match matches single-match. The saved file is never rewritten. The match open
+ * in the app, and one without extracted records, always answer with the saved state.
  */
 export async function stateForModule(app, moduleId, folder, { forceRefresh = false } = {}) {
     const match = app.getMatch(folder);
     if (!match || match.meta?.state === 'downloaded') return null;
-    if (forceRefresh && !match.live && await hasExtract(match.dir)) {
+    const file = moduleFile(match.dir, moduleId, 'state.json');
+    const canRecompute = !match.live && await hasExtract(match.dir);
+    if (canRecompute && (forceRefresh || !existsSync(file))) {
         return JSON.parse(await storedPool(app).run(moduleId, 'stateFor', { module: moduleId, match })).state;
     }
-    const file = moduleFile(match.dir, moduleId, 'state.json');
     if (!existsSync(file)) return null;
     try {
         return JSON.parse(await readFile(file, 'utf8'));

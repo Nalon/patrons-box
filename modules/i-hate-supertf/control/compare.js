@@ -210,10 +210,10 @@ function aggregateNemeses(included) {
  * @param {HTMLElement} root
  */
 export async function compareMatches(m, root) {
-    // Same as other multi-match reports: use saved Logic state unless the page asks to recompute (?refresh=1).
-    const forceRefresh = new URLSearchParams(location.search).get('refresh') === '1';
+    // Always recompute via StoredWorlds (same path as single-match inspect) so one match alone and
+    // inside a multi-match selection share identical per-game numbers. Saved state.json is never rewritten.
     const bundle = await multiMatch.loadMatchReports(m, {
-        forceRefresh,
+        forceRefresh: true,
         isOk: (loaded) => {
             if (!loaded.state) return false;
             const { row } = selectAccount(loaded.state, m.settings.account);
