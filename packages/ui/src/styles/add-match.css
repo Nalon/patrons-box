@@ -402,7 +402,7 @@
   padding: 0;
   list-style: none;
   border: 1px solid var(--seam);
-  border-radius: 2px;
+  border-radius: var(--radius);
   max-height: 16rem;
   overflow: auto;
 }
@@ -443,7 +443,7 @@
   display: block;
   width: 32px;
   height: 32px;
-  border-radius: 2px;
+  border-radius: var(--radius);
   object-fit: cover;
   background: var(--seam);
 }
@@ -467,7 +467,7 @@
   max-height: 16rem;
   overflow: auto;
   border: 1px solid var(--seam);
-  border-radius: 2px;
+  border-radius: var(--radius);
 }
 
 .player-match-table {
@@ -508,7 +508,7 @@
   display: block;
   width: 20px;
   height: 20px;
-  border-radius: 2px;
+  border-radius: var(--radius);
   background: var(--seam);
 }
 

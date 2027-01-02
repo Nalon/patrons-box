@@ -121,7 +121,7 @@ export function ImportQueueDrawer({ queue, onClose }: { queue: ImportQueue; onCl
       <div className="drawer-head">
         <div>
           <h2>Import queue</h2>
-          <p className="muted">Finished matches by Match ID, and Get full replay jobs. Each import downloads, then is read to the end before the next.</p>
+          <p className="muted">Finished matches by Match ID or From player, and Get full replay jobs. Each import downloads, then is read to the end before the next.</p>
         </div>
         <div className="actions">
           <button type="button" className="secondary" disabled={!waiting} onClick={() => void run('import-remove', { all: true }, 'Waiting imports removed')}>
