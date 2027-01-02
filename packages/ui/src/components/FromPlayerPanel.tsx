@@ -19,20 +19,8 @@ type Feedback = { tone: 'error' | 'success' | 'info'; title: string; message?: s
 
 function feedbackFrom(error: unknown, fallbackTitle: string): Feedback {
   if (error instanceof AddMatchError) {
-    const raw = error.message ?? '';
-    // Upstream sometimes returns a non-429 status with "HTTP 429" in the body (Steam vanity XML).
-    if (error.status === 429 || /HTTP 429|rate[- ]?limit/i.test(raw)) {
-      return {
-        tone: 'error',
-        title: 'Rate limited',
-        message: 'Steam or the Deadlock API asked us to slow down. Try again in a moment.',
-      };
-    }
     if (error.aborted) return { tone: 'info', title: error.title, message: error.message };
-    // Prefer short producer copy when the server echoes a raw upstream path.
-    if (/answered HTTP 404/i.test(raw)) {
-      return { tone: 'error', title: error.title || 'Not found', message: 'No player matched that input. Try an account ID or Steam profile URL.' };
-    }
+    // Server resolve/preview already return producer-facing `error.message`.
     return { tone: 'error', title: error.title, message: error.message };
   }
   return { tone: 'error', title: fallbackTitle, message: error instanceof Error ? error.message : 'Something went wrong.' };

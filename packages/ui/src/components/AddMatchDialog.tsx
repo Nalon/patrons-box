@@ -31,7 +31,7 @@ const TABS: { id: AddMatchTab; label: string; hint: string }[] = [
   { id: 'ids', label: 'Match IDs', hint: 'Download finished matches' },
   { id: 'stream', label: 'Manual CDN Stream', hint: 'Connect to a live broadcast' },
   { id: 'replay', label: 'Local Replay File', hint: 'Upload a .dem from disk' },
-  { id: 'player', label: 'From player', hint: 'I Hate Supertf' },
+  { id: 'player', label: 'From player', hint: "Import a player's recent matches" },
 ];
 
 type Feedback = { tone: 'error' | 'success' | 'info'; title: string; message?: string; children?: ReactNode } | null;

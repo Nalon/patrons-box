@@ -1,8 +1,14 @@
-// From player ("I Hate Supertf") helpers: resolve, preview, import with attribution.
+// From player helpers: resolve, preview, import with attribution.
 // Kept free of SPA imports so `node --test` can load this file through type stripping.
 import { AddMatchError, formatBytes, type ImportMode } from './addMatch';
 
 export { AddMatchError, formatBytes };
+
+export type PlayerApiErrorBody = {
+  code?: string;
+  message?: string;
+  retryAfterSeconds?: number;
+};
 
 export type PlayerCandidate = {
   accountId: string;
@@ -38,15 +44,27 @@ export type PlayerPreviewResult = {
   estimatedBytes: number;
 };
 
-async function readJson(response: Response): Promise<{ error?: string } & Record<string, unknown>> {
-  return await response.json().catch(() => ({})) as { error?: string } & Record<string, unknown>;
+async function readJson(response: Response): Promise<{ error?: string | PlayerApiErrorBody } & Record<string, unknown>> {
+  return await response.json().catch(() => ({})) as { error?: string | PlayerApiErrorBody } & Record<string, unknown>;
 }
 
-function playerError(status: number, message: string | undefined, fallback: string): AddMatchError {
-  if (status === 403) return new AddMatchError('Player opted out', message ?? 'That player has opted out of the Deadlock API.', status);
-  if (status === 404) return new AddMatchError('Not found', message ?? fallback, status);
-  if (status === 429) return new AddMatchError('Rate limited', message ?? 'The Deadlock API asked us to slow down. Try again in a moment.', status);
-  return new AddMatchError(fallback, message ?? `The server answered ${status}.`, status);
+function errorMessage(error: string | PlayerApiErrorBody | undefined, fallback: string): string {
+  if (error && typeof error === 'object' && typeof error.message === 'string' && error.message.trim()) return error.message;
+  if (typeof error === 'string' && error.trim()) return error;
+  return fallback;
+}
+
+function errorTitle(status: number, code: string | undefined): string {
+  if (status === 429 || code === 'rate_limited') return 'Rate limited';
+  if (status === 403 || code === 'opted_out') return 'Player opted out';
+  if (code === 'no_results' || code === 'vanity_not_found' || status === 404) return 'Not found';
+  if (status === 400 || code === 'bad_request') return 'Check the player';
+  return 'Lookup failed';
+}
+
+function playerError(status: number, error: string | PlayerApiErrorBody | undefined, fallback: string): AddMatchError {
+  const code = error && typeof error === 'object' ? error.code : undefined;
+  return new AddMatchError(errorTitle(status, code), errorMessage(error, fallback), status);
 }
 
 export async function resolvePlayer(query: string, fetchImpl: typeof fetch = fetch): Promise<PlayerResolveResult> {
@@ -62,7 +80,7 @@ export async function resolvePlayer(query: string, fetchImpl: typeof fetch = fet
     throw new AddMatchError('Network error', 'Could not reach the app server.');
   }
   const result = await readJson(response);
-  if (!response.ok) throw playerError(response.status, result.error, 'Could not resolve that player');
+  if (!response.ok) throw playerError(response.status, result.error, 'Could not resolve that player.');
   if (result.kind === 'candidates') {
     return {
       kind: 'candidates',
@@ -90,7 +108,7 @@ export async function previewPlayerMatches(accountId: string, fetchImpl: typeof 
     throw new AddMatchError('Network error', 'Could not reach the app server.');
   }
   const result = await readJson(response);
-  if (!response.ok) throw playerError(response.status, result.error, 'Could not load match history');
+  if (!response.ok) throw playerError(response.status, result.error, 'Could not load match history.');
   return {
     player: result.player as PlayerCandidate,
     importTag: String(result.importTag ?? ''),

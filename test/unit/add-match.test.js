@@ -188,9 +188,10 @@ test('uploadReplay rejects with status-specific errors and supports cancel', asy
 
 test('Add Match dialog declares four tabs and stays CSP-clean (no inline style attributes)', () => {
     const dialog = readUi('components/AddMatchDialog.tsx');
-    for (const label of ['Match IDs', 'Manual CDN Stream', 'Local Replay File', 'From player', 'I Hate Supertf', 'Start Stream', 'Ingesting replay…', 'Cancel upload']) {
+    for (const label of ['Match IDs', 'Manual CDN Stream', 'Local Replay File', 'From player', "Import a player's recent matches", 'Start Stream', 'Ingesting replay…', 'Cancel upload']) {
         assert.ok(dialog.includes(label), label);
     }
+    assert.doesNotMatch(dialog, /I Hate Supertf/);
     assert.match(readUi('components/FromPlayerPanel.tsx'), /Show in Matches/);
     assert.doesNotMatch(readUi('components/FromPlayerPanel.tsx'), /style=\{/);
     assert.match(dialog, /role="tablist"/);
