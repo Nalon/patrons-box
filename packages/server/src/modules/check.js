@@ -204,7 +204,9 @@ function checkLogic(files, entry, errors, seen = new Set()) {
     for (const { specifier } of imports) {
         if (specifier === undefined) continue;
         if (specifier.startsWith('node:') || builtins.has(specifier)) continue;
-        if (!specifier.startsWith('.')) { errors.push(`${entry}: imports "${specifier}", a package name. Logic scripts have no dependencies: copy the code into the module`); continue; }
+        // Trusted Logic may import shared helpers from the app SDK workspace package only.
+        if (specifier === '@patrons-box/sdk' || specifier.startsWith('@patrons-box/sdk/')) continue;
+        if (!specifier.startsWith('.')) { errors.push(`${entry}: imports "${specifier}", a package name. Logic scripts have no dependencies: copy the code into the module, or import from @patrons-box/sdk/…`); continue; }
         const target = path.posix.normalize(path.posix.join(path.posix.dirname(entry), specifier));
         if (target.startsWith('../')) { errors.push(`${entry}: imports ${specifier}, outside the module folder`); continue; }
         if (/\.m?js$/.test(target)) checkLogic(files, target, errors, seen);
