@@ -122,7 +122,18 @@ if (m.matches.length > 1) {
 }
 ```
 
-Soul report and Parry report use this pattern: combined block first, then one full per-match section (build hover only in per-match sections via `matchScopedClient`).
+Soul report, Parry report, and **I Hate Supertf** use this pattern: combined block first, then one full per-match section (build hover only in per-match sections via `matchScopedClient`).
+
+## Shared Logic helpers
+
+Trusted Logic scripts may import workspace SDK helpers with `@patrons-box/sdk/…` (the static checker allows that package only; still no other npm dependencies). The module loader links the app’s SDK package under each modules root’s `node_modules/@patrons-box/sdk`, so imports resolve for bundled folders, reviewed imports under `.logic/`, and temp copies used in tests. Browser pages load the same files under `/sdk/…`.
+
+| Module | Role |
+|---|---|
+| `/sdk/bag-stats.js` (`@patrons-box/sdk/bag-stats.js`) | `BagStats` soul-bag tallies (soul-tracker and I Hate Supertf) |
+| `/sdk/parry-detect.js` | `isSuccessfulParry(record)`, `PARRY_ABILITY`, `PARRIED_MODIFIER` — successful hero parry detection (parry-tracker and I Hate Supertf) |
+| `/sdk/steam-id.js` | `parseAccountId`, `toSteamId64`, SteamID64 offset — module settings that accept SteamID64 or account id |
+
 
 ## Typed state
 

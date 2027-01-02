@@ -63,6 +63,13 @@ For dedicated OBS sources, select the source in **Studio** and copy its **Dedica
 | `http://127.0.0.1:8787/m/soul-tracker/table` | per-player table: Picked Up, Dropped, Stolen, Recovered, Lost (every own drop, unless the own team picks it back up: to the enemy, expired or still on the ground), Net, with team total rows |
 | `http://127.0.0.1:8787/m/soul-tracker/teams` | team totals: the same card and columns as the table, with one row per team |
 | `http://127.0.0.1:8787/m/soul-tracker/biggest` | the biggest bag drop of the match so far: souls, who dropped it (hero icon, team colour), when, and what became of it (stolen by / recovered by; expired; or still on the ground). Beside the dropper and the picker, the bag's own net-worth swing, e.g. `(9.1k → 8.1k)`. A red "Mugged by" line shows the hero icons of everyone credited with the kill (final blow first, then assists; name on hover) and the kill's value as the in-game kill feed shows it. Flashes when a bigger drop replaces it |
+| `http://127.0.0.1:8787/m/i-hate-supertf/parried` | I Hate Supertf: times the tracked player was parried this match |
+| `http://127.0.0.1:8787/m/i-hate-supertf/soul-bag` | I Hate Supertf: biggest soul bag they dropped |
+| `http://127.0.0.1:8787/m/i-hate-supertf/whiffs` | I Hate Supertf: whiffed ultimates |
+| `http://127.0.0.1:8787/m/i-hate-supertf/death-slam` | I Hate Supertf: Hit by Death Slam (distinct landings taken) |
+| `http://127.0.0.1:8787/m/i-hate-supertf/deaths` | I Hate Supertf: deaths and souls fed |
+
+**I Hate Supertf.** Under **Modules → I Hate Supertf**, set **Tracked player** to a SteamID64 or account id (default Supertf / `76561198046075598`). The match report (`/m/i-hate-supertf/inspect`) works with one or many selected matches: combined totals show the match count next to each figure, then a full per-match section. Multi-match uses each match’s saved module state (open the match once, or pass `?refresh=1` to recompute from extracts). Missing extract streams show **unavailable** rather than zero. Partial or late-join recordings note that there is no data before the connect point. See the [module README](../modules/i-hate-supertf/README.md).
 
 ### Overlay URL options
 
@@ -261,7 +268,11 @@ packages/core/src/extract/                          roster, soul-bag and kill de
 packages/core/src/config.js                         game class/field names and tuning constants
 packages/core/src/storage/event-log.js              events.jsonl writer
 packages/server/src/session.js                     connects the parser, scheduler and soul tracker
-modules/soul-tracker/server/bag-stats.js             soul-bag tallies and biggest-drop calculations
+packages/sdk/bag-stats.js                          shared soul-bag tallies (BagStats)
+packages/sdk/parry-detect.js                       shared successful-parry detection
+packages/sdk/steam-id.js                           SteamID64 / account-id helpers
+modules/soul-tracker/server/bag-stats.js             re-exports SDK BagStats
+modules/i-hate-supertf/                            hate-watch report + OBS cards for one account
 packages/server/src/http.js                         HTTP and WebSocket updates for the browser pages
 packages/server/public/live.js                     WebSocket client shared by overlays and control
 ```

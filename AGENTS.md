@@ -22,7 +22,7 @@ Requires **Node.js 24** (see `.nvmrc` and `package.json` `engines`). From the re
 | `packages/ui/` | Producer SPA (`@patrons-box/ui`): React 19 + Vite 6 + TypeScript; builds to `packages/server/public/app/` |
 | `packages/sdk/` | Browser module SDK served at `/sdk` (`module.js`, `ui.js`, `tokens.css`, `report.css`, fonts, type defs) |
 | `packages/cli/` | CLI scripts: module authoring (`module.mjs`), re-extraction and data reference generation |
-| `modules/` | Bundled modules: `dynamic-map`, `parry-tracker`, `soul-tracker` |
+| `modules/` | Bundled modules: `dynamic-map`, `i-hate-supertf`, `parry-tracker`, `soul-tracker` |
 | `docs/` | Guides and generated data reference |
 | `test/` | Root smoke and integration tests (`test/**/*.test.js`); `test/fixtures/match-library/` holds two small committed match extracts |
 | `patches/` | `patch-package` patches for `deadem` / `@deademx/engine` |
