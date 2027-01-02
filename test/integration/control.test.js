@@ -82,8 +82,8 @@ test('the control API reopens cached recordings and retains team names and page 
     await post('source-settings', { id: 'score-board', source: 'main', values: { team: '2', theme: 'light' } });
     await post('source-settings', { id: 'soul-tracker', source: 'teams', values: { seconds: 'soon' } }, 400);
     await post('source-settings', { id: 'soul-tracker', source: 'teams', values: { seconds: '12' } });
-    // A player option takes any player slot, 1-12 (Studio lists them by name from the match).
-    for (const [player, status] of [['13', 400], ['0', 400], ['x', 400], ['12', 200]]) {
+    // A player option takes any controller slot ≥ 1 (Studio lists them by name from the match; no fixed max).
+    for (const [player, status] of [['13', 200], ['0', 400], ['x', 400], ['12', 200]]) {
         await post('source-settings', { id: 'soul-tracker', source: 'biggest', values: { pick: player } }, status);
     }
     assert.equal((await post('settings', { broadcast: '/m/score-board/main' })).program, '/m/score-board/main?team=2&theme=light');

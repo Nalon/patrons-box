@@ -52,7 +52,7 @@ function optionsFor(definitions) {
         if (value === null || value === '') return [option.key, fallback];
         if (option.type === 'number') return [option.key, Number.isFinite(Number(value)) ? Number(value) : fallback];
         if (option.type === 'boolean') return [option.key, /^(1|true)$/.test(value)];
-        if (option.type === 'player') return [option.key, /^(?:[1-9]|1[0-2])$/.test(value) ? Number(value) : fallback];
+        if (option.type === 'player') return [option.key, /^[1-9]\d*$/.test(value) ? Number(value) : fallback];
         if (option.values && !option.values.some(([allowed]) => value === allowed)) return [option.key, fallback];
         return [option.key, value];
     }));

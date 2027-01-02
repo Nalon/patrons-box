@@ -4,7 +4,7 @@
 
 /** One hero in a `positions` frame. */
 export interface PositionsHero {
-    /** Player number, 1–12. */
+    /** Player number: any integer ≥ 1 (slot from 0 up + 1; no fixed max). */
     player: number;
     /** World coordinates in game units. */
     x: number;
@@ -147,7 +147,7 @@ export interface PlayersRecord {
     name?: string;
     /** Lane group the player started in (m_nOriginalLaneAssignment; 1, 4 or 6). Sorting a team by it, highest first, then by player gives the order of the six portraits in the spectator HUD. */
     originalLane?: number;
-    /** Controller index, 1–12. */
+    /** Controller index: any integer ≥ 1 (slot from 0 up + 1; no fixed max; usually 1–12). */
     player: number;
     /** Team number. */
     team?: number;
@@ -353,7 +353,7 @@ export interface ItemsRecord {
     itemType?: string;
     /** English name, or the internal name when the table has no English name. Null for an unknown ID. */
     name: string;
-    /** Player number, 1–12. For purchases without a player slot, taken from the same tick’s AbilitiesChanged. */
+    /** Player number: any integer ≥ 1 (slot from 0 up + 1; no fixed max; usually 1–12). For purchases without a player slot, taken from the same tick’s AbilitiesChanged. */
     player: null | number;
     /** Bought or sold from the quick-buy queue. */
     quickbuy?: boolean;
@@ -391,7 +391,7 @@ export interface AbilitiesUsedRecord {
 
 /** `objectives`: Objective health and status changes, boss damage and kills, Mid Boss, Rejuvenator messages, and Soul Urn lifecycle (urn_spawn / urn_pickup / urn_drop / urn_steal / urn_deliver / urn_expire). */
 export interface ObjectivesRecord {
-    /** Urn lifecycle: resolved player controller (1–12) holding the Urn, or null when it is on the ground / unassigned. */
+    /** Urn lifecycle: resolved player controller (any integer ≥ 1; no fixed max) holding the Urn, or null when it is on the ground / unassigned. */
     carrier?: null | number;
     /** urn_drop only: true when the carrier died on/around the drop tick (HeroKilled or m_bAlive → false within a few ticks); otherwise false. */
     carrierDied?: boolean;
@@ -445,7 +445,7 @@ export interface ObjectivesRecord {
 export interface PositionsRecord {
     /** Match time in seconds as the in-game HUD shows it: held during pauses, from the game’s clock anchors (m_nMatchClockUpdateTick, m_flMatchClockAtLastUpdate). Before the first anchor, the time since the game start. Null until either is known. */
     clock: number | null;
-    /** One entry per hero, sorted by player: player (1–12); x, y, z in game-world units (calibrated against the server’s own Damage positions); mapX and mapY from 0 to 1 across the minimap bounds (m_vMinimapMins/Maxs), with 0, 0 at the top left and Hidden King’s base at the bottom; alive (the pawn’s life state: lags players m_bAlive by a moment at deaths and respawns and is not updated at game end, so prefer m_bAlive). Every frame lists every hero with a player number. */
+    /** One entry per hero, sorted by player: player (any integer ≥ 1; slot from 0 up + 1, no fixed max); x, y, z in game-world units (calibrated against the server’s own Damage positions); mapX and mapY from 0 to 1 across the minimap bounds (m_vMinimapMins/Maxs), with 0, 0 at the top left and Hidden King’s base at the bottom; alive (the pawn’s life state: lags players m_bAlive by a moment at deaths and respawns and is not updated at game end, so prefer m_bAlive). Every frame lists every hero with a player number. */
     heroes: PositionsHero[];
     /** Server tick at 64 ticks per second. */
     tick: number;

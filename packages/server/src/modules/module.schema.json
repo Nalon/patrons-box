@@ -129,7 +129,7 @@
       "properties": {
         "key": { "$ref": "#/definitions/key" }, "label": { "type": "string" }, "hint": { "type": "string" },
         "group": { "type": "string", "description": "Heading the option is listed under in Studio. Options with the same group are shown together." },
-        "type": { "enum": ["number", "text", "boolean", "player"], "description": "player: a player slot (1-12), listed by name from the match." }, "default": { "type": ["string", "number", "boolean", "null"] },
+        "type": { "enum": ["number", "text", "boolean", "player"], "description": "player: a controller slot (≥ 1, no fixed max), listed by name from the match." }, "default": { "type": ["string", "number", "boolean", "null"] },
         "values": { "type": "array", "items": { "$ref": "#/definitions/pair" } }
       }
     }

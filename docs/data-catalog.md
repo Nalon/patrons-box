@@ -74,7 +74,7 @@ Each row lists where the data lives and what this codebase already emits. "Sec."
 
 The app in [packages/server](../packages/server) reads either source with one engine. Before decoding something yourself, check whether it's here already.
 
-The [generated data reference](data-reference.md) lists the standard items in `data/<match>/extract/standard/`, with their fields, examples and sizes. The match event journal in `events.jsonl` (generic, not module-owned) supplies tools and rebuilds. Its events have `type`, `tick` (server tick, 64/s) and `clock` (match seconds as the HUD shows them, held during pauses: sec. 2). `player`, `dropper`, `killer`, `victim`, `picker` and `assisters` are **controller indexes 1–12** (= `CurrencyChanged.userid` + 1).
+The [generated data reference](data-reference.md) lists the standard items in `data/<match>/extract/standard/`, with their fields, examples and sizes. The match event journal in `events.jsonl` (generic, not module-owned) supplies tools and rebuilds. Its events have `type`, `tick` (server tick, 64/s) and `clock` (match seconds as the HUD shows them, held during pauses: sec. 2). `player`, `dropper`, `killer`, `victim`, `picker` and `assisters` are **controller indexes** (= `CurrencyChanged.userid` + 1): any integer slot from 0 up maps to controller slot + 1 with no fixed max (usually 1–12; a vacant lower slot can put a real player on 13+).
 
 | Type | Fields | Example |
 |---|---|---|

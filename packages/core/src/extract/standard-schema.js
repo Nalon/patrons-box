@@ -71,7 +71,7 @@ export const standardItems = {
     },
     players: {
         meaning: 'Roster and controller statistic changes, including a snapshot when a controller joins a playing team.',
-        fields: { player: 'Controller index, 1–12.', name: 'In-game display name.', accountId: 'Steam account ID as text: the same player in every match, whatever their name. Null for a bot; absent in matches read before the app saved it (re-extract them).', team: 'Team number.', hero: 'Hero ID.', originalLane: 'Lane group the player started in (m_nOriginalLaneAssignment; 1, 4 or 6). Sorting a team by it, highest first, then by player gives the order of the six portraits in the spectator HUD.', ...playerStats },
+        fields: { player: 'Controller index: any integer ≥ 1 (slot from 0 up + 1; no fixed max; usually 1–12).', name: 'In-game display name.', accountId: 'Steam account ID as text: the same player in every match, whatever their name. Null for a bot; absent in matches read before the app saved it (re-extract them).', team: 'Team number.', hero: 'Hero ID.', originalLane: 'Lane group the player started in (m_nOriginalLaneAssignment; 1, 4 or 6). Sorting a team by it, highest first, then by player gives the order of the six portraits in the spectator HUD.', ...playerStats },
     },
     kills: {
         meaning: 'Hero kills and nearby CurrencyChanged awards matched to the victim.',
@@ -101,7 +101,7 @@ export const standardItems = {
     items: {
         meaning: 'Item purchases and sales, items added and removed, and the cooldowns and charges of every hero ability and active item, with English names from the item name table.',
         fields: {
-            player: 'Player number, 1–12. For purchases without a player slot, taken from the same tick’s AbilitiesChanged.', item: 'Item or ability ID (the game’s hash of its internal name).', name: 'English name, or the internal name when the table has no English name. Null for an unknown ID.',
+            player: 'Player number: any integer ≥ 1 (slot from 0 up + 1; no fixed max; usually 1–12). For purchases without a player slot, taken from the same tick’s AbilitiesChanged.', item: 'Item or ability ID (the game’s hash of its internal name).', name: 'English name, or the internal name when the table has no English name. Null for an unknown ID.',
             className: 'Internal name, e.g. upgrade_clip_size.', itemType: 'upgrade (shop item), ability (hero or shared ability) or weapon.',
             slot: 'Shop category of an item: weapon, vitality or spirit.', tier: 'Shop tier of an item, 1–4.', cost: 'Listed soul cost of an item.',
             quickbuy: 'Bought or sold from the quick-buy queue.',
@@ -124,7 +124,7 @@ export const standardItems = {
             entity: 'Objective entity index.',
             data: 'Objective message fields.',
             ...objectiveFields,
-            carrier: 'Urn lifecycle: resolved player controller (1–12) holding the Urn, or null when it is on the ground / unassigned.',
+            carrier: 'Urn lifecycle: resolved player controller (any integer ≥ 1; no fixed max) holding the Urn, or null when it is on the ground / unassigned.',
             carrierTeam: 'Urn lifecycle: carrier team 2 or 3, or null.',
             urnPos: 'Urn lifecycle: rounded game-world { x, y, z } from CBodyComponent cell/offset (cell * 512 - 32768 + offset), or null.',
             dropOffPos: 'Urn lifecycle: rounded { x, y, z } of an active CCitadelIdolReturnTrigger (!m_bDisabled). Prefers a trigger whose m_iTeamNum matches carrierTeam when that is 2 or 3; otherwise the sole active trigger; null when none.',
@@ -137,7 +137,7 @@ export const standardItems = {
     positions: {
         meaning: 'All heroes’ map positions four times a second. Frames where no hero moved (pauses) are skipped.',
         fields: {
-            heroes: 'One entry per hero, sorted by player: player (1–12); x, y, z in game-world units (calibrated against the server’s own Damage positions); mapX and mapY from 0 to 1 across the minimap bounds (m_vMinimapMins/Maxs), with 0, 0 at the top left and Hidden King’s base at the bottom; alive (the pawn’s life state: lags players m_bAlive by a moment at deaths and respawns and is not updated at game end, so prefer m_bAlive). Every frame lists every hero with a player number.',
+            heroes: 'One entry per hero, sorted by player: player (any integer ≥ 1; slot from 0 up + 1, no fixed max); x, y, z in game-world units (calibrated against the server’s own Damage positions); mapX and mapY from 0 to 1 across the minimap bounds (m_vMinimapMins/Maxs), with 0, 0 at the top left and Hidden King’s base at the bottom; alive (the pawn’s life state: lags players m_bAlive by a moment at deaths and respawns and is not updated at game end, so prefer m_bAlive). Every frame lists every hero with a player number.',
         },
     },
     modifiers: {

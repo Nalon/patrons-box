@@ -43,7 +43,7 @@ export function sdkTypes(reference) {
         '',
         '/** One hero in a `positions` frame. */',
         'export interface PositionsHero {',
-        '    /** Player number, 1–12. */', '    player: number;',
+        '    /** Player number: any integer ≥ 1 (slot from 0 up + 1; no fixed max). */', '    player: number;',
         '    /** World coordinates in game units. */', '    x: number;', '    y: number;', '    z: number;',
         '    /** 0 (left) to 1 (right) across the minimap. */', '    mapX: number;',
         '    /** 0 (top, Archmother) to 1 (bottom, Hidden King) across the minimap. */', '    mapY: number;',

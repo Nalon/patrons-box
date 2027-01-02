@@ -55,7 +55,7 @@ cannot read module settings).
 
 | Source | Shows | Options |
 |---|---|---|
-| **Parry tracker: one player** (`player`, 480 x 540) | Times parried, parry deaths, damage taken while parried, the parry's bonus and Rebuttal's part (with a bar), and under **Parried by** each parry, newest first: when it happened, who parried them, damage, parry bonus and Rebuttal (a † marks one they died after). The newest five are listed, with a count of the earlier ones. A **Parried** tag pulses while the player is parried | `player` (1–12; empty = the setting; Studio lists the match’s players by name), `theme` (`light`), `clock` (`0` hides it) |
+| **Parry tracker: one player** (`player`, 480 x 540) | Times parried, parry deaths, damage taken while parried, the parry's bonus and Rebuttal's part (with a bar), and under **Parried by** each parry, newest first: when it happened, who parried them, damage, parry bonus and Rebuttal (a † marks one they died after). The newest five are listed, with a count of the earlier ones. A **Parried** tag pulses while the player is parried | `player` (≥ 1, no fixed max; empty = the setting; Studio lists the match’s players by name), `theme` (`light`), `clock` (`0` hides it) |
 | **Parry tracker: teams** (`team`, 560 x 668) | One team or both: each player's times parried, parry deaths, the heroes who parried them, damage taken while parried, the parry's bonus and Rebuttal's part, with team totals | `team` (`2` / `3` / `both`; empty = the setting), `bonus` (`0` hides the +25% column), `rebuttal` (`0` hides the Rebuttal column), `theme`, `clock` |
 
 ## Settings (Modules)

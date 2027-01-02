@@ -56,7 +56,7 @@ export function settingValue(definition, value) {
         case 'text': return typeof value === 'string';
         case 'boolean': return typeof value === 'boolean';
         case 'team': return value === null || value === 2 || value === 3;
-        case 'player': return value === null || Number.isInteger(value) && value >= 1 && value <= 12;
+        case 'player': return value === null || Number.isInteger(value) && value >= 1;
         case 'clock': return value === null || typeof value === 'number' && Number.isFinite(value) && value >= 0;
     }
 }
