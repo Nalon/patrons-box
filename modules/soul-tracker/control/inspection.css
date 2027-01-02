@@ -219,3 +219,28 @@ th.gap {
 .players tbody > tr > * {
   height: 40px;
 }
+
+/* Multi-match: combined block, then one full report per match (selection order). */
+.multi-match .match-section {
+  min-width: 0;
+}
+
+.multi-match .match-section + .match-section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--seam);
+}
+
+.multi-match .match-list {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.multi-match .match-list.excluded {
+  margin-top: 8px;
+}
+
+.multi-match .scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
