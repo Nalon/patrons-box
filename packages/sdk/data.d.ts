@@ -69,6 +69,8 @@ export interface MatchRecord {
 
 /** `players`: Roster and controller statistic changes, including a snapshot when a controller joins a playing team. */
 export interface PlayersRecord {
+    /** Steam account ID as text: the same player in every match, whatever their name. Null for a bot; absent in matches read before the app saved it (re-extract them). */
+    accountId?: unknown;
     /** Match time in seconds as the in-game HUD shows it: held during pauses, from the game’s clock anchors (m_nMatchClockUpdateTick, m_flMatchClockAtLastUpdate). Before the first anchor, the time since the game start. Null until either is known. */
     clock: null | number;
     /** Hero ID. */
@@ -141,8 +143,6 @@ export interface PlayersRecord {
     m_iPlayerKills?: number;
     /** Cumulative self healing. */
     m_iSelfHealing?: number;
-    /** Steam account ID as text: the same player in every match, whatever their name. Null for a bot; absent in matches read before the app saved it (re-extract them). */
-    accountId?: null | string;
     /** In-game display name. */
     name?: string;
     /** Lane group the player started in (m_nOriginalLaneAssignment; 1, 4 or 6). Sorting a team by it, highest first, then by player gives the order of the six portraits in the spectator HUD. */

@@ -13,7 +13,13 @@ import { writeSdkTypes } from './lib/sdk-types.mjs';
 const root = path.resolve(import.meta.dirname, '../..');
 // The reference inputs: a Valve replay in data/_replays/ and a recorded broadcast folder in data/. Pick recent, complete
 // matches on the current game patch; --replay <match ID> and --archive <folder> choose others.
-const { values } = parseArgs({ options: { data: { type: 'string' }, output: { type: 'string' }, replay: { type: 'string' }, archive: { type: 'string' } } });
+// --meanings-only rewrites field meanings from standard-schema onto the stored reference (no re-measure).
+const { values } = parseArgs({
+    options: {
+        data: { type: 'string' }, output: { type: 'string' }, replay: { type: 'string' }, archive: { type: 'string' },
+        'meanings-only': { type: 'boolean', default: false },
+    },
+});
 const data = path.resolve(values.data ?? defaultDataDir);
 const output = path.resolve(values.output ?? path.join(root, 'docs'));
 const jsonName = 'data-reference.json.zst';
@@ -117,6 +123,27 @@ function standardReference(measured) {
     }));
 }
 
+/** Keep measured presence/examples; replace meanings from the current standard schema. */
+function refreshMeanings(reference) {
+    return {
+        ...reference,
+        standard: Object.fromEntries(Object.entries(standardItems).map(([name, item]) => {
+            const prev = reference.standard?.[name] ?? { sources: {} };
+            const allFields = { ...commonFields, ...item.fields };
+            const names = new Set([
+                ...Object.keys(allFields),
+                ...Object.keys(prev.fields ?? {}),
+                ...Object.values(prev.sources ?? {}).flatMap((entry) => Object.keys(entry.fields ?? {})),
+            ]);
+            return [name, {
+                meaning: item.meaning,
+                fields: Object.fromEntries([...names].sort().map((field) => [field, own(allFields, field) ?? 'Unidentified'])),
+                sources: prev.sources,
+            }];
+        })),
+    };
+}
+
 function diffReference(next, old) {
     if (!old) return { baseline: true };
     const standard = (item) => JSON.stringify({ fields: item.fields, sources: Object.fromEntries(Object.entries(item.sources).map(([input, source]) => [input, [source.records, source.bytes, Object.fromEntries(Object.entries(source.fields ?? {}).map(([field, details]) => [field, details.types]))]])) });
@@ -218,22 +245,34 @@ function seenSoFar(standard, previous) {
     }]));
 }
 
-const work = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-reference-'));
-try {
-    const measured = [];
-    for (const input of inputs) measured.push(await measure(input, work));
-    const reference = {
-        version: 1,
-        inputs: measured.map(({ input, match, cache, build, duration }) => ({ input, match, cache, build, duration })),
-        standard: standardReference(measured), catalogue: combineCatalogue(measured), requestProfiles: measuredRequests(measured),
-    };
-    reference.seen = seenSoFar(reference.standard, previous);
-    reference.diff = diffReference(reference, previous);
+function writeReference(reference) {
     mkdirSync(output, { recursive: true });
     writeFileSync(jsonFile, zstdCompressSync(Buffer.from(JSON.stringify(reference)), { params: { [constants.ZSTD_c_compressionLevel]: 8 } }));
     writeFileSync(path.join(output, 'data-reference.md'), markdown(reference));
     if (!values.output) writeSdkTypes(reference); // packages/sdk/data.d.ts follows the reference in docs/
     console.log(`Wrote the reference to ${output}`);
-} finally {
-    rmSync(work, { recursive: true, force: true });
+}
+
+if (values['meanings-only']) {
+    if (!previous) throw new Error(`--meanings-only needs an existing ${jsonName} under ${output}`);
+    const reference = refreshMeanings(previous);
+    reference.seen = seenSoFar(reference.standard, previous);
+    reference.diff = diffReference(reference, previous);
+    writeReference(reference);
+} else {
+    const work = mkdtempSync(path.join(os.tmpdir(), 'patrons-box-reference-'));
+    try {
+        const measured = [];
+        for (const input of inputs) measured.push(await measure(input, work));
+        const reference = {
+            version: 1,
+            inputs: measured.map(({ input, match, cache, build, duration }) => ({ input, match, cache, build, duration })),
+            standard: standardReference(measured), catalogue: combineCatalogue(measured), requestProfiles: measuredRequests(measured),
+        };
+        reference.seen = seenSoFar(reference.standard, previous);
+        reference.diff = diffReference(reference, previous);
+        writeReference(reference);
+    } finally {
+        rmSync(work, { recursive: true, force: true });
+    }
 }

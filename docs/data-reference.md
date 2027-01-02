@@ -72,6 +72,7 @@ Record types: `player`, `player_stats`.
 
 | Field | Observed types | Meaning | Replay presence | CDN presence | Example |
 |---|---|---|---|---|---|
+| `accountId` | Unobserved | Steam account ID as text: the same player in every match, whatever their name. Null for a bot; absent in matches read before the app saved it (re-extract them). | — | — | — |
 | `clock` | null, number | Match time in seconds as the in-game HUD shows it: held during pauses, from the game’s clock anchors (m_nMatchClockUpdateTick, m_flMatchClockAtLastUpdate). Before the first anchor, the time since the game start. Null until either is known. | 73934/73934 (100.0%) | 99929/99929 (100.0%) | `0` |
 | `hero` | number | Hero ID. | 12/73934 (0.0%) | 12/99929 (0.0%) | `69` |
 | `m_bAlive` | boolean | Whether the hero is alive. | 484/73934 (0.7%) | 184/99929 (0.2%) | `true` |
@@ -110,7 +111,7 @@ Record types: `player`, `player_stats`.
 | `m_iSelfHealing` | number | Cumulative self healing. | 6072/73934 (8.2%) | 7807/99929 (7.8%) | `0` |
 | `name` | string | In-game display name. | 12/73934 (0.0%) | 12/99929 (0.0%) | `"[redacted]"` |
 | `originalLane` | number | Lane group the player started in (m_nOriginalLaneAssignment; 1, 4 or 6). Sorting a team by it, highest first, then by player gives the order of the six portraits in the spectator HUD. | 12/73934 (0.0%) | 12/99929 (0.0%) | `1` |
-| `player` | number | Controller index, 1–12. | 73934/73934 (100.0%) | 99929/99929 (100.0%) | `1` |
+| `player` | number | Controller index: any integer ≥ 1 (slot from 0 up + 1; no fixed max; usually 1–12). | 73934/73934 (100.0%) | 99929/99929 (100.0%) | `1` |
 | `team` | number | Team number. | 12/73934 (0.0%) | 12/99929 (0.0%) | `2` |
 | `tick` | number | Server tick at 64 ticks per second. | 73934/73934 (100.0%) | 99929/99929 (100.0%) | `2797` |
 | `type` | string | Record kind within the item. | 73934/73934 (100.0%) | 99929/99929 (100.0%) | `"player_stats"` |
@@ -258,7 +259,7 @@ Record types: `ability_added`, `ability_removed`, `ability_state`, `item_changed
 | `item` | number | Item or ability ID (the game’s hash of its internal name). | 20950/20950 (100.0%) | 18942/18942 (100.0%) | `2573821048` |
 | `itemType` | string | upgrade (shop item), ability (hero or shared ability) or weapon. | 663/20950 (3.2%) | 771/18942 (4.1%) | `"ability"` |
 | `name` | string | English name, or the internal name when the table has no English name. Null for an unknown ID. | 20950/20950 (100.0%) | 18942/18942 (100.0%) | `"Knocked off Zipline"` |
-| `player` | null, number | Player number, 1–12. For purchases without a player slot, taken from the same tick’s AbilitiesChanged. | 20950/20950 (100.0%) | 18942/18942 (100.0%) | `10` |
+| `player` | null, number | Player number: any integer ≥ 1 (slot from 0 up + 1; no fixed max; usually 1–12). For purchases without a player slot, taken from the same tick’s AbilitiesChanged. | 20950/20950 (100.0%) | 18942/18942 (100.0%) | `10` |
 | `quickbuy` | boolean | Bought or sold from the quick-buy queue. | 192/20950 (0.9%) | 237/18942 (1.3%) | `false` |
 | `slot` | string | Shop category of an item: weapon, vitality or spirit. | 473/20950 (2.3%) | 578/18942 (3.1%) | `"weapon"` |
 | `stoppedRemaining` | number | Seconds of cooldown left while the cooldown is paused. | 5594/20950 (26.7%) | 230/18942 (1.2%) | `0` |
@@ -295,7 +296,7 @@ Record types: `objective`, `objective_state`, `urn_spawn`.
 
 | Field | Observed types | Meaning | Replay presence | CDN presence | Example |
 |---|---|---|---|---|---|
-| `carrier` | null | Urn lifecycle: resolved player controller (1–12) holding the Urn, or null when it is on the ground / unassigned. | 6/5224 (0.1%) | 9/5675 (0.2%) | — |
+| `carrier` | null | Urn lifecycle: resolved player controller (any integer ≥ 1; no fixed max) holding the Urn, or null when it is on the ground / unassigned. | 6/5224 (0.1%) | 9/5675 (0.2%) | — |
 | `carrierDied` | Unobserved | urn_drop only: true when the carrier died on/around the drop tick (HeroKilled or m_bAlive → false within a few ticks); otherwise false. | — | — | — |
 | `carrierTeam` | null | Urn lifecycle: carrier team 2 or 3, or null. | 6/5224 (0.1%) | 9/5675 (0.2%) | — |
 | `clock` | null, number | Match time in seconds as the in-game HUD shows it: held during pauses, from the game’s clock anchors (m_nMatchClockUpdateTick, m_flMatchClockAtLastUpdate). Before the first anchor, the time since the game start. Null until either is known. | 5224/5224 (100.0%) | 5675/5675 (100.0%) | `0` |
@@ -331,7 +332,7 @@ Record types: `positions`.
 | Field | Observed types | Meaning | Replay presence | CDN presence | Example |
 |---|---|---|---|---|---|
 | `clock` | number | Match time in seconds as the in-game HUD shows it: held during pauses, from the game’s clock anchors (m_nMatchClockUpdateTick, m_flMatchClockAtLastUpdate). Before the first anchor, the time since the game start. Null until either is known. | 6661/6661 (100.0%) | 8424/8424 (100.0%) | `0.25` |
-| `heroes` | array | One entry per hero, sorted by player: player (1–12); x, y, z in game-world units (calibrated against the server’s own Damage positions); mapX and mapY from 0 to 1 across the minimap bounds (m_vMinimapMins/Maxs), with 0, 0 at the top left and Hidden King’s base at the bottom; alive (the pawn’s life state: lags players m_bAlive by a moment at deaths and respawns and is not updated at game end, so prefer m_bAlive). Every frame lists every hero with a player number. | 6661/6661 (100.0%) | 8424/8424 (100.0%) | `[{"player":1,"x":-1540,"y":-10155,"z":1441,"mapX":0.4284,"mapY":0.9722,"alive":true},{"player":2,"x":-1004,"y":-10125,"z":1510,"mapX":0.4533,"mapY":0.9708,"alive":true},{"player":3,"x":-1273,"y":-10107,"z":1473,"mapX":0.4408,"mapY":0.97,"alive":true}]` |
+| `heroes` | array | One entry per hero, sorted by player: player (any integer ≥ 1; slot from 0 up + 1, no fixed max); x, y, z in game-world units (calibrated against the server’s own Damage positions); mapX and mapY from 0 to 1 across the minimap bounds (m_vMinimapMins/Maxs), with 0, 0 at the top left and Hidden King’s base at the bottom; alive (the pawn’s life state: lags players m_bAlive by a moment at deaths and respawns and is not updated at game end, so prefer m_bAlive). Every frame lists every hero with a player number. | 6661/6661 (100.0%) | 8424/8424 (100.0%) | `[{"player":1,"x":-1540,"y":-10155,"z":1441,"mapX":0.4284,"mapY":0.9722,"alive":true},{"player":2,"x":-1004,"y":-10125,"z":1510,"mapX":0.4533,"mapY":0.9708,"alive":true},{"player":3,"x":-1273,"y":-10107,"z":1473,"mapX":0.4408,"mapY":0.97,"alive":true}]` |
 | `tick` | number | Server tick at 64 ticks per second. | 6661/6661 (100.0%) | 8424/8424 (100.0%) | `2813` |
 | `type` | string | Record kind within the item. | 6661/6661 (100.0%) | 8424/8424 (100.0%) | `"positions"` |
 
@@ -411,8 +412,8 @@ These profiles are measured from the compressed files the tool writes. Install u
 
 ## Changes from the previous reference
 
-- standard has 0 added, 0 removed and 12 (match, players, kills, soul_bags, currency, damage, items, abilities_used, objectives, positions, …) changed selectors.
-- entities has 0 added, 0 removed and 332 (CAbility_Drifter_BloodBlast, CAbility_Drifter_Darkness, CAbility_Drifter_ShadowMark, CAbility_Drifter_StalkersMark_Teleport, CAbility_Fencer_Lunge, CAbility_Fencer_Ultimate, CAbility_Mirage_SandPhantom, CAbility_Mirage_Tornado, CAbility_Synth_Affliction, CAbility_Synth_Barrage, …) changed selectors.
-- messages has 0 added, 1 (net_SpawnGroup_Load) removed and 48 (GE_ClothStiffenAnimEvent, GE_FireBullets, GE_RemoveBullet, GE_SosSetSoundEventParams, GE_SosStartSoundEvent, GE_SosStopSoundEvent, GE_SosStopSoundEventHash, GE_Source1LegacyGameEvent, GE_Source1LegacyGameEventList, TE_EffectDispatch, …) changed selectors.
-- gameEvents has 1 (UM_VoiceMask) added, 0 removed and 4 (citadeltv_chase_hero, hltv_versioninfo, match_clock, player_death) changed selectors.
-- groups has 0 added, 0 removed and 6 (creeps, effects, hero_motion, observer, player_inputs, troopers) changed selectors.
+- standard has 0 added, 0 removed and 4 (players, items, objectives, positions) changed selectors.
+- entities has 0 added, 0 removed and 0 changed selectors.
+- messages has 0 added, 0 removed and 0 changed selectors.
+- gameEvents has 0 added, 0 removed and 0 changed selectors.
+- groups has 0 added, 0 removed and 0 changed selectors.
