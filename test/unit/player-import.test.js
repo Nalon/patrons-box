@@ -69,6 +69,51 @@ test('opted-out history is account_id 0 on every row', () => {
     assert.equal(isOptedOutHistory([]), false);
 });
 
+test('name search 404 returns no_results, not not_found', async () => {
+    const api = new DeadlockApi({
+        fetch: async (input) => {
+            const url = String(input);
+            if (url.includes('/steam-search')) {
+                return new Response('[]', { status: 404 });
+            }
+            throw new Error(`unexpected fetch ${url}`);
+        },
+    });
+    await assert.rejects(
+        () => resolvePlayerQuery('NobodyHereXYZ', { api }),
+        (error) => error.status === 404
+            && error.code === 'no_results'
+            && error.message === 'No players matched that name.',
+    );
+});
+
+test('interactive 429 on a later resolve call fails the whole request without sleeping', async () => {
+    const waits = [];
+    let calls = 0;
+    const api = new DeadlockApi({
+        sleep: async (ms) => { waits.push(ms); },
+        fetch: async (input) => {
+            const url = String(input);
+            calls += 1;
+            if (url.includes('/players/steam?')) {
+                return Response.json([{ account_id: 42, personaname: 'Demo' }]);
+            }
+            if (url.includes('/match-history')) {
+                return new Response('', { status: 429, headers: { 'retry-after': '45' } });
+            }
+            throw new Error(`unexpected fetch ${url}`);
+        },
+    });
+    await assert.rejects(
+        () => resolvePlayerQuery('42', { api }),
+        (error) => error.status === 429
+            && error.code === 'rate_limited'
+            && error.retryAfterSeconds === 45,
+    );
+    assert.equal(calls, 2);
+    assert.deepEqual(waits, []);
+});
+
 test('resolve and preview use the mocked Deadlock API only', async () => {
     const requests = [];
     const api = new DeadlockApi({

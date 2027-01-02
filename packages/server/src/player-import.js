@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
     annotationsFromMeta,
     classifyReplayStatus,
+    createInteractiveDeadline,
     deadlockApi,
     gameModeLabel,
     importAttributionPatch,
@@ -151,9 +152,13 @@ export async function resolvePlayerQuery(query, deps = {}) {
     if (parsed.kind === 'empty') playerError(400, 'bad_request');
     if (parsed.kind === 'invalid') playerError(400, 'bad_request', { message: parsed.message });
 
+    // One shared deadline for every interactive Deadlock call in this resolve.
+    const deadline = deps.deadline ?? createInteractiveDeadline();
+    const interactive = { interactive: true, deadline };
+
     try {
         if (parsed.kind === 'name') {
-            const rows = await api.steamSearch(parsed.name, { limit: 20, minMatchesPlayedLast30d: 0 });
+            const rows = await api.steamSearch(parsed.name, { limit: 20, minMatchesPlayedLast30d: 0, ...interactive });
             if (!rows.length) playerError(404, 'no_results');
             return { kind: 'candidates', query: parsed.name, candidates: rows.map(candidateFromSteam) };
         }
@@ -169,7 +174,7 @@ export async function resolvePlayerQuery(query, deps = {}) {
             accountId = steamId64ToAccountId(resolved.steamId64);
         }
 
-        const profiles = await api.steamProfiles([accountId]);
+        const profiles = await api.steamProfiles([accountId], interactive);
         const profile = profiles[0];
         const player = profile
             ? candidateFromSteam(profile)
@@ -182,11 +187,19 @@ export async function resolvePlayerQuery(query, deps = {}) {
             };
 
         // Confirm the account is not opted out before treating it as resolved.
-        const history = await api.playerMatchHistory(accountId);
+        const history = await api.playerMatchHistory(accountId, interactive);
         if (isOptedOutHistory(history)) playerError(403, 'opted_out');
 
         return { kind: 'player', player, matchCount: history.length };
     } catch (error) {
+        // Name search 404 means zero candidates, not an unknown account ID.
+        if (parsed.kind === 'name' && error?.status === 404) {
+            playerError(404, 'no_results', {
+                message: 'No players matched that name.',
+                logDetail: error?.logDetail ?? error?.message,
+                cause: error,
+            });
+        }
         if (error?.code && error?.status) throw error;
         if (error?.status === 429 || error?.code === 'rate_limited') {
             playerError(429, 'rate_limited', {
@@ -218,13 +231,13 @@ async function mapPool(items, concurrency, worker) {
     return results;
 }
 
-async function probeReplay(api, matchId, { fetchImpl } = {}) {
+async function probeReplay(api, matchId, { fetchImpl, deadline } = {}) {
     let salts;
     try {
-        // Preview probes are interactive: fail fast on long Retry-After instead of sleeping ~60 s.
-        salts = await api.matchSalts(matchId, { disableSteam: true, interactive: true });
+        // Preview probes share the request deadline; any 429 fails the whole preview.
+        salts = await api.matchSalts(matchId, { disableSteam: true, interactive: true, deadline });
     } catch (error) {
-        if (error.status === 429) return { demoUrl: null, headStatus: 429, contentLength: null };
+        if (error.status === 429 || error.code === 'rate_limited') throw error;
         if (error.status === 404) return { demoUrl: null, headStatus: 404, contentLength: null };
         return { demoUrl: null, headStatus: error.status ?? 502, contentLength: null };
     }
@@ -256,12 +269,16 @@ export async function previewPlayerMatches(app, accountId, deps = {}) {
     const id = String(accountId ?? '').trim();
     if (!/^\d{1,12}$/.test(id)) playerError(400, 'bad_request', { message: 'account ID must be a number' });
 
+    // One shared deadline for history, profiles, and every salt probe in this preview.
+    const deadline = deps.deadline ?? createInteractiveDeadline();
+    const interactive = { interactive: true, deadline };
+
     let history;
     let profiles;
     try {
         [history, profiles] = await Promise.all([
-            api.playerMatchHistory(id),
-            api.steamProfiles([id]),
+            api.playerMatchHistory(id, interactive),
+            api.steamProfiles([id], interactive),
         ]);
     } catch (error) {
         if (error?.status === 429 || error?.code === 'rate_limited') {
@@ -297,40 +314,51 @@ export async function previewPlayerMatches(app, accountId, deps = {}) {
 
     // Cap how many recent matches we probe so the dialog stays responsive.
     const recent = history.slice(0, 40);
-    const probed = await mapPool(recent, deps.concurrency ?? PREVIEW_CONCURRENCY, async (row) => {
-        const matchId = String(row.match_id);
-        const alreadyPresent = present.has(matchId);
-        const probe = alreadyPresent
-            ? { demoUrl: null, headStatus: null, contentLength: null, alreadyPresent: true }
-            : { ...(await probeReplay(api, matchId, deps)), alreadyPresent: false };
-        const classified = classifyReplayStatus(probe);
+    try {
+        const probed = await mapPool(recent, deps.concurrency ?? PREVIEW_CONCURRENCY, async (row) => {
+            const matchId = String(row.match_id);
+            const alreadyPresent = present.has(matchId);
+            const probe = alreadyPresent
+                ? { demoUrl: null, headStatus: null, contentLength: null, alreadyPresent: true }
+                : { ...(await probeReplay(api, matchId, { ...deps, deadline })), alreadyPresent: false };
+            const classified = classifyReplayStatus(probe);
+            return {
+                matchId,
+                startTime: row.start_time ?? null,
+                heroId: row.hero_id ?? null,
+                heroName: heroNameFor(row.hero_id),
+                gameMode: row.game_mode ?? null,
+                gameModeLabel: gameModeLabel(row.game_mode),
+                result: Number(row.player_match_outcome) === 1 ? 'Win'
+                    : Number(row.player_match_outcome) === 2 ? 'Loss' : '—',
+                durationSeconds: row.match_duration_s ?? null,
+                status: classified.status,
+                statusLabel: classified.label,
+                size: classified.size,
+            };
+        });
+
+        const preselected = preselectAvailableNormal(probed);
+
         return {
-            matchId,
-            startTime: row.start_time ?? null,
-            heroId: row.hero_id ?? null,
-            heroName: heroNameFor(row.hero_id),
-            gameMode: row.game_mode ?? null,
-            gameModeLabel: gameModeLabel(row.game_mode),
-            result: Number(row.player_match_outcome) === 1 ? 'Win'
-                : Number(row.player_match_outcome) === 2 ? 'Loss' : '—',
-            durationSeconds: row.match_duration_s ?? null,
-            status: classified.status,
-            statusLabel: classified.label,
-            size: classified.size,
+            player,
+            importTag: importAttributionTag(player.personaName, player.accountId),
+            matches: probed,
+            preselected,
+            estimatedBytes: probed
+                .filter((match) => preselected.includes(match.matchId))
+                .reduce((sum, match) => sum + (match.size ?? 0), 0),
         };
-    });
-
-    const preselected = preselectAvailableNormal(probed);
-
-    return {
-        player,
-        importTag: importAttributionTag(player.personaName, player.accountId),
-        matches: probed,
-        preselected,
-        estimatedBytes: probed
-            .filter((match) => preselected.includes(match.matchId))
-            .reduce((sum, match) => sum + (match.size ?? 0), 0),
-    };
+    } catch (error) {
+        if (error?.status === 429 || error?.code === 'rate_limited') {
+            playerError(429, 'rate_limited', {
+                retryAfterSeconds: error.retryAfterSeconds,
+                logDetail: error.logDetail ?? error.message,
+                cause: error,
+            });
+        }
+        throw error;
+    }
 }
 
 /** Apply import tag + note to every stored folder that shares this match ID. */

@@ -39,3 +39,14 @@ test('playerErrorResponse maps vanity and opted-out codes without leaking upstre
         assert.equal(mapped.body.error.code, 'opted_out');
     }
 });
+
+test('playerErrorResponse keeps no_results distinct from not_found', () => {
+    try {
+        playerError(404, 'no_results', { message: 'No players matched that name.' });
+    } catch (error) {
+        const mapped = playerErrorResponse(error, () => {});
+        assert.equal(mapped.status, 404);
+        assert.equal(mapped.body.error.code, 'no_results');
+        assert.equal(mapped.body.error.message, 'No players matched that name.');
+    }
+});
