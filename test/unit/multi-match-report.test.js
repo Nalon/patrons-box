@@ -5,6 +5,7 @@ import {
     loadMatchReports,
     mergePlayers,
     normalizePlayerName,
+    pickMergedHero,
     rateFromTotals,
     sumFields,
 } from '../../packages/sdk/multi-match.js';
@@ -53,6 +54,73 @@ test('mergePlayers joins by account id, with normalized name fallback when accou
     assert.deepEqual(known.map((row) => [row.name, row.account, [...row.in].map(([folder, { player }]) => folder + player)]), [
         ['Ann', '11', ['a1', 'b5', 'c3']], ['Bo', '12', ['a2']], ['Bo', '99', ['b6']],
     ]);
+});
+
+test('mergePlayers keeps hero data and picks most-played hero (ties → most recent)', () => {
+    const rows = mergePlayers([
+        {
+            folder: 'm1',
+            players: [
+                { player: 1, name: 'Ann', accountId: '11', hero: 10, team: 2, count: 1 },
+                { player: 2, name: 'Bo', accountId: '12', hero: 20, team: 3, count: 2 },
+            ],
+        },
+        {
+            folder: 'm2',
+            players: [
+                { player: 5, name: 'Ann', accountId: '11', hero: 10, team: 2, count: 3 },
+                { player: 6, name: 'Bo', accountId: '12', hero: 21, team: 3, count: 4 },
+            ],
+        },
+        {
+            folder: 'm3',
+            players: [
+                // Ann: heroes 10,10,30 → most-played 10 (2), extra +1
+                { player: 8, name: 'Ann', accountId: '11', hero: 30, team: 2, count: 5 },
+                // Bo: heroes 20,21,21 → most-played 21 (2), extra +1; tie would prefer latest
+                { player: 9, name: 'Bo', accountId: '12', hero: 21, team: 3, count: 6 },
+            ],
+        },
+    ]);
+    const ann = rows.find((row) => row.account === '11');
+    const bo = rows.find((row) => row.account === '12');
+    assert.ok(ann && bo);
+    assert.equal(ann.hero, 10);
+    assert.deepEqual(ann.heroes, [10, 30]);
+    assert.equal(ann.extraHeroCount, 1);
+    assert.equal(ann.in.get('m1').hero, 10);
+    assert.equal(ann.in.get('m3').hero, 30);
+    assert.equal(bo.hero, 21);
+    assert.deepEqual(bo.heroes, [21, 20]);
+    assert.equal(bo.extraHeroCount, 1);
+
+    // Tie on count: equal appearances of 40 and 50 → most recent wins (50).
+    const tied = pickMergedHero(new Map([
+        ['a', { hero: 40, team: 2, player: 1 }],
+        ['b', { hero: 50, team: 2, player: 1 }],
+    ]));
+    assert.equal(tied.hero, 50);
+    assert.deepEqual(tied.heroes, [50, 40]);
+    assert.equal(tied.extraHeroCount, 1);
+});
+
+test('combined totals equal the sum of per-match sections; rates use summed totals', () => {
+    const matches = [
+        { deaths: 1, parries: 2, damage: 100 },
+        { deaths: 1, parries: 10, damage: 400 },
+        { deaths: 0, parries: 4, damage: 50 },
+    ];
+    const combined = sumFields(matches, ['deaths', 'parries', 'damage']);
+    assert.deepEqual(combined, {
+        deaths: matches.reduce((sum, row) => sum + row.deaths, 0),
+        parries: matches.reduce((sum, row) => sum + row.parries, 0),
+        damage: matches.reduce((sum, row) => sum + row.damage, 0),
+    });
+    assert.equal(rateFromTotals(combined.deaths, combined.parries), 13); // 2/16
+    const averaged = Math.round(
+        matches.reduce((sum, row) => sum + (row.deaths / row.parries) * 100, 0) / matches.length,
+    );
+    assert.notEqual(rateFromTotals(combined.deaths, combined.parries), averaged);
 });
 
 test('loadMatchReports soft-fails a missing stream and keeps selection order', async () => {
